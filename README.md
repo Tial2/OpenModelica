@@ -3,6 +3,54 @@
 [OpenModelica](https://openmodelica.org) is an open-source Modelica-based modeling and
 simulation environment intended for industrial and academic usage.
 
+## A modern interface for OMEdit
+
+This fork gives OMEdit, the graphical editor of OpenModelica, a new user interface.
+The compiler and the simulation runtime are the same as in the
+[original project](https://github.com/OpenModelica/OpenModelica).
+This is a personal project and not an official OpenModelica release.
+
+![The model editor with a selected block, its quick buttons and its properties](doc/images/modern-ui/block-selected.png)
+
+### What is new
+
+- **Clear layout:** Home, Model, Results and Debug are always one click away.
+- **Properties beside the diagram:** select a block and change its values without a dialog.
+- **Quick buttons at the block:** rotate, flip, duplicate, change the look, show the results.
+- **Command search:** press `Ctrl+Shift+P` to find commands and blocks by name.
+- **Block styles:** choose how blocks and wires are drawn, or give one block its own look.
+- **Library gallery:** browse the libraries as large icons.
+- **Light and dark mode**, with new icons.
+
+### Results
+
+Show the variables of a block directly from the diagram.
+
+![Curves of the current and the voltage of a resistor](doc/images/modern-ui/show-results.png)
+
+### Block styles
+
+| Style window | Blueprint style, two blocks with their own look |
+| --- | --- |
+| ![The window to choose a block style](doc/images/modern-ui/style-window.png) | ![A model in the blueprint style](doc/images/modern-ui/blueprint-own-looks.png) |
+
+### Light mode and library gallery
+
+| Light mode | Library gallery |
+| --- | --- |
+| ![A model in light mode](doc/images/modern-ui/light-mode.png) | ![The Modelica library shown as large icons](doc/images/modern-ui/library-gallery.png) |
+
+### Try it
+
+There is no ready-made download of this version. Get the source code of this fork and follow
+the [build instructions](#build-openmodelica):
+
+```bash
+git clone --recurse-submodules https://github.com/Tial2/OpenModelica.git
+```
+
+The new interface was built and tested on Windows only.
+
 ## OpenModelica User's Guide
 
 The [User's Guide](https://openmodelica.org/doc/OpenModelicaUsersGuide/latest/) is
