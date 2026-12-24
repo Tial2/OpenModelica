@@ -42,6 +42,8 @@
 #include "Modeling/ItemDelegate.h"
 #include "Modeling/Commands.h"
 #include "Util/ResourceCache.h"
+#include "Util/Style.h"
+#include "Util/BlockStyle.h"
 
 #include <QMessageBox>
 
@@ -639,6 +641,36 @@ QPainterPath LineAnnotation::getShape() const
   return path;
 }
 
+/*!
+ * \brief LineAnnotation::getRoundedShape
+ * Returns the straight segments with rounded corners. It is only used for painting.
+ * \param radius
+ * \return
+ */
+QPainterPath LineAnnotation::getRoundedShape(qreal radius) const
+{
+  const PointArrayAnnotation points = mPoints;
+  QPainterPath path;
+  if (points.size() < 3) {
+    return getShape();
+  }
+  path.moveTo(points.at(0));
+  for (int i = 1; i < points.size() - 1; ++i) {
+    const QPointF corner = points.at(i);
+    const QLineF before(corner, points.at(i - 1));
+    const QLineF after(corner, points.at(i + 1));
+    const qreal cornerRadius = qMin(radius, qMin(before.length(), after.length()) / 2.0);
+    if (qFuzzyIsNull(cornerRadius)) {
+      path.lineTo(corner);
+    } else {
+      path.lineTo(before.pointAt(cornerRadius / before.length()));
+      path.quadTo(corner, after.pointAt(cornerRadius / after.length()));
+    }
+  }
+  path.lineTo(points.at(points.size() - 1));
+  return path;
+}
+
 QRectF LineAnnotation::boundingRect() const
 {
   return shape().boundingRect();
@@ -654,7 +686,7 @@ void LineAnnotation::paint(QPainter *painter, const QStyleOptionGraphicsItem *op
 {
   Q_UNUSED(option);
   Q_UNUSED(widget);
-  if (mVisible) {
+  if (mVisible && !isReplacedByStyle()) {
     if (mLineType == LineAnnotation::TransitionType && mpGraphicsView->isVisualizationView()) {
       if (isActiveState()) {
         painter->setOpacity(1.0);
@@ -707,10 +739,13 @@ void LineAnnotation::paint(QPainter *painter, const QStyleOptionGraphicsItem *op
                       && intersectionPoint != firstPoint2
                       && intersectionPoint != lastPoint2) {
                     // draw the intersection point node with 50% increased width
-                    int radii = qCeil(painter->pen().widthF() * 1.5);
+                    qreal radii = qCeil(painter->pen().widthF() * 1.5);
+                    if (isStyled()) {
+                      radii = 0.9;
+                    }
                     painter->save();
                     painter->setPen(Qt::NoPen);
-                    painter->setBrush(QBrush(mLineColor));
+                    painter->setBrush(QBrush(paintedLineColor()));
                     painter->drawEllipse(intersectionPoint, radii, radii);
                     painter->restore();
                   }
@@ -733,19 +768,27 @@ void LineAnnotation::drawAnnotation(QPainter *painter)
 {
   applyLinePattern(painter);
 
-  QPainterPath path = getShape();
+  const bool styled = isStyled();
+  const bool roundCorners = styled && BlockStyle::instance()->settings().mRoundedWires && mLineType == LineAnnotation::ConnectionType
+                            && mSmooth != StringHandler::SmoothBezier;
+  QPainterPath path = roundCorners ? getRoundedShape(2.0) : getShape();
   PointArrayAnnotation points = adjustPointsForDrawing();
 
   // draw highlight for connections
   if (mLineType == LineAnnotation::ConnectionType) {
     qreal strokeWidth = 1.0;
-    QColor strokeColor = Qt::white;
-    if (isSelected()) {
+    // the gap around the connection shows which one is on top where two of them cross
+    QColor strokeColor = styled && mpGraphicsView && mpGraphicsView->isPaintingViewport() ? BlockStyle::sheetColor(BlockStyle::instance()->settings())
+                                                                                         : QColor(Qt::white);
+    // the selection is only shown on the screen
+    const bool selected = isSelected() && mpGraphicsView && mpGraphicsView->isPaintingViewport();
+    if (selected) {
       strokeWidth = 2.0;
-      strokeColor = QColor(255, 255, 128);
+      strokeColor = Style::accentColor();
+      strokeColor.setAlphaF(0.4);
     }
 
-    if (isSelected() || mSmooth != StringHandler::SmoothBezier) {
+    if (selected || mSmooth != StringHandler::SmoothBezier) {
       QPainterPathStroker stroker;
       stroker.setWidth(strokeWidth);
       stroker.setCapStyle(Qt::SquareCap);
@@ -823,7 +866,7 @@ void LineAnnotation::drawAnnotation(QPainter *painter)
        * The initialState line has a filled arrow head and a bullet at the opposite end of the initial state [ as shown above ].
        */
       painter->save();
-      painter->setBrush(QBrush(mLineColor, Qt::SolidPattern));
+      painter->setBrush(QBrush(paintedLineColor(), Qt::SolidPattern));
       painter->drawEllipse(points.at(points.size() - 1), 2, 2);
       painter->restore();
     } else {
@@ -889,7 +932,7 @@ void LineAnnotation::drawArrow(QPainter *painter, QPointF startPos, QPointF endP
   switch (arrowType) {
     case StringHandler::ArrowFilled:
       painter->save();
-      painter->setBrush(QBrush(mLineColor, Qt::SolidPattern));
+      painter->setBrush(QBrush(paintedLineColor(), Qt::SolidPattern));
       painter->drawPolygon(arrowPolygon);
       painter->restore();
       break;

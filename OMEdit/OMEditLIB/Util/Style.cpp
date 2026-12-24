@@ -60,51 +60,256 @@ QColor Style::pick(const QColor &lightColor, const QColor &darkColor)
 }
 
 /*!
+ * \brief Style::windowColor
+ * Application background behind panels.
+ */
+QColor Style::windowColor()
+{
+  return pick(QColor("#f3f5f8"), QColor("#1b1e24"));
+}
+
+/*!
+ * \brief Style::surfaceColor
+ * Panels, lists, editors and inputs.
+ */
+QColor Style::surfaceColor()
+{
+  return pick(QColor("#ffffff"), QColor("#23272f"));
+}
+
+/*!
+ * \brief Style::surfaceRaisedColor
+ * Toolbars, headers and cards on top of a panel.
+ */
+QColor Style::surfaceRaisedColor()
+{
+  return pick(QColor("#fafbfc"), QColor("#2b303a"));
+}
+
+/*!
+ * \brief Style::hoverColor
+ * Background of a hovered control.
+ */
+QColor Style::hoverColor()
+{
+  return pick(QColor("#e9eef6"), QColor("#333a46"));
+}
+
+/*!
+ * \brief Style::pressedColor
+ * Background of a pressed or checked control.
+ */
+QColor Style::pressedColor()
+{
+  return pick(QColor("#dbe4f1"), QColor("#3d4655"));
+}
+
+/*!
+ * \brief Style::borderColor
+ * Hairline between panels and around inputs.
+ */
+QColor Style::borderColor()
+{
+  return pick(QColor("#d8dee8"), QColor("#3a414d"));
+}
+
+/*!
+ * \brief Style::borderStrongColor
+ * Outline of check boxes and focused areas.
+ */
+QColor Style::borderStrongColor()
+{
+  return pick(QColor("#b4bfce"), QColor("#566072"));
+}
+
+/*!
+ * \brief Style::textColor
+ * Primary text.
+ */
+QColor Style::textColor()
+{
+  return pick(QColor("#1c2430"), QColor("#e6eaf0"));
+}
+
+/*!
+ * \brief Style::textMutedColor
+ * Secondary text and captions.
+ */
+QColor Style::textMutedColor()
+{
+  return pick(QColor("#5b6778"), QColor("#a3adbb"));
+}
+
+/*!
+ * \brief Style::textDisabledColor
+ * Disabled text.
+ */
+QColor Style::textDisabledColor()
+{
+  return pick(QColor("#98a3b3"), QColor("#6b7585"));
+}
+
+/*!
+ * \brief Style::accentColor
+ * Primary action, selection and focus.
+ */
+QColor Style::accentColor()
+{
+  return pick(QColor("#1769e0"), QColor("#5aa2ff"));
+}
+
+/*!
+ * \brief Style::accentHoverColor
+ * Hovered primary action.
+ */
+QColor Style::accentHoverColor()
+{
+  return pick(QColor("#0f57c0"), QColor("#7ab5ff"));
+}
+
+/*!
+ * \brief Style::accentSoftColor
+ * Selected row or active tab background.
+ */
+QColor Style::accentSoftColor()
+{
+  return pick(QColor("#e1edff"), QColor("#24385a"));
+}
+
+/*!
+ * \brief Style::onAccentColor
+ * Text on an accent background.
+ */
+QColor Style::onAccentColor()
+{
+  return pick(QColor("#ffffff"), QColor("#0f1720"));
+}
+
+/*!
+ * \brief Style::successColor
+ * Success state and the run action.
+ */
+QColor Style::successColor()
+{
+  return pick(QColor("#1a7f45"), QColor("#4fc27d"));
+}
+
+/*!
+ * \brief Style::warningColor
+ * Warning state.
+ */
+QColor Style::warningColor()
+{
+  return pick(QColor("#9a6200"), QColor("#f0b849"));
+}
+
+/*!
+ * \brief Style::dangerColor
+ * Error state and destructive action.
+ */
+QColor Style::dangerColor()
+{
+  return pick(QColor("#c42b34"), QColor("#ff7b80"));
+}
+
+/*!
+ * \brief Style::resolveTokens
+ * Replaces the design tokens of a style sheet, e.g., @accent@, with the colors of the current mode.\n
+ * @icon-suffix@ becomes "-dark" in dark mode and is empty in light mode. It selects the variant of the
+ * ui-*.svg icons, e.g., ui-check@icon-suffix@.svg.
+ * \param styleSheet
+ * \return the style sheet that Qt can parse.
+ */
+QString Style::resolveTokens(const QString &styleSheet)
+{
+  const QList<QPair<QString, QColor> > tokens = {
+    {"@window@", windowColor()},
+    {"@surface@", surfaceColor()},
+    {"@surfaceRaised@", surfaceRaisedColor()},
+    {"@hover@", hoverColor()},
+    {"@pressed@", pressedColor()},
+    {"@border@", borderColor()},
+    {"@borderStrong@", borderStrongColor()},
+    {"@text@", textColor()},
+    {"@textMuted@", textMutedColor()},
+    {"@textDisabled@", textDisabledColor()},
+    {"@accent@", accentColor()},
+    {"@accentHover@", accentHoverColor()},
+    {"@accentSoft@", accentSoftColor()},
+    {"@onAccent@", onAccentColor()},
+    {"@success@", successColor()},
+    {"@warning@", warningColor()},
+    {"@danger@", dangerColor()}
+  };
+  QString resolved = styleSheet;
+  for (const QPair<QString, QColor> &token : tokens) {
+    resolved.replace(token.first, token.second.name());
+  }
+  resolved.replace("@icon-suffix@", isDarkMode() ? "-dark" : "");
+  return resolved;
+}
+
+namespace {
+  /*!
+   * \brief tokenPalette
+   * Builds the application palette from the design tokens of the current mode.
+   * The style sheet covers most widgets; the palette reaches the rest, e.g., item delegates and custom painting.
+   * \return
+   */
+  QPalette tokenPalette()
+  {
+    QPalette palette;
+    palette.setColor(QPalette::Window, Style::windowColor());
+    palette.setColor(QPalette::WindowText, Style::textColor());
+    palette.setColor(QPalette::Base, Style::surfaceColor());
+    palette.setColor(QPalette::AlternateBase, Style::surfaceRaisedColor());
+    palette.setColor(QPalette::Text, Style::textColor());
+    palette.setColor(QPalette::PlaceholderText, Style::textMutedColor());
+    palette.setColor(QPalette::Button, Style::surfaceRaisedColor());
+    palette.setColor(QPalette::ButtonText, Style::textColor());
+    palette.setColor(QPalette::BrightText, Style::onAccentColor());
+    palette.setColor(QPalette::Highlight, Style::accentColor());
+    palette.setColor(QPalette::HighlightedText, Style::onAccentColor());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    palette.setColor(QPalette::Accent, Style::accentColor());
+#endif // #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    palette.setColor(QPalette::ToolTipBase, Style::surfaceRaisedColor());
+    palette.setColor(QPalette::ToolTipText, Style::textColor());
+    palette.setColor(QPalette::Link, Style::accentColor());
+    palette.setColor(QPalette::LinkVisited, Style::pick(QColor("#7a3fb8"), QColor("#c792f5")));
+    // bevels, and the empty area of a QMdiArea (Dark)
+    palette.setColor(QPalette::Light, Style::pick(Qt::white, QColor("#566072")));
+    palette.setColor(QPalette::Midlight, Style::hoverColor());
+    palette.setColor(QPalette::Mid, Style::borderColor());
+    palette.setColor(QPalette::Dark, Style::pick(QColor("#b4bfce"), QColor("#14171c")));
+    palette.setColor(QPalette::Shadow, Style::pick(QColor("#5b6778"), Qt::black));
+    // disabled
+    palette.setColor(QPalette::Disabled, QPalette::WindowText, Style::textDisabledColor());
+    palette.setColor(QPalette::Disabled, QPalette::Base, Style::windowColor());
+    palette.setColor(QPalette::Disabled, QPalette::Text, Style::textDisabledColor());
+    palette.setColor(QPalette::Disabled, QPalette::ButtonText, Style::textDisabledColor());
+    palette.setColor(QPalette::Disabled, QPalette::Highlight, Style::pressedColor());
+    palette.setColor(QPalette::Disabled, QPalette::HighlightedText, Style::textDisabledColor());
+    return palette;
+  }
+}
+
+/*!
+ * \brief Style::lightPalette
+ * The light palette, built from the design tokens. Call it in light mode only.
+ */
+QPalette Style::lightPalette()
+{
+  return tokenPalette();
+}
+
+/*!
  * \brief Style::darkPalette
- * The dark palette. Widgets take their colors from here; stylesheet-dark.qss
- * only restyles what stylesheet.qss restyles.
+ * The dark palette, built from the design tokens. Call it in dark mode only.
  */
 QPalette Style::darkPalette()
 {
-  QPalette palette;
-  const QColor window(32, 33, 36);
-  /* Base sits visibly above Window: Fusion draws check box and radio
-   * indicators with the Base color, and before Qt 6.9.2 their outline is
-   * derived from Window, so the two must not share one brightness. */
-  const QColor base(31, 41, 55);
-  const QColor alternateBase(55, 65, 81);
-  const QColor text(243, 244, 246);
-  const QColor button(55, 65, 81);
-  const QColor disabledText(156, 163, 175);
-  const QColor highlight(29, 78, 216);
-  const QColor link(96, 165, 250);
-  palette.setColor(QPalette::Window, window);
-  palette.setColor(QPalette::WindowText, text);
-  palette.setColor(QPalette::Base, base);
-  palette.setColor(QPalette::AlternateBase, alternateBase);
-  palette.setColor(QPalette::Text, text);
-  palette.setColor(QPalette::PlaceholderText, disabledText);
-  palette.setColor(QPalette::Button, button);
-  palette.setColor(QPalette::ButtonText, text);
-  palette.setColor(QPalette::BrightText, Qt::white);
-  palette.setColor(QPalette::Highlight, highlight);
-  palette.setColor(QPalette::HighlightedText, Qt::white);
-  palette.setColor(QPalette::ToolTipBase, base);
-  palette.setColor(QPalette::ToolTipText, text);
-  palette.setColor(QPalette::Link, link);
-  palette.setColor(QPalette::LinkVisited, QColor(192, 132, 252));
-  palette.setColor(QPalette::Light, QColor(107, 114, 128));
-  palette.setColor(QPalette::Midlight, QColor(75, 85, 99));
-  palette.setColor(QPalette::Mid, QColor(43, 45, 49));
-  palette.setColor(QPalette::Dark, QColor(24, 24, 27));
-  palette.setColor(QPalette::Shadow, Qt::black);
-  palette.setColor(QPalette::Disabled, QPalette::WindowText, disabledText);
-  palette.setColor(QPalette::Disabled, QPalette::Base, alternateBase);
-  palette.setColor(QPalette::Disabled, QPalette::Text, disabledText);
-  palette.setColor(QPalette::Disabled, QPalette::ButtonText, disabledText);
-  palette.setColor(QPalette::Disabled, QPalette::Highlight, QColor(55, 65, 81));
-  palette.setColor(QPalette::Disabled, QPalette::HighlightedText, disabledText);
-  return palette;
+  return tokenPalette();
 }
 
 /*!
@@ -113,7 +318,7 @@ QPalette Style::darkPalette()
  */
 QColor Style::completerToolTipPenColor()
 {
-  return pick(Qt::black, QColor(107, 114, 128));
+  return borderStrongColor();
 }
 
 /*!
@@ -122,7 +327,7 @@ QColor Style::completerToolTipPenColor()
  */
 QColor Style::completerToolTipBrushColor()
 {
-  return pick(Qt::white, QColor(31, 41, 55));
+  return surfaceRaisedColor();
 }
 
 /*!
@@ -131,7 +336,7 @@ QColor Style::completerToolTipBrushColor()
  */
 QColor Style::lineNumberAreaBackgroundColor()
 {
-  return pick(QColor(240, 240, 240), QColor(31, 41, 55));
+  return surfaceRaisedColor();
 }
 
 /*!
@@ -140,7 +345,7 @@ QColor Style::lineNumberAreaBackgroundColor()
  */
 QColor Style::lineNumberColor()
 {
-  return pick(Qt::gray, QColor(156, 163, 175));
+  return textMutedColor();
 }
 
 /*!
@@ -149,7 +354,7 @@ QColor Style::lineNumberColor()
  */
 QColor Style::currentLineNumberColor()
 {
-  return pick(QColor(64, 64, 64), QColor(229, 231, 235));
+  return textColor();
 }
 
 /*!
@@ -158,7 +363,7 @@ QColor Style::currentLineNumberColor()
  */
 QColor Style::currentLineHighlightColor()
 {
-  return pick(QColor(232, 242, 254), QColor(38, 47, 61));
+  return pick(QColor("#eef4fd"), QColor("#2b323d"));
 }
 
 /*!
@@ -194,7 +399,7 @@ QColor Style::gitDeletedLineColor()
  */
 QString Style::readOnlyEditorStyleSheet()
 {
-  return QString("QPlainTextEdit[readOnly=\"true\"] { background-color: %1 }").arg(isDarkMode() ? "#1f2937" : "#f0f0f0");
+  return resolveTokens("QPlainTextEdit[readOnly=\"true\"] { background-color: @window@; }");
 }
 
 /*!
@@ -203,7 +408,7 @@ QString Style::readOnlyEditorStyleSheet()
  */
 QColor Style::infoBarBackgroundColor()
 {
-  return pick(QColor(255, 255, 225), QColor(31, 41, 55));
+  return accentSoftColor();
 }
 
 /*!
@@ -212,7 +417,7 @@ QColor Style::infoBarBackgroundColor()
  */
 QColor Style::infoBarTextColor()
 {
-  return pick(Qt::black, QColor(232, 234, 237));
+  return textColor();
 }
 
 /*!
@@ -241,7 +446,7 @@ QColor Style::warningTextColor()
  */
 QColor Style::messagesCommandColor()
 {
-  return pick(Qt::blue, QColor(96, 165, 250));
+  return accentColor();
 }
 
 /*!
@@ -250,43 +455,44 @@ QColor Style::messagesCommandColor()
  */
 QColor Style::readOnlyViewBackgroundColor()
 {
-  return pick(Qt::white, QColor(220, 220, 220));
+  return pick(Qt::white, QColor("#dcdfe4"));
 }
 
 /*!
  * \brief Style::iconViewBackgroundColor
- * Area around the extent in the Icon View.
+ * Area around the extent in the Icon View. It is only half dark in dark mode because icons may reach outside the extent and
+ * the black lines of Modelica graphics must stay visible.
  */
 QColor Style::iconViewBackgroundColor()
 {
-  return pick(QColor(229, 244, 255), QColor(194, 207, 217));
+  return pick(QColor("#e1ecf7"), QColor("#6b7686"));
 }
 
 /*!
  * \brief Style::diagramViewBackgroundColor
- * Area around the extent in the Diagram View.
+ * Area around the extent in the Diagram View. Light in dark mode for the same reason as the Icon View.
  */
 QColor Style::diagramViewBackgroundColor()
 {
-  return pick(QColor(242, 242, 242), QColor(205, 205, 205));
+  return pick(QColor("#e9edf3"), QColor("#c9ced6"));
 }
 
 /*!
  * \brief Style::documentationPageBackgroundColor
- * Background of the documentation page in dark mode; equals the palette Base color.
+ * Background of the documentation page; equals the palette Base color.
  */
 QColor Style::documentationPageBackgroundColor()
 {
-  return QColor(31, 41, 55);
+  return surfaceColor();
 }
 
 /*!
  * \brief Style::documentationPageTextColor
- * Text of the documentation page in dark mode; equals the palette Text color.
+ * Text of the documentation page; equals the palette Text color.
  */
 QColor Style::documentationPageTextColor()
 {
-  return QColor(243, 244, 246);
+  return textColor();
 }
 
 /*!
@@ -295,7 +501,7 @@ QColor Style::documentationPageTextColor()
  */
 QString Style::welcomePageMainFrameStyleSheet()
 {
-  return isDarkMode() ? "QFrame{color: palette(light);}" : "QFrame{color:gray;}";
+  return resolveTokens("QFrame{color: @textMuted@;}");
 }
 
 /*!
@@ -304,5 +510,5 @@ QString Style::welcomePageMainFrameStyleSheet()
  */
 QString Style::welcomePagePanelStyleSheet()
 {
-  return isDarkMode() ? "QFrame{background-color: palette(base);}" : "QFrame{background-color: white;}";
+  return resolveTokens("QFrame{background-color: @surface@;}");
 }

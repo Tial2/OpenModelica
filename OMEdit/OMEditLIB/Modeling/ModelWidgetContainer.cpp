@@ -55,10 +55,13 @@
 #include "OMS/SystemSimulationInformationDialog.h"
 #include "Util/ResourceCache.h"
 #include "Util/Style.h"
+#include "Util/BlockStyle.h"
 #include "Util/NavigationManager.h"
 #include "Plotting/PlotWindowContainer.h"
+#include "Plotting/VariablesWidget.h"
 #include "Util/NetworkAccessManager.h"
 #include "QuickInsertWidget.h"
+#include "BlockStyleDialog.h"
 
 #include <QApplication>
 #include <QNetworkReply>
@@ -75,6 +78,12 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QStringBuilder>
+#include <QScrollBar>
+#include <QScreen>
+#include <QLineEdit>
+#include <QPaintEvent>
+#include <limits>
+#include <QtMath>
 
 #include <algorithm>
 
@@ -122,6 +131,52 @@ LineAnnotation* ModelInfo::getConnection(const QString &startElementName, const 
     }
   }
   return 0;
+}
+
+/*!
+ * \brief canvasLineColor
+ * Color of the grid, axes and sheet border.
+ * \param opacity
+ * \param styled - true for a diagram, the icon view always has a white sheet.
+ * \return
+ */
+static QColor canvasLineColor(qreal opacity, bool styled)
+{
+  QColor color = styled ? BlockStyle::gridColor(BlockStyle::instance()->settings()) : Style::pick(Style::borderStrongColor(), Style::textDisabledColor());
+  color.setAlphaF(qBound(0.0, opacity, 1.0));
+  return color;
+}
+
+/*!
+ * \brief portOrRootElement
+ * Returns the port or root element that contains the element. An inherited part of an element has no bounding rectangle of its own.
+ * \param pElement
+ * \return
+ */
+static Element* portOrRootElement(Element *pElement)
+{
+  while (pElement && pElement->isExtend() && pElement->getParentElement()) {
+    pElement = pElement->getParentElement();
+  }
+  return pElement;
+}
+
+/*!
+ * \brief collectPorts
+ * Collects the ports of the element including the inherited ones.
+ * \param pElement
+ * \param ports
+ */
+static void collectPorts(Element *pElement, QList<Element*> &ports)
+{
+  foreach (Element *pChildElement, pElement->getElementsList()) {
+    if (pChildElement->isPort()) {
+      ports.append(pChildElement);
+    }
+  }
+  foreach (Element *pInheritedElement, pElement->getInheritedElementsList()) {
+    collectPorts(pInheritedElement, ports);
+  }
 }
 
 /*!
@@ -210,6 +265,21 @@ GraphicsView::GraphicsView(StringHandler::ViewType viewType, ModelWidget *pModel
   mpBitmapShapeAnnotation = 0;
   createActions();
   mAllItems.clear();
+  createZoomBar();
+  createQuickBar();
+  updateBlockStyle();
+  connect(BlockStyle::instance(), &BlockStyle::changed, this, &GraphicsView::updateBlockStyle);
+}
+
+/*!
+ * \brief GraphicsView::updateBlockStyle
+ * Paints the view again with the current block style.
+ */
+void GraphicsView::updateBlockStyle()
+{
+  // shadows and horizontal labels reach outside the area of their items
+  setViewportUpdateMode(BlockStyle::instance()->isStyled(this) ? QGraphicsView::FullViewportUpdate : QGraphicsView::MinimalViewportUpdate);
+  viewport()->update();
 }
 
 GraphicsView::~GraphicsView()
@@ -667,11 +737,13 @@ void GraphicsView::setExtentRectangle(const QRectF rectangle, bool openingModel)
   }
   viewport()->update();
   updateGeometry();
+  updateZoomBar();
 }
 
 void GraphicsView::setIsCreatingConnection(const bool enable)
 {
   mIsCreatingConnection = enable;
+  mConnectionTargetRects.clear();
   setIsCreatingPrologue(enable);
 }
 
@@ -733,6 +805,9 @@ void GraphicsView::setIsPanning(const bool enable)
 {
   mIsPanning = enable;
   setDragModeInternal(enable, true);
+  if (!enable && mIsSpacePressed) {
+    viewport()->setCursor(Qt::OpenHandCursor);
+  }
   setItemsFlags(!enable);
 }
 
@@ -2895,6 +2970,28 @@ void GraphicsView::fitInViewInternal()
     extentRectangle.setCoords(x1 -5, y1 -5, x2 + 5, y2 + 5);
     fitInView(extentRectangle, Qt::KeepAspectRatio);
   }
+  updateZoomBar();
+}
+
+/*!
+ * \brief GraphicsView::updateZoomBar
+ * Updates the zoom percentage and keeps the zoom bar at the bottom right of the view.
+ * 100% is the zoom that Reset Zoom gives i.e., the whole extent is visible.
+ */
+void GraphicsView::updateZoomBar()
+{
+  if (!mpZoomBar) {
+    return;
+  }
+  const qreal fitScale = getFitScale();
+  if (fitScale > 0) {
+    mpZoomPercentageToolButton->setText(QString("%1%").arg(qRound(qAbs(transform().m11()) / fitScale * 100)));
+  }
+  const int margin = 12;
+  mpZoomBar->adjustSize();
+  const QRect viewportRect = viewport()->geometry();
+  mpZoomBar->move(viewportRect.right() - mpZoomBar->width() - margin, viewportRect.bottom() - mpZoomBar->height() - margin);
+  mpZoomBar->raise();
 }
 
 /*!
@@ -3004,6 +3101,15 @@ void GraphicsView::createActions()
   mpFlipVerticalAction->setShortcut(QKeySequence("v"));
   mpFlipVerticalAction->setDisabled(isSystemLibrary);
   connect(mpFlipVerticalAction, &QAction::triggered, this, &GraphicsView::flipVertical);
+  // block look Action
+  mpBlockLookAction = new QAction(ResourceCache::getIcon(":/Resources/icons/block-style.svg"), tr("Change Look..."), this);
+  mpBlockLookAction->setStatusTip(tr("Gives the block its own colours or picture"));
+  connect(mpBlockLookAction, &QAction::triggered, this, &GraphicsView::showBlockLookDialog);
+  // show results Action
+  mpShowResultsAction = new QAction(ResourceCache::getIcon(":/Resources/icons/nav-results.svg"), tr("Show Results"), this);
+  mpShowResultsAction->setStatusTip(tr("Shows the simulated variables of the block"));
+  mpShowResultsAction->setEnabled(false);
+  connect(mpShowResultsAction, &QAction::triggered, this, &GraphicsView::showBlockResults);
   // create connector Action
   mpCreateConnectorAction = new QAction(tr("Create Connector"), this);
   mpCreateConnectorAction->setStatusTip(tr("Creates a connector"));
@@ -3024,6 +3130,211 @@ void GraphicsView::createActions()
   mpCreateModelFromSelectionAction = new QAction(tr("Create New Model from Selection"), this);
   mpCreateModelFromSelectionAction->setStatusTip(tr("Moves the selected items to a new model and connects it through new connectors"));
   connect(mpCreateModelFromSelectionAction, &QAction::triggered, this, QOverload<>::of(&GraphicsView::createModelFromSelection));
+}
+
+/*!
+ * \brief GraphicsView::createZoomBar
+ * Creates the floating zoom bar.
+ * It is a child of the view and not a scene item so it never ends up in image export, printing or thumbnails.
+ */
+void GraphicsView::createZoomBar()
+{
+  mpZoomBar = new QFrame(this);
+  mpZoomBar->setObjectName("GraphicsViewZoomBar");
+  mpZoomBar->setProperty("role", "floating");
+  mpZoomBar->setCursor(Qt::ArrowCursor);
+  // the buttons don't take the focus since the view stops drawing a shape when it loses the focus.
+  auto createButton = [this](const QString &icon, const QString &text) {
+    QToolButton *pToolButton = new QToolButton(mpZoomBar);
+    if (!icon.isEmpty()) {
+      pToolButton->setIcon(ResourceCache::getIcon(icon));
+    }
+    pToolButton->setToolTip(text);
+    pToolButton->setAccessibleName(text);
+    pToolButton->setAutoRaise(true);
+    pToolButton->setFocusPolicy(Qt::NoFocus);
+    pToolButton->setProperty("kind", "quiet");
+    return pToolButton;
+  };
+  QToolButton *pZoomOutToolButton = createButton(":/Resources/icons/zoomOut.svg", Helper::zoomOut);
+  connect(pZoomOutToolButton, &QToolButton::clicked, this, [this]() { zoomBy(1 / 1.2, false); });
+  mpZoomPercentageToolButton = createButton("", Helper::resetZoom);
+  mpZoomPercentageToolButton->setText("100%");
+  mpZoomPercentageToolButton->setMinimumWidth(fontMetrics().horizontalAdvance("0000%") + 12);
+  connect(mpZoomPercentageToolButton, &QToolButton::clicked, this, &GraphicsView::resetZoom);
+  QToolButton *pZoomInToolButton = createButton(":/Resources/icons/zoomIn.svg", Helper::zoomIn);
+  connect(pZoomInToolButton, &QToolButton::clicked, this, [this]() { zoomBy(1.2, false); });
+  QToolButton *pZoomToFitToolButton = createButton(":/Resources/icons/fit-to-diagram.svg", tr("Zoom to fit (F)"));
+  connect(pZoomToFitToolButton, &QToolButton::clicked, this, &GraphicsView::zoomToFit);
+  QHBoxLayout *pLayout = new QHBoxLayout;
+  pLayout->setContentsMargins(4, 4, 4, 4);
+  pLayout->setSpacing(0);
+  pLayout->addWidget(pZoomOutToolButton);
+  pLayout->addWidget(mpZoomPercentageToolButton);
+  pLayout->addWidget(pZoomInToolButton);
+  pLayout->addWidget(pZoomToFitToolButton);
+  mpZoomBar->setLayout(pLayout);
+  updateZoomBar();
+}
+
+/*!
+ * \brief GraphicsView::createQuickBar
+ * Creates the floating buttons beside the selected blocks.
+ */
+void GraphicsView::createQuickBar()
+{
+  if (!isDiagramView()) {
+    return;
+  }
+  mpQuickBar = new QFrame(this);
+  mpQuickBar->setObjectName("GraphicsViewQuickBar");
+  mpQuickBar->setProperty("role", "floating");
+  mpQuickBar->setCursor(Qt::ArrowCursor);
+  QHBoxLayout *pLayout = new QHBoxLayout;
+  pLayout->setContentsMargins(3, 3, 3, 3);
+  pLayout->setSpacing(0);
+  foreach (QAction *pAction, QList<QAction*>() << mpRotateClockwiseAction << mpFlipHorizontalAction << mpFlipVerticalAction << mpDuplicateAction
+                                               << mpBlockLookAction << mpShowResultsAction << mpDeleteAction) {
+    QToolButton *pToolButton = new QToolButton(mpQuickBar);
+    pToolButton->setDefaultAction(pAction);
+    pToolButton->setAutoRaise(true);
+    pToolButton->setFocusPolicy(Qt::NoFocus);
+    pToolButton->setProperty("kind", "quiet");
+    pLayout->addWidget(pToolButton);
+  }
+  mpQuickBar->setLayout(pLayout);
+  mpQuickBar->hide();
+}
+
+/*!
+ * \brief GraphicsView::getSelectedBlocks
+ * Returns the selected elements that are blocks, i.e., not the connectors of the model itself.
+ * \return
+ */
+QList<Element*> GraphicsView::getSelectedBlocks() const
+{
+  QList<Element*> blocks;
+  foreach (QGraphicsItem *pItem, scene()->selectedItems()) {
+    Element *pElement = dynamic_cast<Element*>(pItem);
+    if (pElement && pElement->isRoot() && !pElement->isConnector()) {
+      blocks.append(pElement);
+    }
+  }
+  return blocks;
+}
+
+/*!
+ * \brief GraphicsView::updateQuickBar
+ * Shows the buttons above the selected blocks. They are hidden while something is dragged or drawn.
+ */
+void GraphicsView::updateQuickBar()
+{
+  if (!mpQuickBar) {
+    return;
+  }
+  const bool editable = mpModelWidget->getLibraryTreeItem()->isModelica() && !mpModelWidget->getLibraryTreeItem()->isSystemLibrary()
+                        && !mpModelWidget->isElementMode() && !isVisualizationView();
+  const QList<Element*> blocks = editable && QApplication::mouseButtons() == Qt::NoButton && !isCreatingConnection() && !isCreatingTransition()
+                                 && !isCreatingShape() ? getSelectedBlocks() : QList<Element*>();
+  QRect blocksRect;
+  foreach (Element *pElement, blocks) {
+    blocksRect |= mapFromScene(pElement->sceneBoundingRect()).boundingRect();
+  }
+  if (blocks.isEmpty() || !viewport()->rect().intersects(blocksRect)) {
+    mpQuickBar->hide();
+    return;
+  }
+  mpShowResultsAction->setEnabled(blocks.size() == 1 && MainWindow::instance()->getVariablesWidget()->hasVariables(
+                                    mpModelWidget->getLibraryTreeItem()->getNameStructure()));
+  const int margin = 12;
+  mpQuickBar->adjustSize();
+  const QSize barSize = mpQuickBar->size();
+  const QPoint center = blocksRect.center();
+  const QRect viewportRect = viewport()->rect().adjusted(6, 6, -6, -6);
+  const int rightEdge = viewportRect.right() - barSize.width();
+  const int bottomEdge = viewportRect.bottom() - barSize.height();
+  // the sides of the blocks, then the edges of the view for a diagram that is too dense or too small
+  const QList<QPoint> positions = {QPoint(center.x() - barSize.width() / 2, blocksRect.top() - margin - barSize.height()),
+                                   QPoint(center.x() - barSize.width() / 2, blocksRect.bottom() + margin),
+                                   QPoint(blocksRect.right() + margin, center.y() - barSize.height() / 2),
+                                   QPoint(blocksRect.left() - margin - barSize.width(), center.y() - barSize.height() / 2),
+                                   QPoint(viewportRect.center().x() - barSize.width() / 2, viewportRect.top()),
+                                   QPoint(viewportRect.center().x() - barSize.width() / 2, bottomEdge),
+                                   viewportRect.topLeft(), QPoint(rightEdge, viewportRect.top()), QPoint(viewportRect.left(), bottomEdge)};
+  // use the first one where the buttons cover the least of the blocks and the labels above and below them
+  const int labelHeight = fontMetrics().height();
+  int leastCovered = std::numeric_limits<int>::max();
+  QPoint position = positions.first();
+  foreach (const QPoint &sidePosition, positions) {
+    const QRect barRect(sidePosition, barSize);
+    if (!viewportRect.contains(barRect) || (mpZoomBar && mpZoomBar->geometry().intersects(barRect.translated(viewport()->pos())))) {
+      continue;
+    }
+    int covered = 0;
+    foreach (Element *pElement, mElementsList + mInheritedElementsList) {
+      const QRect elementRect = mapFromScene(pElement->sceneBoundingRect()).boundingRect().adjusted(0, -labelHeight, 0, labelHeight);
+      const QRect coveredRect = elementRect.intersected(barRect);
+      covered += coveredRect.width() * coveredRect.height();
+    }
+    if (covered < leastCovered) {
+      leastCovered = covered;
+      position = sidePosition;
+    }
+  }
+  position.setX(qBound(viewportRect.left(), position.x(), qMax(viewportRect.left(), viewportRect.right() - barSize.width())));
+  position.setY(qBound(viewportRect.top(), position.y(), qMax(viewportRect.top(), viewportRect.bottom() - barSize.height())));
+  position += viewport()->pos();
+  if (mpQuickBar->pos() != position) {
+    mpQuickBar->move(position);
+  }
+  if (!mpQuickBar->isVisible()) {
+    mpQuickBar->show();
+    mpQuickBar->raise();
+  }
+}
+
+/*!
+ * \brief GraphicsView::scheduleQuickBarUpdate
+ * Updates the buttons when the current event is handled.
+ */
+void GraphicsView::scheduleQuickBarUpdate()
+{
+  if (mpQuickBar && !mQuickBarUpdateScheduled) {
+    mQuickBarUpdateScheduled = true;
+    QTimer::singleShot(0, this, [this]() {
+      mQuickBarUpdateScheduled = false;
+      updateQuickBar();
+    });
+  }
+}
+
+/*!
+ * \brief GraphicsView::showBlockLookDialog
+ * Changes the colors or the picture of the selected blocks.
+ */
+void GraphicsView::showBlockLookDialog()
+{
+  const QList<Element*> blocks = getSelectedBlocks();
+  if (!blocks.isEmpty()) {
+    BlockLookDialog blockLookDialog(blocks, MainWindow::instance());
+    blockLookDialog.exec();
+  }
+}
+
+/*!
+ * \brief GraphicsView::showBlockResults
+ * Shows the variables of the selected block in the plotting perspective.
+ */
+void GraphicsView::showBlockResults()
+{
+  const QList<Element*> blocks = getSelectedBlocks();
+  if (blocks.size() == 1) {
+    // the selection can be gone after the perspective is changed
+    const QString className = mpModelWidget->getLibraryTreeItem()->getNameStructure();
+    const QString elementName = blocks.first()->getName();
+    MainWindow::instance()->switchToPlottingPerspectiveSlot();
+    MainWindow::instance()->getVariablesWidget()->showElementVariables(className, elementName);
+  }
 }
 
 /*!
@@ -3109,9 +3420,41 @@ bool GraphicsView::isAnyItemSelectedAndEditable(int key)
  */
 void GraphicsView::duplicateItems(const QString &action)
 {
+  QPointF position(mMergedCoordinateSystem.getHorizontalGridStep() * 5, mMergedCoordinateSystem.getVerticalGridStep() * 5);
+  // put the copy beside the original if there is a free place
+  QRectF selectedRect;
+  foreach (Element *pElement, mElementsList) {
+    if (pElement->isSelected()) {
+      selectedRect |= pElement->sceneBoundingRect();
+    }
+  }
+  if (!selectedRect.isEmpty()) {
+    auto stepsFor = [](qreal length, qreal step) { return std::ceil(length / step) * step; };
+    const qreal width = stepsFor(selectedRect.width() + position.x() / 2, position.x());
+    const qreal height = stepsFor(selectedRect.height() + position.y() / 2, position.y());
+    const QRectF sheetRect = mMergedCoordinateSystem.getExtentRectangle().normalized();
+    const QList<QPointF> directions = {QPointF(0, -height), QPointF(width, 0), QPointF(0, height), QPointF(-width, 0),
+                                       QPointF(width, -height), QPointF(width, height), QPointF(-width, -height), QPointF(-width, height)};
+    bool found = false;
+    for (int distance = 1; distance <= 3 && !found; ++distance) {
+      foreach (const QPointF &direction, directions) {
+        const QRectF targetRect = selectedRect.translated(direction * distance);
+        if (!sheetRect.contains(targetRect)) {
+          continue;
+        }
+        const bool covered = std::any_of(mElementsList.cbegin(), mElementsList.cend(), [&targetRect](Element *pElement) {
+          return pElement->sceneBoundingRect().intersects(targetRect);
+        });
+        if (!covered) {
+          position = direction * distance;
+          found = true;
+          break;
+        }
+      }
+    }
+  }
   mpModelWidget->beginMacro(action);
   copyItems();
-  QPointF position(mMergedCoordinateSystem.getHorizontalGridStep() * 5, mMergedCoordinateSystem.getVerticalGridStep() * 5);
   pasteItems(position);
   mpModelWidget->endMacro();
 }
@@ -3339,6 +3682,7 @@ void GraphicsView::addConnection(Element *pElement, bool createConnector)
         || (pRootParentElement && (pRootParentElement->isExpandableConnector() || (pRootParentElement->isArray() && !pRootParentElement->isConnectorSizing())))) {
       mpConnectionLineAnnotation->setLineThickness(0.5);
     }
+    updateConnectionTargets(pElement);
   } else { // When clicking the end element
     setIsCreatingConnection(false);
     mpConnectionLineAnnotation->setEndElement(pElement);
@@ -3454,6 +3798,77 @@ void GraphicsView::removeCurrentConnection()
     mpConnectionLineAnnotation->deleteLater();
     mpConnectionLineAnnotation = 0;
   }
+}
+
+/*!
+ * \brief GraphicsView::isConnectionTarget
+ * Checks if a connection between the two connectors makes sense. Uses the same rules as ModelInstance::Model::isValidConnection().
+ * Only used for highlighting. The connection is validated when it is created.
+ * \param pStartElement
+ * \param pEndElement
+ * \return
+ */
+bool GraphicsView::isConnectionTarget(Element *pStartElement, Element *pEndElement)
+{
+  const bool startOutside = pStartElement->isRoot();
+  const bool endOutside = pEndElement->isRoot();
+  if (mpModelWidget->getLibraryTreeItem()->isSSP()) {
+    OMSModel::Connector *pStartConnector = pStartElement->getLibraryTreeItem() ? pStartElement->getLibraryTreeItem()->getOMSModelConnector() : nullptr;
+    OMSModel::Connector *pEndConnector = pEndElement->getLibraryTreeItem() ? pEndElement->getLibraryTreeItem()->getOMSModelConnector() : nullptr;
+    if (!pStartConnector || !pEndConnector) {
+      return true;
+    }
+    if ((pStartConnector->isInput() || pStartConnector->isOutput()) && (pEndConnector->isInput() || pEndConnector->isOutput())) {
+      // the input of the system acts as a source inside the system.
+      return (pStartConnector->isOutput() != startOutside) != (pEndConnector->isOutput() != endOutside);
+    }
+    return true;
+  }
+  ModelInstance::Component *pStartComponent = pStartElement->getModelComponent();
+  ModelInstance::Component *pEndComponent = pEndElement->getModelComponent();
+  if (pStartComponent && pEndComponent) {
+    const QString direction = pStartComponent->getDirection();
+    if (!direction.isEmpty() && direction == pEndComponent->getDirection()) {
+      if (direction == QLatin1String("output") && !startOutside && !endOutside) {
+        return false;
+      } else if (direction == QLatin1String("input") && startOutside && endOutside && pStartComponent->isPublic() && pEndComponent->isPublic()) {
+        return false;
+      }
+    }
+  }
+  if (!pStartElement->getModel() || !pEndElement->getModel()) {
+    return true;
+  }
+  return pStartElement->getModel()->isTypeCompatibleWith(*pEndElement->getModel(), startOutside, endOutside);
+}
+
+/*!
+ * \brief GraphicsView::updateConnectionTargets
+ * Finds the connectors that can end the connection which is being created.
+ * This is done once when the connection starts since the elements can't move meanwhile.
+ * \param pStartElement
+ */
+void GraphicsView::updateConnectionTargets(Element *pStartElement)
+{
+  mConnectionTargetRects.clear();
+  pStartElement = portOrRootElement(pStartElement);
+  const bool isSSP = mpModelWidget->getLibraryTreeItem()->isSSP();
+  QList<Element*> connectors;
+  foreach (Element *pElement, mElementsList + mInheritedElementsList) {
+    const bool isOMSConnector = isSSP && pElement->getLibraryTreeItem() && pElement->getLibraryTreeItem()->getOMSModelConnector();
+    if (pElement->isConnector() || isOMSConnector) {
+      connectors.append(pElement);
+    } else {
+      collectPorts(pElement, connectors);
+    }
+  }
+  foreach (Element *pConnector, connectors) {
+    if (pConnector != pStartElement && pConnector->isVisible() && (isSSP || pConnector->isConnector())
+        && isConnectionTarget(pStartElement, pConnector)) {
+      mConnectionTargetRects.append(pConnector->sceneBoundingRect());
+    }
+  }
+  viewport()->update();
 }
 
 void GraphicsView::addTransition(Element *pComponent)
@@ -3575,7 +3990,60 @@ void GraphicsView::resetZoom()
   resetTransform();
   scale(1.0, -1.0);
   setIsCustomScale(false);
-  resizeEvent(new QResizeEvent(QSize(0,0), QSize(0,0)));
+  QResizeEvent event(QSize(0,0), QSize(0,0));
+  resizeEvent(&event);
+}
+
+/*!
+ * \brief GraphicsView::getFitScale
+ * Returns the scale that makes the whole extent visible. See GraphicsView::fitInViewInternal().
+ * \return
+ */
+qreal GraphicsView::getFitScale() const
+{
+  const QRectF extentRectangle = mMergedCoordinateSystem.getExtentRectangle().adjusted(-5, -5, 5, 5);
+  const QRect viewRectangle = viewport()->rect().adjusted(2, 2, -2, -2);
+  if (viewRectangle.width() <= 0 || viewRectangle.height() <= 0) {
+    return 0;
+  }
+  return qMin(viewRectangle.width() / extentRectangle.width(), viewRectangle.height() / extentRectangle.height());
+}
+
+/*!
+ * \brief GraphicsView::zoomBy
+ * Scales the view and keeps the scale within the limits.
+ * \param factor
+ * \param underMouse - true to zoom towards the mouse cursor, false to zoom towards the center of the view.
+ */
+void GraphicsView::zoomBy(qreal factor, bool underMouse)
+{
+  const qreal maximumScale = 34.0;
+  const qreal currentScale = transform().m11();
+  const qreal fitScale = getFitScale();
+  // allow zooming out from the diagrams with a very large extent.
+  const qreal minimumScale = fitScale > 0 ? qMin(0.2, fitScale / 2) : 0.2;
+  const qreal newScale = qBound(minimumScale, currentScale * factor, maximumScale);
+  if (currentScale <= 0 || (factor > 1 && newScale <= currentScale) || (factor <= 1 && newScale >= currentScale)) {
+    return;
+  }
+  setIsCustomScale(true);
+  if (underMouse) {
+    scaleUnderMouse(newScale / currentScale);
+  } else {
+    scale(newScale / currentScale, newScale / currentScale);
+  }
+  updateZoomBar();
+}
+
+/*!
+ * \brief GraphicsView::panBy
+ * Moves the contents of the view.
+ * \param delta - the distance in pixels.
+ */
+void GraphicsView::panBy(const QPoint &delta)
+{
+  horizontalScrollBar()->setValue(horizontalScrollBar()->value() + (isRightToLeft() ? delta.x() : -delta.x()));
+  verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
 }
 
 /*!
@@ -3596,11 +4064,7 @@ void GraphicsView::scaleUnderMouse(qreal factor)
 //! @see zoomOut()
 void GraphicsView::zoomIn()
 {
-  // zoom in limitation max: 1000%
-  if (transform().m11() < 34 && transform().m22() > -34) {
-    setIsCustomScale(true);
-    scaleUnderMouse(1.12);
-  }
+  zoomBy(1.12, true);
 }
 
 //! Decreases zoom factor by 12%.
@@ -3608,11 +4072,34 @@ void GraphicsView::zoomIn()
 //! @see zoomIn()
 void GraphicsView::zoomOut()
 {
-  // zoom out limitation min: 10%
-  if (transform().m11() > 0.2 && transform().m22() < -0.2) {
-    setIsCustomScale(true);
-    scaleUnderMouse(1/1.12);
+  zoomBy(1/1.12, true);
+}
+
+/*!
+ * \brief GraphicsView::zoomToFit
+ * Zooms so that everything in the view is visible. Only changes the view and never the extent of the model.
+ */
+void GraphicsView::zoomToFit()
+{
+  if (mElementsList.isEmpty() && mShapesList.isEmpty() && mInheritedElementsList.isEmpty() && mInheritedShapesList.isEmpty()) {
+    resetZoom();
+    return;
   }
+  const QRectF rectangle = mapToScene(itemsBoundingRect().toAlignedRect()).boundingRect();
+  if (rectangle.width() <= 0 || rectangle.height() <= 0) {
+    resetZoom();
+    return;
+  }
+  setIsCustomScale(true);
+  fitInView(rectangle, Qt::KeepAspectRatio);
+  // a single small element should not fill the whole view.
+  const qreal maximumScale = 10.0;
+  if (transform().m11() > maximumScale) {
+    const qreal factor = maximumScale / transform().m11();
+    scale(factor, factor);
+    centerOn(rectangle.center());
+  }
+  updateZoomBar();
 }
 
 /*!
@@ -3838,6 +4325,11 @@ void GraphicsView::modelicaOneComponentContextMenu(Element *pComponent, QMenu *p
   pMenu->addAction(mpFlipVerticalAction);
   if (isDiagramView()) {
     pMenu->addSeparator();
+    if (!pComponent->isConnector()) {
+      pMenu->addAction(mpShowResultsAction);
+      pMenu->addAction(mpBlockLookAction);
+      pMenu->addSeparator();
+    }
     pMenu->addAction(mpCreateModelFromSelectionAction);
   }
 }
@@ -3859,6 +4351,10 @@ void GraphicsView::modelicaMultipleItemsContextMenu(QMenu *pMenu)
   pMenu->addAction(mpRotateAntiClockwiseAction);
   if (isDiagramView()) {
     pMenu->addSeparator();
+    if (!getSelectedBlocks().isEmpty()) {
+      pMenu->addAction(mpBlockLookAction);
+      pMenu->addSeparator();
+    }
     pMenu->addAction(mpCreateModelFromSelectionAction);
   }
 }
@@ -4940,11 +5436,334 @@ void GraphicsView::dropEvent(QDropEvent *event)
   }
 }
 
+/*!
+ * \brief GraphicsView::drawBackground
+ * Draws the sheet and the grid.
+ * \param painter
+ * \param rect
+ */
 void GraphicsView::drawBackground(QPainter *painter, const QRectF &rect)
 {
   if (mSkipBackground) {
     return;
   }
+  // exported images keep the plain background
+  if (!isPaintingViewport()) {
+    drawPlainBackground(painter, rect);
+    return;
+  }
+  const bool isReadOnly = mpModelWidget->getLibraryTreeItem()->isSystemLibrary() || mpModelWidget->isElementMode() || isVisualizationView();
+  QColor backgroundColor = Style::diagramViewBackgroundColor();
+  if (isReadOnly) {
+    backgroundColor = Style::readOnlyViewBackgroundColor();
+  } else if (isIconView()) {
+    backgroundColor = Style::iconViewBackgroundColor();
+  }
+  QColor sheetColor = Qt::white;
+  const bool styled = BlockStyle::instance()->isStyled(this);
+  if (styled) {
+    sheetColor = BlockStyle::sheetColor(BlockStyle::instance()->settings());
+    backgroundColor = BlockStyle::surroundColor(BlockStyle::instance()->settings());
+  }
+  const QRectF extentRectangle = mMergedCoordinateSystem.getExtentRectangle();
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, false);
+  painter->fillRect(rect, backgroundColor);
+  painter->fillRect(extentRectangle, sheetColor);
+  if (mpModelWidget->getModelWidgetContainer()->isShowGridLines() && !isReadOnly) {
+    drawGrid(painter, rect);
+    // the lines through the origin
+    painter->setPen(QPen(canvasLineColor(styled ? 0.35 : 0.5, styled), 0));
+    painter->drawLine(QPointF(rect.left(), 0), QPointF(rect.right(), 0));
+    painter->drawLine(QPointF(0, rect.top()), QPointF(0, rect.bottom()));
+  }
+  // the border of the sheet
+  painter->setPen(QPen(canvasLineColor(styled ? 0.5 : 0.8, styled), 0));
+  painter->setBrush(Qt::NoBrush);
+  painter->drawRect(extentRectangle);
+  painter->restore();
+}
+
+/*!
+ * \brief GraphicsView::drawGrid
+ * Draws the grid as dots. The finest dots match the grid step that is used for snapping.\n
+ * Dots that get too dense fade out so the number of dots is limited by the size of the view.
+ * \param painter
+ * \param rect - the visible scene rectangle
+ */
+void GraphicsView::drawGrid(QPainter *painter, const QRectF &rect)
+{
+  const int multipliers[] = {1, 5, 10, 50, 100, 500, 1000};
+  // distance between the dots in pixels
+  const qreal hiddenSpacing = 10.0;
+  const qreal opaqueSpacing = 28.0;
+  const qreal majorSpacing = 40.0;
+  const qreal currentScale = qAbs(transform().m11());
+  int drawnLevels = 0;
+  for (const int multiplier : multipliers) {
+    const qreal stepX = mMergedCoordinateSystem.getHorizontalGridStep() * multiplier;
+    const qreal stepY = mMergedCoordinateSystem.getVerticalGridStep() * multiplier;
+    const qreal spacing = qMin(stepX, stepY) * currentScale;
+    if (spacing <= hiddenSpacing) {
+      continue;
+    }
+    const int left = qCeil(rect.left() / stepX);
+    const int right = qFloor(rect.right() / stepX);
+    const int top = qCeil(rect.top() / stepY);
+    const int bottom = qFloor(rect.bottom() / stepY);
+    if (left <= right && top <= bottom) {
+      QVector<QPointF> points;
+      points.reserve((right - left + 1) * (bottom - top + 1));
+      for (int x = left; x <= right; ++x) {
+        for (int y = top; y <= bottom; ++y) {
+          points.append(QPointF(x * stepX, y * stepY));
+        }
+      }
+      const qreal opacity = qMin(1.0, (spacing - hiddenSpacing) / (opaqueSpacing - hiddenSpacing));
+      const bool major = multiplier > 1 && spacing >= majorSpacing;
+      QPen pen(QBrush(canvasLineColor(opacity, BlockStyle::instance()->isStyled(this))), major ? 2 : 1, Qt::SolidLine, Qt::SquareCap);
+      pen.setCosmetic(true);
+      painter->setPen(pen);
+      painter->drawPoints(points.constData(), points.size());
+    }
+    if (++drawnLevels == 3) {
+      break;
+    }
+  }
+}
+
+/*!
+ * \brief GraphicsView::drawForeground
+ * Draws the highlights, the selection outlines and the hint of an empty diagram.\n
+ * They only exist on the screen and never in exported images, prints or thumbnails.
+ * \param painter
+ * \param rect
+ */
+void GraphicsView::drawForeground(QPainter *painter, const QRectF &rect)
+{
+  if (!isPaintingViewport()) {
+    return;
+  }
+  // hovered connection
+  if (mpHoveredConnection && mpHoveredConnection->scene() == scene() && !mpHoveredConnection->isSelected()) {
+    QColor color = Style::accentColor();
+    color.setAlphaF(0.3);
+    QPen pen(QBrush(color), 7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    pen.setCosmetic(true);
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setTransform(mpHoveredConnection->sceneTransform(), true);
+    painter->setPen(pen);
+    painter->setBrush(Qt::NoBrush);
+    painter->drawPath(mpHoveredConnection->getShape());
+    painter->restore();
+  }
+  // the rest is drawn in the viewport coordinates so that it has a constant size.
+  painter->save();
+  painter->resetTransform();
+  painter->setRenderHint(QPainter::Antialiasing);
+  // selected elements
+  foreach (QGraphicsItem *pItem, scene()->selectedItems()) {
+    if (Element *pElement = dynamic_cast<Element*>(pItem)) {
+      drawSelectionOutline(painter, pElement);
+    } else if (ResizerItem *pResizerItem = dynamic_cast<ResizerItem*>(pItem)) { // the element is being resized
+      drawSelectionOutline(painter, pResizerItem->getElement());
+    }
+  }
+  // connectors where the connection can end
+  if (isCreatingConnection()) {
+    foreach (const QRectF &targetRect, mConnectionTargetRects) {
+      if (rect.intersects(targetRect)) {
+        drawConnectorHighlight(painter, targetRect, false);
+      }
+    }
+  }
+  // hovered connector
+  if (mpHoveredElement && mpHoveredElement->scene() == scene()) {
+    drawConnectorHighlight(painter, mpHoveredElement->sceneBoundingRect(), true);
+  }
+  // hint
+  if (isDiagramView() && mAllItems.isEmpty() && canInsertElements()) {
+    QFont hintFont = font();
+    if (hintFont.pointSizeF() > 0) {
+      hintFont.setPointSizeF(hintFont.pointSizeF() * 1.2);
+    }
+    painter->setFont(hintFont);
+    painter->setPen(Style::pick(Style::textMutedColor(), Style::textDisabledColor()));
+    painter->drawText(viewport()->rect().adjusted(24, 24, -24, -24), Qt::AlignCenter | Qt::TextWordWrap,
+                      tr("Drag a block here, or double-click to search"));
+  }
+  painter->restore();
+}
+
+/*!
+ * \brief GraphicsView::drawConnectorHighlight
+ * Draws the highlight around a connector.
+ * \param painter - uses the viewport coordinates
+ * \param sceneRect
+ * \param strong - true for the connector under the mouse
+ */
+void GraphicsView::drawConnectorHighlight(QPainter *painter, const QRectF &sceneRect, bool strong)
+{
+  const qreal margin = strong ? 4 : 2;
+  const QRectF highlightRect = QRectF(mapFromScene(sceneRect).boundingRect()).adjusted(-margin, -margin, margin, margin);
+  QColor fillColor = Style::accentColor();
+  fillColor.setAlphaF(strong ? 0.25 : 0.12);
+  QColor lineColor = Style::accentColor();
+  lineColor.setAlphaF(strong ? 1.0 : 0.6);
+  painter->setPen(QPen(lineColor, strong ? 2 : 1));
+  painter->setBrush(fillColor);
+  painter->drawRoundedRect(highlightRect, 3, 3);
+}
+
+/*!
+ * \brief GraphicsView::drawSelectionOutline
+ * Draws the outline between the resize handles of the element.
+ * \param painter - uses the viewport coordinates
+ * \param pElement
+ */
+void GraphicsView::drawSelectionOutline(QPainter *painter, Element *pElement)
+{
+  if (!pElement->isRoot() || pElement->scene() != scene() || !pElement->getBottomLeftResizerItem()
+      || !pElement->getBottomLeftResizerItem()->isVisible()) {
+    return;
+  }
+  const QRect outline = mapFromScene(pElement->sceneBoundingRect()).boundingRect();
+  // leave a gap for the handles
+  const int gap = 4;
+  painter->setPen(QPen(pElement->isInheritedElement() ? Style::textMutedColor() : Style::accentColor(), 1));
+  if (outline.width() > 2 * gap) {
+    painter->drawLine(outline.left() + gap, outline.top(), outline.right() - gap, outline.top());
+    painter->drawLine(outline.left() + gap, outline.bottom(), outline.right() - gap, outline.bottom());
+  }
+  if (outline.height() > 2 * gap) {
+    painter->drawLine(outline.left(), outline.top() + gap, outline.left(), outline.bottom() - gap);
+    painter->drawLine(outline.right(), outline.top() + gap, outline.right(), outline.bottom() - gap);
+  }
+}
+
+/*!
+ * \brief GraphicsView::paintEvent
+ * Reimplementation of QGraphicsView::paintEvent().\n
+ * Marks that the view is painted on the screen. QGraphicsView::render() and QGraphicsScene::render() do not call this function.
+ * \param event
+ */
+void GraphicsView::paintEvent(QPaintEvent *event)
+{
+  mIsPaintingViewport = true;
+  QGraphicsView::paintEvent(event);
+  mIsPaintingViewport = false;
+  // everything that moves the selected blocks also paints the view
+  scheduleQuickBarUpdate();
+}
+
+/*!
+ * \brief GraphicsView::showEvent
+ * Reimplementation of QGraphicsView::showEvent().\n
+ * The size of the zoom bar is only known when it is shown.
+ * \param event
+ */
+void GraphicsView::showEvent(QShowEvent *event)
+{
+  QGraphicsView::showEvent(event);
+  updateZoomBar();
+}
+
+/*!
+ * \brief GraphicsView::viewportEvent
+ * Reimplementation of QGraphicsView::viewportEvent().\n
+ * Removes the highlights when the mouse leaves the view.
+ * \param event
+ * \return
+ */
+bool GraphicsView::viewportEvent(QEvent *event)
+{
+  if (event->type() == QEvent::Leave) {
+    clearHover();
+  }
+  return QGraphicsView::viewportEvent(event);
+}
+
+/*!
+ * \brief GraphicsView::setHoveredItems
+ * Sets the items that are highlighted since the mouse is over them.
+ * \param pElement
+ * \param pConnection
+ */
+void GraphicsView::setHoveredItems(Element *pElement, LineAnnotation *pConnection)
+{
+  if (mpHoveredElement != pElement || mpHoveredConnection != pConnection) {
+    mpHoveredElement = pElement;
+    mpHoveredConnection = pConnection;
+    viewport()->update();
+  }
+}
+
+/*!
+ * \brief GraphicsView::clearHover
+ * Removes the highlights and the Qt::CrossCursor that is shown over the connectors.
+ */
+void GraphicsView::clearHover()
+{
+  setHoveredItems(nullptr, nullptr);
+  if (QApplication::overrideCursor() && QApplication::overrideCursor()->shape() == Qt::CrossCursor) {
+    QApplication::restoreOverrideCursor();
+  }
+}
+
+/*!
+ * \brief GraphicsView::canInsertElements
+ * Returns true if an element can be added to the view by searching for it.
+ * \return
+ */
+bool GraphicsView::canInsertElements()
+{
+  LibraryTreeItem *pLibraryTreeItem = mpModelWidget->getLibraryTreeItem();
+  return pLibraryTreeItem->isModelica() && !pLibraryTreeItem->isSystemLibrary() && !mpModelWidget->isElementMode() && !isVisualizationView()
+      && pLibraryTreeItem->getRestriction() != StringHandler::Package
+      && mpModelWidget->getModelInstance() && !mpModelWidget->getModelInstance()->isModelJsonEmpty()
+      && !isCreatingConnection() && !isCreatingTransition() && !isCreatingShape();
+}
+
+/*!
+ * \brief GraphicsView::showQuickInsert
+ * Shows the searchable quick insert menu and adds the chosen class to the view.
+ * \param viewportPosition
+ * \param searchText - the text the search starts with
+ */
+void GraphicsView::showQuickInsert(const QPoint &viewportPosition, const QString &searchText)
+{
+  const QPointF scenePosition = mapToScene(viewportPosition);
+  LibraryTreeModel *pLibraryTreeModel = MainWindow::instance()->getLibraryWidget()->getLibraryTreeModel();
+  QuickInsertWidget *pQuickInsertWidget = new QuickInsertWidget(pLibraryTreeModel, this);
+  // queued so that the menu is closed before addComponent() shows any dialog.
+  connect(pQuickInsertWidget, &QuickInsertWidget::classSelected, this, [this, scenePosition](const QString &className) {
+    addComponent(className, scenePosition);
+    setFocus(Qt::ActiveWindowFocusReason);
+  }, Qt::QueuedConnection);
+  // keep the menu on the screen
+  QPoint position = viewport()->mapToGlobal(viewportPosition);
+  if (QScreen *pScreen = screen()) {
+    const QRect available = pScreen->availableGeometry();
+    position.setX(qMax(available.left(), qMin(position.x(), available.right() - pQuickInsertWidget->width())));
+    position.setY(qMax(available.top(), qMin(position.y(), available.bottom() - pQuickInsertWidget->height())));
+  }
+  pQuickInsertWidget->showAt(position);
+  if (!searchText.isEmpty()) {
+    if (QLineEdit *pSearchLineEdit = pQuickInsertWidget->findChild<QLineEdit*>()) {
+      pSearchLineEdit->setText(searchText);
+    }
+  }
+}
+
+/*!
+ * \brief GraphicsView::drawPlainBackground
+ * Draws the background of the exported images.
+ * \param painter
+ * \param rect
+ */
+void GraphicsView::drawPlainBackground(QPainter *painter, const QRectF &rect)
+{
   QPen grayPen(QBrush(QColor(192, 192, 192)), 0);
   QPen lightGrayPen(QBrush(QColor(229, 229, 229)), 0);
   if (mpModelWidget->getLibraryTreeItem()->isSystemLibrary() || mpModelWidget->isElementMode() || isVisualizationView()) {
@@ -5011,6 +5830,16 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   if (event->button() == Qt::RightButton) {
     return;
   }
+  /* if user is starting panning with Space+left click.
+   * Neither pass the event nor call setIsPanning(true) since both would clear the selection.
+   */
+  if (event->button() == Qt::LeftButton && mIsSpacePressed) {
+    mIsPanning = true;
+    setDragModeInternal(true, true);
+    mLastMouseEventPos = event->pos();
+    event->accept();
+    return;
+  }
   // if user is starting panning with middle mouse button or Ctrl+left click.
   if (event->button() == Qt::MiddleButton || QApplication::keyboardModifiers() == Qt::ControlModifier) {
     setIsPanning(true);
@@ -5018,6 +5847,8 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
     QGraphicsView::mousePressEvent(event);
     return;
   }
+  mMousePressPosition = event->pos();
+  mDragStarted = false;
   MainWindow *pMainWindow = MainWindow::instance();
   QPointF scenePos = mapToScene(event->pos());
   QPointF snappedPoint = snapPointToGrid(scenePos);
@@ -5123,21 +5954,32 @@ void GraphicsView::mouseMoveEvent(QMouseEvent *event)
 {
   // if we are in panning mode
   if (isPanning()) {
-    QScrollBar *pHorizontalScrollBar = horizontalScrollBar();
-    QScrollBar *pVerticalScrollBar = verticalScrollBar();
     QPoint delta = event->pos() - mLastMouseEventPos;
     mLastMouseEventPos = event->pos();
-    pHorizontalScrollBar->setValue(pHorizontalScrollBar->value() + (isRightToLeft() ? delta.x() : -delta.x()));
-    pVerticalScrollBar->setValue(pVerticalScrollBar->value() - delta.y());
+    panBy(delta);
     QGraphicsView::mouseMoveEvent(event);
     return;
+  }
+  // a small twitch of the mouse during a click must not move the items by a grid step
+  if (isMovingComponentsAndShapes() && event->buttons().testFlag(Qt::LeftButton) && !mDragStarted) {
+    if ((event->pos() - mMousePressPosition).manhattanLength() < QApplication::startDragDistance() / 2) {
+      return;
+    }
+    mDragStarted = true;
   }
   mLastMouseScenePosition = mapToScene(event->pos()).toPoint();
   mHasLastMouseScenePosition = true;
   QPointF snappedPoint = snapPointToGrid(mapToScene(event->pos()));
   // if user mouse over connector show Qt::CrossCursor.
   bool setCrossCursor = false;
-  if (connectorElementAtPosition(event->pos()) || stateElementAtPosition(event->pos())) {
+  Element *pHoveredElement = nullptr;
+  if (!mIsSpacePressed) {
+    pHoveredElement = connectorElementAtPosition(event->pos());
+    if (!pHoveredElement) {
+      pHoveredElement = stateElementAtPosition(event->pos());
+    }
+  }
+  if (pHoveredElement) {
     setCrossCursor = true;
     /* If setOverrideCursor() has been called twice, calling restoreOverrideCursor() will activate the first cursor set.
    * Calling this function a second time restores the original widgets' cursors.
@@ -5148,9 +5990,22 @@ void GraphicsView::mouseMoveEvent(QMouseEvent *event)
     }
   }
   // if user mouse is not on connector then reset the cursor.
-  if (!setCrossCursor && QApplication::overrideCursor()) {
+  if (!setCrossCursor && QApplication::overrideCursor() && QApplication::overrideCursor()->shape() == Qt::CrossCursor) {
     QApplication::restoreOverrideCursor();
   }
+  // highlight the connector or the connection under the mouse. Don't highlight while something is dragged.
+  LineAnnotation *pHoveredConnection = nullptr;
+  if (event->buttons() == Qt::NoButton && !pHoveredElement && !mIsSpacePressed && !isCreatingConnection() && !isCreatingTransition()
+      && !isCreatingShape() && !isVisualizationView()) {
+    pHoveredConnection = dynamic_cast<LineAnnotation*>(itemAt(event->pos()));
+    if (pHoveredConnection && !pHoveredConnection->isConnection()) {
+      pHoveredConnection = nullptr;
+    }
+  }
+  if (event->buttons() != Qt::NoButton && !isCreatingConnection() && !isCreatingTransition()) {
+    pHoveredElement = nullptr;
+  }
+  setHoveredItems(portOrRootElement(pHoveredElement), pHoveredConnection);
   //If creating connector, the end port shall be updated to the mouse position.
   if (isCreatingConnection()) {
     if (mpModelWidget->getLibraryTreeItem()->isSSP()) {
@@ -5196,6 +6051,8 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent *event)
   setIsPanning(false);
   mpClickedComponent = 0;
   mpClickedState = 0;
+  // the buttons are hidden while the mouse button is down
+  scheduleQuickBarUpdate();
 
   if (isMovingComponentsAndShapes()) {
     setIsMovingComponentsAndShapes(false);
@@ -5296,30 +6153,16 @@ void GraphicsView::mouseDoubleClickEvent(QMouseEvent *event)
     QGraphicsView::mouseDoubleClickEvent(event);
     return;
   }
+  // a quick second Space + drag also pans the view
+  if (mIsSpacePressed) {
+    mousePressEvent(event);
+    return;
+  }
   const bool removeLastAddedPoint = true;
   // if double clicking on an empty space, show a searchable quick insert menu.
-  if (!itemAt(event->pos())) {
-    if (mpModelWidget->getLibraryTreeItem()->isModelica() && !mpModelWidget->getLibraryTreeItem()->isSystemLibrary()) {
-      LibraryTreeModel *treeModel = MainWindow::instance()->getLibraryWidget()->getLibraryTreeModel();
-      QuickInsertWidget *menu = new QuickInsertWidget(treeModel, this);
-
-      QString selectedClass;
-
-      QEventLoop loop;
-      connect(menu, &QuickInsertWidget::classSelected, [&](const QString &className) {
-          selectedClass = className;
-          loop.quit();
-      });
-      connect(menu, &QuickInsertWidget::destroyed, &loop, &QEventLoop::quit);
-
-      menu->showAt(event->globalPosition().toPoint());
-      loop.exec(); // blocking until loop.quit() call
-
-      if (!selectedClass.isEmpty()) {
-          addComponent(selectedClass, mapToScene(event->pos()));
-      }
-      return;
-    }
+  if (!itemAt(event->pos()) && canInsertElements()) {
+    showQuickInsert(event->pos());
+    return;
   }
   if (isCreatingLineShape()) {
     finishDrawingLineShape(removeLastAddedPoint);
@@ -5356,8 +6199,13 @@ void GraphicsView::mouseDoubleClickEvent(QMouseEvent *event)
 void GraphicsView::focusOutEvent(QFocusEvent *event)
 {
   // makesure we reset the Qt::CrossCursor
-  if (QApplication::overrideCursor() && QApplication::overrideCursor()->shape() == Qt::CrossCursor) {
-    QApplication::restoreOverrideCursor();
+  clearHover();
+  // the key release event goes to the widget that gets the focus
+  if (mIsSpacePressed) {
+    mIsSpacePressed = false;
+    if (!isPanning()) {
+      viewport()->unsetCursor();
+    }
   }
   /*If we get a focus out event while drawing. Stop drawing.*/
   if (isCreatingShape()) {
@@ -5382,6 +6230,7 @@ void GraphicsView::keyPressEvent(QKeyEvent *event)
   }
   bool shiftModifier = event->modifiers().testFlag(Qt::ShiftModifier);
   bool controlModifier = event->modifiers().testFlag(Qt::ControlModifier);
+  const bool noModifier = (event->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier;
   if (event->key() == Qt::Key_Delete && isAnyItemSelectedAndEditable(event->key())) {
     deleteItems();
   } else if (!shiftModifier && !controlModifier && event->key() == Qt::Key_Up && isAnyItemSelectedAndEditable(event->key())) {
@@ -5479,6 +6328,25 @@ void GraphicsView::keyPressEvent(QKeyEvent *event)
     removeCurrentTransition();
   } else if (event->key() == Qt::Key_Escape && isCreatingShape()) {
     finishDrawingGenericShape();
+  } else if (noModifier && event->key() == Qt::Key_Space) {
+    // Space + drag pans the view
+    if (!event->isAutoRepeat() && !mIsSpacePressed) {
+      mIsSpacePressed = true;
+      clearHover();
+      if (!isPanning()) {
+        viewport()->setCursor(Qt::OpenHandCursor);
+      }
+    }
+  } else if (noModifier && (event->key() == Qt::Key_F || event->key() == Qt::Key_Home)) {
+    zoomToFit();
+  } else if ((noModifier || event->modifiers() == Qt::ShiftModifier) && !event->isAutoRepeat() && event->text().size() == 1
+             && event->text().at(0).isLetter() && scene()->selectedItems().isEmpty() && canInsertElements()) {
+    // start typing to search for an element
+    QPoint position = viewport()->mapFromGlobal(QCursor::pos());
+    if (!viewport()->rect().contains(position)) {
+      position = viewport()->rect().center();
+    }
+    showQuickInsert(position, event->text());
   } else {
     QGraphicsView::keyPressEvent(event);
   }
@@ -5497,6 +6365,13 @@ void GraphicsView::keyReleaseEvent(QKeyEvent *event)
   /* if user has pressed and hold the key. */
   if (event->isAutoRepeat()) {
     return QGraphicsView::keyReleaseEvent(event);
+  }
+  if (event->key() == Qt::Key_Space && mIsSpacePressed) {
+    mIsSpacePressed = false;
+    if (!isPanning()) {
+      viewport()->unsetCursor();
+    }
+    return;
   }
   bool shiftModifier = event->modifiers().testFlag(Qt::ShiftModifier);
   bool controlModifier = event->modifiers().testFlag(Qt::ControlModifier);
@@ -5705,42 +6580,36 @@ void GraphicsView::resizeEvent(QResizeEvent *event)
 {
   fitInViewInternal();
   QGraphicsView::resizeEvent(event);
+  updateZoomBar();
 }
 
 /*!
  * \brief GraphicsView::wheelEvent
  * Reimplementation of QGraphicsView::wheelEvent.
- * Allows zooming with mouse.
+ * The mouse wheel zooms towards the cursor, Shift + wheel scrolls sideways.\n
+ * A touchpad pans, and zooms with Ctrl.
  * \param event
  */
 void GraphicsView::wheelEvent(QWheelEvent *event)
 {
-  static QPoint angleDelta = QPoint(0, 0);
-  angleDelta += event->angleDelta();
-  QPoint numDegrees = angleDelta / 8;
-  QPoint numSteps = numDegrees / 15; // see QWheelEvent documentation
-  if (numSteps.x() != 0 || numSteps.y() != 0) {
-    angleDelta = QPoint(0, 0);
-    const bool horizontal = qAbs(event->angleDelta().x()) > qAbs(event->angleDelta().y());
-    bool controlModifier = event->modifiers().testFlag(Qt::ControlModifier);
-    bool shiftModifier = event->modifiers().testFlag(Qt::ShiftModifier);
-    // If Ctrl key is pressed and user has scrolled vertically then Zoom In/Out based on the scroll distance.
-    if (!horizontal && numSteps.y() != 0 && controlModifier) {
-      if (numSteps.y() > 0) {
-        zoomIn();
-      } else {
-        zoomOut();
-      }
-    } else if (horizontal) { // If user has scrolled horizontally then scroll the horizontal scrollbars.
-      horizontalScrollBar()->setValue(horizontalScrollBar()->value() - event->angleDelta().x());
-    } else if (!horizontal && shiftModifier) { // If Shift key is pressed and user has scrolled vertically then scroll the horizontal scrollbars.
-      horizontalScrollBar()->setValue(horizontalScrollBar()->value() - event->angleDelta().y());
-    } else if (!horizontal) { // If user has scrolled vertically then scroll the vertical scrollbars.
-      verticalScrollBar()->setValue(verticalScrollBar()->value() - event->angleDelta().y());
-    } else {
-      QGraphicsView::wheelEvent(event);
+  const QPoint pixelDelta = event->pixelDelta();
+  const QPoint angleDelta = event->angleDelta();
+  const bool controlModifier = event->modifiers().testFlag(Qt::ControlModifier);
+  const bool shiftModifier = event->modifiers().testFlag(Qt::ShiftModifier);
+  const bool horizontal = qAbs(angleDelta.x()) > qAbs(angleDelta.y());
+  const bool touchpad = !pixelDelta.isNull() || event->phase() != Qt::NoScrollPhase;
+  if (touchpad && !controlModifier) {
+    panBy(pixelDelta.isNull() ? angleDelta / 2 : pixelDelta);
+  } else if (!controlModifier && (horizontal || shiftModifier)) {
+    panBy(QPoint(horizontal ? angleDelta.x() : angleDelta.y(), 0));
+  } else {
+    // one step of a mouse wheel is 120. High resolution wheels and touchpads send smaller values.
+    const int delta = angleDelta.y() != 0 ? angleDelta.y() : pixelDelta.y();
+    if (delta != 0) {
+      zoomBy(qPow(1.0015, delta), true);
     }
   }
+  event->accept();
 }
 
 static QString positionLabelNumber(qreal value)
@@ -5809,421 +6678,6 @@ void GraphicsView::updatePositionLabel()
     fields << QString("X: %1, Y: %2").arg(mLastMouseScenePosition.x()).arg(mLastMouseScenePosition.y());
   }
   MainWindow::instance()->getPositionLabel()->setText(fields.join(" | "));
-}
-
-WelcomePageWidget::WelcomePageWidget(QWidget *pParent)
-  : QWidget(pParent)
-{
-  // main frame
-  QFrame *pMainFrame = new QFrame;
-  pMainFrame->setContentsMargins(0, 0, 0, 0);
-  pMainFrame->setStyleSheet(Style::welcomePageMainFrameStyleSheet());
-  // top frame
-  QFrame *pTopFrame = new QFrame;
-  pTopFrame->setStyleSheet("QFrame{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #828282, stop: 1 #5e5e5e);}");
-  // top frame pixmap
-  Label *pPixmapLabel = new Label;
-  QPixmap pixmap(":/Resources/icons/omedit.png");
-  pPixmapLabel->setPixmap(pixmap.scaled(40, 38, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-  pPixmapLabel->setStyleSheet("background-color : transparent;");
-  // top frame heading
-  Label *pHeadingLabel = Utilities::getHeadingLabel(QString(Helper::applicationName).append(" - ").append(Helper::applicationIntroText));
-  pHeadingLabel->setStyleSheet("background-color : transparent; color : white;");
-#ifndef Q_OS_MAC
-  pHeadingLabel->setGraphicsEffect(new QGraphicsDropShadowEffect);
-#endif
-  pHeadingLabel->setElideMode(Qt::ElideMiddle);
-  // top frame layout
-  QHBoxLayout *pTopFrameLayout = new QHBoxLayout;
-  pTopFrameLayout->setAlignment(Qt::AlignLeft);
-  // keep the top frame slim so that the recent lists and the news get the vertical space
-  pTopFrameLayout->setContentsMargins(9, 2, 9, 2);
-  pTopFrameLayout->addWidget(pPixmapLabel);
-  pTopFrameLayout->addWidget(pHeadingLabel);
-  pTopFrame->setLayout(pTopFrameLayout);
-  // RecentFiles Frame
-  QFrame *pRecentFilesFrame = new QFrame;
-  pRecentFilesFrame->setFrameShape(QFrame::StyledPanel);
-  pRecentFilesFrame->setStyleSheet(Style::welcomePagePanelStyleSheet());
-  // recent items list
-  Label *pRecentFilesLabel = Utilities::getHeadingLabel(tr("Recent Files"));
-  mpNoRecentFileLabel = new Label(tr("No recent files found."));
-  mpRecentItemsListWidget = new QListWidget;
-  mpRecentItemsListWidget->setObjectName("RecentItemsList");
-  mpRecentItemsListWidget->setContentsMargins(0, 0, 0, 0);
-  mpRecentItemsListWidget->setFrameStyle(QFrame::NoFrame);
-  mpRecentItemsListWidget->setViewMode(QListView::ListMode);
-  mpRecentItemsListWidget->setMovement(QListView::Static);
-  mpRecentItemsListWidget->setIconSize(Helper::iconSize);
-  mpRecentItemsListWidget->setCurrentRow(0, QItemSelectionModel::Select);
-  QPushButton *pClearRecentFilesListButton = new QPushButton(tr("Clear Recent Files"));
-  pClearRecentFilesListButton->setStyleSheet("QPushButton{padding: 5px 15px 5px 15px;}");
-  connect(pClearRecentFilesListButton, &QPushButton::clicked, MainWindow::instance(), &MainWindow::clearRecentFilesList);
-  // RecentFiles Frame layout. The clear button sits in the heading row so that the list gets the whole frame.
-  QHBoxLayout *recentFilesHeadingHBLayout = new QHBoxLayout;
-  recentFilesHeadingHBLayout->addWidget(pRecentFilesLabel, 1, Qt::AlignLeft);
-  recentFilesHeadingHBLayout->addWidget(pClearRecentFilesListButton, 0, Qt::AlignRight);
-  QVBoxLayout *recentFilesFrameVBLayout = new QVBoxLayout;
-  recentFilesFrameVBLayout->addLayout(recentFilesHeadingHBLayout);
-  recentFilesFrameVBLayout->addWidget(mpNoRecentFileLabel);
-  recentFilesFrameVBLayout->addWidget(mpRecentItemsListWidget);
-  pRecentFilesFrame->setLayout(recentFilesFrameVBLayout);
-  // RecentModels Frame
-  QFrame *pRecentModelsFrame = new QFrame;
-  pRecentModelsFrame->setFrameShape(QFrame::StyledPanel);
-  pRecentModelsFrame->setStyleSheet(Style::welcomePagePanelStyleSheet());
-  // recent models list. The models opened in the model view are kept in their own list so that
-  // the recent files list is not cluttered with them.
-  Label *pRecentModelsLabel = Utilities::getHeadingLabel(tr("Recent Models"));
-  mpNoRecentModelLabel = new Label(tr("No recent models found."));
-  mpRecentModelItemsListWidget = new QListWidget;
-  mpRecentModelItemsListWidget->setObjectName("RecentModelItemsList");
-  mpRecentModelItemsListWidget->setContentsMargins(0, 0, 0, 0);
-  mpRecentModelItemsListWidget->setFrameStyle(QFrame::NoFrame);
-  mpRecentModelItemsListWidget->setViewMode(QListView::ListMode);
-  mpRecentModelItemsListWidget->setMovement(QListView::Static);
-  mpRecentModelItemsListWidget->setIconSize(Helper::iconSize);
-  mpRecentModelItemsListWidget->setCurrentRow(0, QItemSelectionModel::Select);
-  connect(mpRecentModelItemsListWidget, &QListWidget::itemClicked, this, &WelcomePageWidget::openRecentModelItem);
-  QPushButton *pClearRecentModelsListButton = new QPushButton(Helper::clearRecentModels);
-  pClearRecentModelsListButton->setStyleSheet("QPushButton{padding: 5px 15px 5px 15px;}");
-  connect(pClearRecentModelsListButton, &QPushButton::clicked, MainWindow::instance(), &MainWindow::clearRecentModelsList);
-  // RecentModels Frame layout. The clear button sits in the heading row so that the list gets the whole frame.
-  QHBoxLayout *recentModelsHeadingHBLayout = new QHBoxLayout;
-  recentModelsHeadingHBLayout->addWidget(pRecentModelsLabel, 1, Qt::AlignLeft);
-  recentModelsHeadingHBLayout->addWidget(pClearRecentModelsListButton, 0, Qt::AlignRight);
-  QVBoxLayout *recentModelsFrameVBLayout = new QVBoxLayout;
-  recentModelsFrameVBLayout->addLayout(recentModelsHeadingHBLayout);
-  recentModelsFrameVBLayout->addWidget(mpNoRecentModelLabel);
-  recentModelsFrameVBLayout->addWidget(mpRecentModelItemsListWidget);
-  pRecentModelsFrame->setLayout(recentModelsFrameVBLayout);
-  // LatestNews Frame
-  mpLatestNewsFrame = new QFrame;
-  mpLatestNewsFrame->setFrameShape(QFrame::StyledPanel);
-  mpLatestNewsFrame->setStyleSheet(Style::welcomePagePanelStyleSheet());
-  /* Read the show latest news settings */
-  if (!OptionsDialog::instance()->getGeneralSettingsPage()->getShowLatestNewsCheckBox()->isChecked()) {
-    mpLatestNewsFrame->setVisible(false);
-  }
-  // latest news
-  Label *pLatestNewsLabel = Utilities::getHeadingLabel(tr("Latest News & Events"));
-  mpNoLatestNewsLabel = new Label;
-  mpLatestNewsListWidget = new QListWidget;
-  mpLatestNewsListWidget->setObjectName("LatestNewsList");
-  mpLatestNewsListWidget->setContentsMargins(0, 0, 0, 0);
-  mpLatestNewsListWidget->setFrameStyle(QFrame::NoFrame);
-  mpLatestNewsListWidget->setViewMode(QListView::ListMode);
-  mpLatestNewsListWidget->setMovement(QListView::Static);
-  mpLatestNewsListWidget->setIconSize(Helper::iconSize);
-  mpLatestNewsListWidget->setCurrentRow(0, QItemSelectionModel::Select);
-  QPushButton *pReloadLatestNewsButton = new QPushButton(Helper::reload);
-  pReloadLatestNewsButton->setStyleSheet("QPushButton{padding: 5px 15px 5px 15px;}");
-  connect(pReloadLatestNewsButton, &QPushButton::clicked, this, &WelcomePageWidget::addLatestNewsListItems);
-  Label *pVisitWebsiteLabel = new Label(tr("For more details visit our website <u><a href=\"http://www.openmodelica.org\">www.openmodelica.org</a></u>"));
-  pVisitWebsiteLabel->setTextFormat(Qt::RichText);
-  pVisitWebsiteLabel->setTextInteractionFlags(pVisitWebsiteLabel->textInteractionFlags() | Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
-  pVisitWebsiteLabel->setOpenExternalLinks(true);
-  connect(mpLatestNewsListWidget, &QListWidget::itemClicked, this, &WelcomePageWidget::openLatestNewsItem);
-  // Latest News Frame layout
-  QVBoxLayout *latestNewsFrameVBLayout = new QVBoxLayout;
-  latestNewsFrameVBLayout->addWidget(pLatestNewsLabel);
-  latestNewsFrameVBLayout->addWidget(mpNoLatestNewsLabel);
-  latestNewsFrameVBLayout->addWidget(mpLatestNewsListWidget);
-  QHBoxLayout *latestNewsFrameHBLayout = new QHBoxLayout;
-  latestNewsFrameHBLayout->addWidget(pReloadLatestNewsButton, 0, Qt::AlignLeft);
-  latestNewsFrameHBLayout->addWidget(pVisitWebsiteLabel, 0, Qt::AlignRight);
-  latestNewsFrameVBLayout->addLayout(latestNewsFrameHBLayout);
-  mpLatestNewsFrame->setLayout(latestNewsFrameVBLayout);
-  // create http object for request
-  mpLatestNewsNetworkAccessManager = new NetworkAccessManager;
-  connect(mpLatestNewsNetworkAccessManager, &QNetworkAccessManager::finished, this, &WelcomePageWidget::readLatestNewsXML);
-  addLatestNewsListItems();
-  // splitter
-  mpSplitter = new QSplitter;
-  /* Read the welcome page view settings */
-  switch (OptionsDialog::instance()->getGeneralSettingsPage()->getWelcomePageView()) {
-    case 2:
-      mpSplitter->setOrientation(Qt::Vertical);
-      break;
-    case 1:
-    default:
-      mpSplitter->setOrientation(Qt::Horizontal);
-      break;
-  }
-  mpSplitter->setChildrenCollapsible(false);
-  mpSplitter->setHandleWidth(4);
-  mpSplitter->setContentsMargins(0, 0, 0, 0);
-  // the recent files and the recent models are split by a horizontal line, one list above the other.
-  mpRecentSplitter = new QSplitter;
-  mpRecentSplitter->setOrientation(Qt::Vertical);
-  mpRecentSplitter->setChildrenCollapsible(false);
-  mpRecentSplitter->setHandleWidth(4);
-  mpRecentSplitter->setContentsMargins(0, 0, 0, 0);
-  mpRecentSplitter->addWidget(pRecentFilesFrame);
-  mpRecentSplitter->addWidget(pRecentModelsFrame);
-  mpSplitter->addWidget(mpRecentSplitter);
-  mpSplitter->addWidget(mpLatestNewsFrame);
-  // Read the welcome page splitters state
-  QSettings *pSettings = Utilities::getApplicationSettings();
-  mpSplitter->restoreState(pSettings->value("welcomePage/splitterState").toByteArray());
-  mpRecentSplitter->restoreState(pSettings->value("welcomePage/recentSplitterState").toByteArray());
-  // bottom frame
-  QFrame *pBottomFrame = new QFrame;
-  pBottomFrame->setStyleSheet("QFrame{background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #828282, stop: 1 #5e5e5e);}");
-  // bottom frame create and open buttons buttons
-  const QString buttonStyleSheet = "QPushButton{padding: 5px 15px 5px 15px;}";
-  QPushButton *pCreateModelButton = new QPushButton(Helper::createNewModelicaClass);
-  pCreateModelButton->setStyleSheet(buttonStyleSheet);
-  connect(pCreateModelButton, &QPushButton::clicked, MainWindow::instance(), &MainWindow::createNewModelicaClass);
-  QPushButton *pOpenModelButton = new QPushButton(Helper::openModelicaFiles);
-  pOpenModelButton->setStyleSheet(buttonStyleSheet);
-  connect(pOpenModelButton, &QPushButton::clicked, MainWindow::instance(), &MainWindow::openModelicaFile);
-  QPushButton *pSystemLibrariesButton = new QPushButton(tr("System Libraries"));
-  pSystemLibrariesButton->setStyleSheet(buttonStyleSheet);
-  pSystemLibrariesButton->setMenu(MainWindow::instance()->getLibrariesMenu());
-  QPushButton *pInstallLibraryButton = new QPushButton(Helper::installLibrary);
-  pInstallLibraryButton->setStyleSheet(buttonStyleSheet);
-  connect(pInstallLibraryButton, &QPushButton::clicked, MainWindow::instance(), &MainWindow::openInstallLibraryDialog);
-  // bottom frame layout
-  QHBoxLayout *pBottomFrameLayout = new QHBoxLayout;
-  pBottomFrameLayout->setAlignment(Qt::AlignLeft);
-  // keep the bottom frame as slim as the top frame
-  pBottomFrameLayout->setContentsMargins(9, 2, 9, 2);
-  pBottomFrameLayout->addWidget(pCreateModelButton);
-  pBottomFrameLayout->addWidget(pOpenModelButton);
-  pBottomFrameLayout->addWidget(pSystemLibrariesButton);
-  pBottomFrameLayout->addWidget(pInstallLibraryButton);
-  pBottomFrame->setLayout(pBottomFrameLayout);
-  // vertical layout for frames
-  QVBoxLayout *verticalLayout = new QVBoxLayout;
-  verticalLayout->setSpacing(4);
-  verticalLayout->setContentsMargins(0, 0, 0, 0);
-  verticalLayout->addWidget(pTopFrame, 0, Qt::AlignTop);
-  verticalLayout->addWidget(mpSplitter, 1);
-  // Issue #10235. Use QScrollArea so we can resize.
-  QScrollArea *pBottomScrollArea = new QScrollArea;
-  pBottomScrollArea->setFrameShape(QFrame::NoFrame);
-  pBottomScrollArea->setBackgroundRole(QPalette::Base);
-  pBottomScrollArea->setWidgetResizable(true);
-  pBottomScrollArea->setWidget(pBottomFrame);
-  // the buttons band is as slim as the band with the application name on top of the page
-  pBottomScrollArea->setFixedHeight(pTopFrame->sizeHint().height());
-  verticalLayout->addWidget(pBottomScrollArea, 0, Qt::AlignBottom);
-  // main frame layout
-  pMainFrame->setLayout(verticalLayout);
-  QHBoxLayout *layout = new QHBoxLayout;
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->addWidget(pMainFrame);
-  setLayout(layout);
-}
-
-/*!
- * \brief WelcomePageWidget::addRecentFilesListItems
- * Adds the recent file list items to list view.
- */
-void WelcomePageWidget::addRecentFilesListItems()
-{
-  // remove list items first
-  mpRecentItemsListWidget->clear();
-  QSettings *pSettings = Utilities::getApplicationSettings();
-  QList<QVariant> files = pSettings->value("recentFilesList/files").toList();
-  int recentFilesSize = OptionsDialog::instance()->getGeneralSettingsPage()->getRecentFilesAndLatestNewsSizeSpinBox()->value();
-  int numRecentFiles = qMin(files.size(), recentFilesSize);
-  for (int i = 0; i < numRecentFiles; ++i) {
-    RecentFile recentFile = qvariant_cast<RecentFile>(files[i]);
-    QListWidgetItem *listItem = new QListWidgetItem(mpRecentItemsListWidget);
-    listItem->setText(QString());
-    listItem->setData(Qt::UserRole, recentFile.encoding);
-    listItem->setData(Qt::UserRole + 1, recentFile.fileName);
-
-    QWidget *pItemWidget = new QWidget(mpRecentItemsListWidget);
-    QHBoxLayout *pItemLayout = new QHBoxLayout(pItemWidget);
-    pItemLayout->setContentsMargins(0, 0, 0, 0);
-    pItemLayout->setSpacing(0);
-
-    QToolButton *pOpenButton = new QToolButton(pItemWidget);
-    pOpenButton->setObjectName("RecentFileOpenButton");
-    pOpenButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    pOpenButton->setIcon(ResourceCache::getIcon(":/Resources/icons/next.svg"));
-    pOpenButton->setIconSize(Helper::iconSize);
-    pOpenButton->setText(recentFile.fileName);
-    pOpenButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    pOpenButton->setAutoRaise(true);
-    connect(pOpenButton, &QToolButton::clicked, this, [this, listItem]() { openRecentFileItem(listItem); });
-
-    QToolButton *pCopyButton = new QToolButton(pItemWidget);
-    pCopyButton->setObjectName("RecentFileCopyButton");
-    pCopyButton->setIcon(ResourceCache::getIcon(":/Resources/icons/copy.svg"));
-    pCopyButton->setIconSize(Helper::iconSize);
-    pCopyButton->setFixedSize(Helper::iconSize + QSize(8, 0));
-    pCopyButton->setAutoRaise(true);
-    pCopyButton->setToolTip(Helper::copy);
-    QTimer *pCopyTimer = new QTimer(pCopyButton);
-    pCopyTimer->setSingleShot(true);
-    connect(pCopyButton, &QToolButton::clicked, this, [pCopyButton, pCopyTimer, listItem]() {
-      QApplication::clipboard()->setText(listItem->data(Qt::UserRole + 1).toString());
-      pCopyButton->setIcon(ResourceCache::getIcon(":/Resources/icons/check.svg"));
-      pCopyTimer->start(1000);
-    });
-    connect(pCopyTimer, &QTimer::timeout, pCopyButton, [pCopyButton]() {
-      pCopyButton->setIcon(ResourceCache::getIcon(":/Resources/icons/copy.svg"));
-    });
-
-    pItemLayout->addWidget(pOpenButton);
-    pItemLayout->addWidget(pCopyButton);
-    mpRecentItemsListWidget->setItemWidget(listItem, pItemWidget);
-    listItem->setSizeHint(pItemWidget->sizeHint());
-  }
-  if (numRecentFiles > 0) {
-    mpNoRecentFileLabel->setVisible(false);
-  } else {
-    mpNoRecentFileLabel->setVisible(true);
-  }
-}
-
-/*!
- * \brief WelcomePageWidget::addRecentModelsListItems
- * Adds the recent models list items to list view.
- */
-void WelcomePageWidget::addRecentModelsListItems()
-{
-  // remove list items first
-  mpRecentModelItemsListWidget->clear();
-  QSettings *pSettings = Utilities::getApplicationSettings();
-  QList<QVariant> models = pSettings->value("recentModelsList/models").toList();
-  int recentModelsSize = OptionsDialog::instance()->getGeneralSettingsPage()->getRecentFilesAndLatestNewsSizeSpinBox()->value();
-  int numRecentModels = qMin(models.size(), recentModelsSize);
-  for (int i = 0; i < numRecentModels; ++i) {
-    RecentFile recentModel = qvariant_cast<RecentFile>(models[i]);
-    QListWidgetItem *listItem = new QListWidgetItem(mpRecentModelItemsListWidget);
-    listItem->setIcon(ResourceCache::getIcon(":/Resources/icons/next.svg"));
-    listItem->setText(recentModel.fileName);
-    listItem->setData(Qt::UserRole, recentModel.encoding);
-    listItem->setData(Qt::UserRole + 1, recentModel.path);
-  }
-  if (numRecentModels > 0) {
-    mpNoRecentModelLabel->setVisible(false);
-  } else {
-    mpNoRecentModelLabel->setVisible(true);
-  }
-}
-
-QFrame* WelcomePageWidget::getLatestNewsFrame()
-{
-  return mpLatestNewsFrame;
-}
-
-QSplitter* WelcomePageWidget::getSplitter()
-{
-  return mpSplitter;
-}
-
-QSplitter* WelcomePageWidget::getRecentSplitter()
-{
-  return mpRecentSplitter;
-}
-
-void WelcomePageWidget::addLatestNewsListItems()
-{
-  mpLatestNewsListWidget->clear();
-#if !defined(__EMSCRIPTEN__)
-  /* if show latest news settings is not set then don't fetch the latest news items. */
-  if (OptionsDialog::instance()->getGeneralSettingsPage()->getShowLatestNewsCheckBox()->isChecked()) {
-    QUrl newsUrl("https://openmodelica.org/tags/news/index.xml");
-    mpLatestNewsNetworkAccessManager->get(QNetworkRequest(newsUrl));
-  }
-#else
-  // Cross-origin fetch is CORS-blocked on wasm and the failed XHR crashes the
-  // Qt event dispatcher; skip news on the web build.
-  mpNoLatestNewsLabel->setVisible(true);
-  mpNoLatestNewsLabel->setText(tr("Latest news is unavailable in the web version."));
-#endif
-}
-
-void WelcomePageWidget::readLatestNewsXML(QNetworkReply *pNetworkReply)
-{
-  int maxNewsSize = OptionsDialog::instance()->getGeneralSettingsPage()->getRecentFilesAndLatestNewsSizeSpinBox()->value();
-  if (pNetworkReply->error() == QNetworkReply::HostNotFoundError) {
-    mpNoLatestNewsLabel->setVisible(true);
-    mpNoLatestNewsLabel->setText(tr("No news without an internet connection."));
-  } else if (pNetworkReply->error() == QNetworkReply::NoError) {
-    QByteArray response(pNetworkReply->readAll());
-    QXmlStreamReader xml(response);
-    int count = 0;
-    QString title, link;
-    QDateTime pubDateTime, endDateTime;
-    while (!xml.atEnd()) {
-      mpNoLatestNewsLabel->setVisible(false);
-      xml.readNext();
-      if (xml.tokenType() == QXmlStreamReader::StartElement) {
-        if (xml.name() == QString("item")) {
-          title = "";
-          link = "";
-          pubDateTime = QDateTime();
-          endDateTime = QDateTime();
-          // read everything inside item
-          xml.readNext();
-          if (xml.name() == QString("title")) {
-            title = xml.readElementText();
-          }
-          xml.readNext();
-          if (xml.name() == QString("link")) {
-            link = xml.readElementText();
-          }
-          xml.readNext();
-          if (xml.name() == QString("pubDate")) {
-            pubDateTime = QDateTime::fromString(xml.readElementText(), Qt::RFC2822Date);
-          }
-          xml.readNext();
-          if (xml.name() == QString("endDate")) {
-            endDateTime = QDateTime::fromString(xml.readElementText(), Qt::RFC2822Date);
-          }
-        }
-      } else if (xml.tokenType() == QXmlStreamReader::EndElement) {
-        if (xml.name() == QString("item")) {
-          // add the item to the list view
-          QListWidgetItem *listItem = new QListWidgetItem(mpLatestNewsListWidget);
-          listItem->setIcon(ResourceCache::getIcon(":/Resources/icons/next.svg"));
-          QString itemTitle;
-          if (pubDateTime.isValid() && endDateTime.isValid()) {
-            itemTitle = QLocale::c().toString(pubDateTime, "yyyy-MM-dd") % " - " % QLocale::c().toString(endDateTime, "yyyy-MM-dd") % " " % title;
-          } else if (pubDateTime.isValid()) {
-            itemTitle = QLocale::c().toString(pubDateTime, "yyyy-MM-dd") % " " % title;
-          } else {
-            itemTitle = title;
-          }
-          listItem->setText(itemTitle);
-          listItem->setData(Qt::UserRole, link);
-          count++;
-          // if reached max news size
-          if (count >= maxNewsSize) {
-            break;
-          }
-        }
-      }
-    }
-  } else {
-    mpNoLatestNewsLabel->setVisible(true);
-    mpNoLatestNewsLabel->setText(QString(Helper::error).append(" - ").append(pNetworkReply->errorString()));
-  }
-  pNetworkReply->deleteLater();
-}
-
-void WelcomePageWidget::openRecentFileItem(QListWidgetItem *pItem)
-{
-  MainWindow::instance()->openFileFetchingFromCloud(pItem->data(Qt::UserRole + 1).toString(),
-                                                    pItem->data(Qt::UserRole).toString());
-}
-
-void WelcomePageWidget::openRecentModelItem(QListWidgetItem *pItem)
-{
-  MainWindow::instance()->showRecentModel(pItem->text(), pItem->data(Qt::UserRole).toString(), pItem->data(Qt::UserRole + 1).toString());
-}
-
-void WelcomePageWidget::openLatestNewsItem(QListWidgetItem *pItem)
-{
-  QUrl url(pItem->data(Qt::UserRole).toString());
-  QDesktopServices::openUrl(url);
 }
 
 /*!
@@ -6542,6 +6996,34 @@ void ModelWidget::detectMultipleDeclarations()
 }
 
 /*!
+ * \brief ModelWidget::updateViewButtonsStyle
+ * Shows only the icons of the view buttons when there is no space for the text.
+ */
+void ModelWidget::updateViewButtonsStyle()
+{
+  if (!mpViewsButtonGroup) {
+    return;
+  }
+  const Qt::ToolButtonStyle style = width() < 640 ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
+  foreach (QAbstractButton *pButton, mpViewsButtonGroup->buttons()) {
+    QToolButton *pToolButton = qobject_cast<QToolButton*>(pButton);
+    if (pToolButton && pToolButton->toolButtonStyle() != style) {
+      pToolButton->setToolButtonStyle(style);
+    }
+  }
+}
+
+/*!
+ * \brief ModelWidget::resizeEvent
+ * \param event
+ */
+void ModelWidget::resizeEvent(QResizeEvent *event)
+{
+  QWidget::resizeEvent(event);
+  updateViewButtonsStyle();
+}
+
+/*!
  * \brief ModelWidget::loadWidgetComponents
  * Creates the widgets for the ModelWidget.
  */
@@ -6550,28 +7032,32 @@ void ModelWidget::createModelWidgetComponents()
   if (!mCreateModelWidgetComponents) {
     // icon view tool button
     mpIconViewToolButton = new QToolButton;
-    mpIconViewToolButton->setText(Helper::iconView);
+    mpIconViewToolButton->setText(tr("Icon"));
+    mpIconViewToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     mpIconViewToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/model.svg"));
     mpIconViewToolButton->setToolTip(Helper::iconView);
     mpIconViewToolButton->setAutoRaise(true);
     mpIconViewToolButton->setCheckable(true);
     // diagram view tool button
     mpDiagramViewToolButton = new QToolButton;
-    mpDiagramViewToolButton->setText(Helper::diagramView);
-    mpDiagramViewToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/modeling.png"));
+    mpDiagramViewToolButton->setText(tr("Diagram"));
+    mpDiagramViewToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    mpDiagramViewToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/nav-model.svg"));
     mpDiagramViewToolButton->setToolTip(Helper::diagramView);
     mpDiagramViewToolButton->setAutoRaise(true);
     mpDiagramViewToolButton->setCheckable(true);
     // modelica text view tool button
     mpTextViewToolButton = new QToolButton;
-    mpTextViewToolButton->setText(Helper::textView);
+    mpTextViewToolButton->setText(tr("Text"));
+    mpTextViewToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     mpTextViewToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/modeltext.svg"));
     mpTextViewToolButton->setToolTip(Helper::textView);
     mpTextViewToolButton->setAutoRaise(true);
     mpTextViewToolButton->setCheckable(true);
     // documentation view tool button
     mpDocumentationViewToolButton = new QToolButton;
-    mpDocumentationViewToolButton->setText(Helper::documentationView);
+    mpDocumentationViewToolButton->setText(tr("Documentation"));
+    mpDocumentationViewToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     mpDocumentationViewToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/info-icon.svg"));
     mpDocumentationViewToolButton->setToolTip(Helper::documentationView);
     mpDocumentationViewToolButton->setAutoRaise(true);
@@ -6584,6 +7070,7 @@ void ModelWidget::createModelWidgetComponents()
     mpViewsButtonGroup->addButton(mpDocumentationViewToolButton);
     // frame to contain view buttons
     QFrame *pViewButtonsFrame = new QFrame;
+    pViewButtonsFrame->setProperty("role", "segmented");
     QHBoxLayout *pViewButtonsHorizontalLayout = new QHBoxLayout;
     pViewButtonsHorizontalLayout->setContentsMargins(0, 0, 0, 0);
     pViewButtonsHorizontalLayout->setSpacing(0);
@@ -6625,16 +7112,27 @@ void ModelWidget::createModelWidgetComponents()
     QFrame *pElementModeButtonsFrame = new QFrame;
     pElementModeButtonsFrame->setLayout(pElementModeButtonsHorizontalLayout);
     // set Project Status Bar lables
-    mpReadOnlyLabel = mpLibraryTreeItem->isReadOnly() ? new Label(Helper::readOnly) : new Label(tr("Writable"));
+    // system libraries cannot be edited even if their file is writable
+    const bool readOnly = mpLibraryTreeItem->isReadOnly() || mpLibraryTreeItem->isSystemLibrary();
+    mpReadOnlyLabel = readOnly ? new Label(Helper::readOnly) : new Label(tr("Writable"));
     mpModelicaTypeLabel = new Label;
     mpViewTypeLabel = new Label;
     mpModelClassPathLabel = new Label(mpLibraryTreeItem->getNameStructure());
     mpModelFilePathLabel = new Label(mpLibraryTreeItem->getFileName());
     mpModelFilePathLabel->setElideMode(Qt::ElideMiddle);
+    // the class path is the main text. Keep the class name visible when there is not enough space.
+    mpModelClassPathLabel->setElideMode(Qt::ElideLeft);
+    mpModelClassPathLabel->setProperty("role", "section");
+    mpReadOnlyLabel->setElideMode(Qt::ElideRight);
+    mpModelicaTypeLabel->setElideMode(Qt::ElideRight);
+    mpReadOnlyLabel->setProperty("role", "caption");
+    mpModelicaTypeLabel->setProperty("role", "caption");
+    mpViewTypeLabel->setProperty("role", "caption");
+    mpModelFilePathLabel->setProperty("role", "caption");
     // documentation view tool button
     mpFileLockToolButton = new QToolButton;
-    mpFileLockToolButton->setIcon(ResourceCache::getIcon(mpLibraryTreeItem->isReadOnly() ? ":/Resources/icons/lock.svg" : ":/Resources/icons/unlock.svg"));
-    mpFileLockToolButton->setText(mpLibraryTreeItem->isReadOnly() ? tr("Make writable") : tr("File is writable"));
+    mpFileLockToolButton->setIcon(ResourceCache::getIcon(readOnly ? ":/Resources/icons/lock.svg" : ":/Resources/icons/unlock.svg"));
+    mpFileLockToolButton->setText(mpLibraryTreeItem->isSystemLibrary() ? Helper::readOnly : mpLibraryTreeItem->isReadOnly() ? tr("Make writable") : tr("File is writable"));
     mpFileLockToolButton->setToolTip(mpFileLockToolButton->text());
     mpFileLockToolButton->setEnabled(mpLibraryTreeItem->isReadOnly() && !mpLibraryTreeItem->isSystemLibrary());
     mpFileLockToolButton->setAutoRaise(true);
@@ -6643,7 +7141,13 @@ void ModelWidget::createModelWidgetComponents()
     mpModelStatusBar = new QStatusBar;
     mpModelStatusBar->setObjectName("ModelStatusBar");
     mpModelStatusBar->setSizeGripEnabled(false);
+    // the strip must not make the view wider than the window. See ModelWidget::resizeEvent().
+    mpModelStatusBar->setMinimumWidth(1);
+    updateViewButtonsStyle();
     mpModelStatusBar->addPermanentWidget(pViewButtonsFrame, 0);
+    // the view buttons already show the view type so the label stays hidden.
+    mpViewTypeLabel->setParent(mpModelStatusBar);
+    mpViewTypeLabel->hide();
     // create the main layout
     mpMainLayout = new QVBoxLayout;
     mpMainLayout->setContentsMargins(0, 0, 0, 0);
@@ -6656,11 +7160,13 @@ void ModelWidget::createModelWidgetComponents()
       connect(mpDiagramViewToolButton, &QToolButton::toggled, this, &ModelWidget::showDiagramView);
       connect(mpTextViewToolButton, &QToolButton::toggled, this, &ModelWidget::showTextView);
       connect(mpDocumentationViewToolButton, &QToolButton::clicked, this, &ModelWidget::showDocumentationView);
-      pViewButtonsHorizontalLayout->addWidget(mpIconViewToolButton);
       pViewButtonsHorizontalLayout->addWidget(mpDiagramViewToolButton);
+      pViewButtonsHorizontalLayout->addWidget(mpIconViewToolButton);
       pViewButtonsHorizontalLayout->addWidget(mpTextViewToolButton);
       pViewButtonsHorizontalLayout->addWidget(mpDocumentationViewToolButton);
       mpModelStatusBar->addPermanentWidget(pElementModeButtonsFrame);
+      // only shown in the element mode. See ModelWidget::updateElementModeButtons().
+      pElementModeButtonsFrame->setVisible(isElementMode());
       mpModelicaTypeLabel->setText(StringHandler::getModelicaClassType(mpLibraryTreeItem->getRestriction()));
       mpViewTypeLabel->setText(StringHandler::getViewType(StringHandler::Diagram));
       // modelica text editor
@@ -6670,11 +7176,10 @@ void ModelWidget::createModelWidgetComponents()
       pModelicaEditor->setPlainText(mpLibraryTreeItem->getClassText(pMainWindow->getLibraryWidget()->getLibraryTreeModel()), false);
       mpEditor->hide(); // set it hidden so that Find/Replace action can get correct value.
       connect(OptionsDialog::instance(), &OptionsDialog::modelicaEditorSettingsChanged, pModelicaTextHighlighter, &ModelicaHighlighter::settingsChanged);
-      mpModelStatusBar->addPermanentWidget(mpReadOnlyLabel, 0);
-      mpModelStatusBar->addPermanentWidget(mpModelicaTypeLabel, 0);
-      mpModelStatusBar->addPermanentWidget(mpViewTypeLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpModelClassPathLabel, 0);
+      mpModelStatusBar->addPermanentWidget(mpModelicaTypeLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpModelFilePathLabel, 1);
+      mpModelStatusBar->addPermanentWidget(mpReadOnlyLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpFileLockToolButton, 0);
       // set layout
       if (MainWindow::instance()->isDebug()) {
@@ -6721,8 +7226,8 @@ void ModelWidget::createModelWidgetComponents()
         pTextEditor->setPlainText(mpLibraryTreeItem->getClassText(pMainWindow->getLibraryWidget()->getLibraryTreeModel()));
         mpEditor->hide();
       }
-      mpModelStatusBar->addPermanentWidget(mpReadOnlyLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpModelFilePathLabel, 1);
+      mpModelStatusBar->addPermanentWidget(mpReadOnlyLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpFileLockToolButton, 0);
     } else if (mpLibraryTreeItem->isSSP()) {
       if (mpLibraryTreeItem->isSystemElement() || mpLibraryTreeItem->isComponentElement()) {
@@ -6730,7 +7235,7 @@ void ModelWidget::createModelWidgetComponents()
         pViewButtonsHorizontalLayout->addWidget(mpIconViewToolButton);
       }
       connect(mpDiagramViewToolButton, &QToolButton::toggled, this, &ModelWidget::showDiagramView);
-      pViewButtonsHorizontalLayout->addWidget(mpDiagramViewToolButton);
+      pViewButtonsHorizontalLayout->insertWidget(0, mpDiagramViewToolButton);
       // Only the top level OMSimualtor models or systems or components will have the editor.
       if (mpLibraryTreeItem->isTopLevel() || mpLibraryTreeItem->isSystemElement() || mpLibraryTreeItem->isComponentElement()) {
         connect(mpTextViewToolButton, &QToolButton::toggled, this, &ModelWidget::showTextView);
@@ -6746,9 +7251,9 @@ void ModelWidget::createModelWidgetComponents()
       drawOMSModelDiagramElements();
       drawOMSModelConnections();
       mpDiagramGraphicsScene->clearSelection();
-      mpModelStatusBar->addPermanentWidget(mpReadOnlyLabel, 0);
-      mpModelStatusBar->addPermanentWidget(mpViewTypeLabel, 0);
+      mpModelStatusBar->addPermanentWidget(mpModelClassPathLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpModelFilePathLabel, 1);
+      mpModelStatusBar->addPermanentWidget(mpReadOnlyLabel, 0);
       mpModelStatusBar->addPermanentWidget(mpFileLockToolButton, 0);
       // set layout
       if (MainWindow::instance()->isDebug() && mpUndoView) {
@@ -8065,6 +8570,10 @@ void ModelWidget::updateElementModeButtons()
   } else {
     mpExitToolButton->setDisabled(true);
   }
+  // the buttons are only needed in the element mode
+  if (mpExitToolButton->parentWidget()) {
+    mpExitToolButton->parentWidget()->setVisible(mModelInstancesPos > -1);
+  }
 }
 
 /*!
@@ -8141,7 +8650,7 @@ void ModelWidget::showDiagramView(bool checked)
   }
   QMdiSubWindow *pSubWindow = mpModelWidgetContainer->getCurrentMdiSubWindow();
   if (pSubWindow) {
-    pSubWindow->setWindowIcon(ResourceCache::getIcon(":/Resources/icons/modeling.png"));
+    pSubWindow->setWindowIcon(ResourceCache::getIcon(":/Resources/icons/nav-model.svg"));
   }
   mpDiagramGraphicsView->setFocus(Qt::ActiveWindowFocusReason);
   if (!checked || (checked && mpDiagramGraphicsView->isVisible())) {
@@ -8281,6 +8790,7 @@ void ModelWidget::makeFileWritAble()
   else
   {
     mpLibraryTreeItem->setReadOnly(false);
+    mpReadOnlyLabel->setText(tr("Writable"));
     mpFileLockToolButton->setText(tr("File is writable"));
     mpFileLockToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/unlock.svg"));
     mpFileLockToolButton->setEnabled(false);
@@ -8298,6 +8808,8 @@ void ModelWidget::showDocumentationView()
   MainWindow::instance()->getDocumentationWidget()->showDocumentation(getLibraryTreeItem());
   bool state = MainWindow::instance()->getDocumentationDockWidget()->blockSignals(true);
   MainWindow::instance()->getDocumentationDockWidget()->show();
+  // the dock can be a tab behind another dock
+  MainWindow::instance()->getDocumentationDockWidget()->raise();
   MainWindow::instance()->getDocumentationDockWidget()->blockSignals(state);
 }
 
@@ -8420,7 +8932,7 @@ void ModelWidgetContainer::addModelWidget(ModelWidget *pModelWidget, bool checkP
     int subWindowsSize = subWindowsList.size();
     QMdiSubWindow *pSubWindow = addSubWindow(pModelWidget);
     addCloseActionsToSubWindowSystemMenu(pSubWindow);
-    pSubWindow->setWindowIcon(ResourceCache::getIcon(":/Resources/icons/modeling.png"));
+    pSubWindow->setWindowIcon(ResourceCache::getIcon(":/Resources/icons/nav-model.svg"));
     if (pModelWidget->getLibraryTreeItem()->isModelica()) {
       pModelWidget->loadDiagramViewNAPI();
     }
@@ -8467,6 +8979,22 @@ void ModelWidgetContainer::addModelWidget(ModelWidget *pModelWidget, bool checkP
     }
   }
   pModelWidget->updateViewButtonsBasedOnAccess();
+}
+
+/*!
+ * \brief ModelWidgetContainer::paintEvent
+ * Tells how to start when no model is open.
+ * \param event
+ */
+void ModelWidgetContainer::paintEvent(QPaintEvent *event)
+{
+  QMdiArea::paintEvent(event);
+  if (subWindowList().isEmpty()) {
+    QPainter painter(viewport());
+    painter.setPen(Style::textMutedColor());
+    painter.drawText(viewport()->rect().adjusted(24, 24, -24, -24), Qt::AlignCenter | Qt::TextWordWrap,
+                     tr("No model open.\nPress New to create one, or double-click a model in the library."));
+  }
 }
 
 /*!
@@ -8949,6 +9477,7 @@ void ModelWidgetContainer::currentModelWidgetChanged(QMdiSubWindow *pSubWindow)
     plottingDiagram = true;
   }
   updatePositionLabel(pModelWidget);
+  MainWindow::instance()->updateStopTime();
   // update the actions of the menu and toolbars
   MainWindow::instance()->getSaveAction()->setEnabled(enabled);
   MainWindow::instance()->getSaveAsAction()->setEnabled(enabled && pLibraryTreeItem && pLibraryTreeItem->isTopLevel());
@@ -9214,6 +9743,7 @@ void ModelWidgetContainer::fitToDiagram()
     if (pModelWidget->getLibraryTreeItem()->isSystemLibrary() || pModelWidget->isElementMode()) {
       pGraphicsView->setIsCustomScale(true);
       pGraphicsView->fitInView(diagramRect, Qt::KeepAspectRatio);
+      pGraphicsView->updateZoomBar();
     } else {
       // avoid putting unnecessary commands on the stack
       if (adaptedRect.width() != 0 && adaptedRect.height() != 0 && adaptedRect != pGraphicsView->mMergedCoordinateSystem.getExtentRectangle()) {

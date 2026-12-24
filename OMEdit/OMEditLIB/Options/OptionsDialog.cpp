@@ -45,6 +45,7 @@
 #include "Modeling/LibraryTreeWidget.h"
 #include "Modeling/ItemDelegate.h"
 #include "Modeling/ModelWidgetContainer.h"
+#include "Modeling/WelcomePageWidget.h"
 #include "Modeling/MessagesWidget.h"
 #include "Plotting/PlotWindowContainer.h"
 #include "Plotting/VariablesWidget.h"
@@ -77,6 +78,10 @@
 #include <QMessageBox>
 #include <QColorDialog>
 #include <QButtonGroup>
+#include <QGroupBox>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QScrollBar>
 
 /*!
  * \class OptionsDialog
@@ -3094,25 +3099,35 @@ void OptionsDialog::setUpDialog()
   mpOptionsList->setItemDelegate(new ItemDelegate(mpOptionsList));
   mpOptionsList->setViewMode(QListView::ListMode);
   mpOptionsList->setMovement(QListView::Static);
-  mpOptionsList->setIconSize(QSize(24, 24));
+  mpOptionsList->setIconSize(QSize(20, 20));
+  mpOptionsList->setSpacing(3);
   mpOptionsList->setCurrentRow(0, QItemSelectionModel::Select);
   connect(mpOptionsList, &QListWidget::currentItemChanged, this, &OptionsDialog::changePage);
   // add items to options list
   addListItems();
   // get maximum width for options list
   mpOptionsList->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Expanding);
-  int width = mpOptionsList->sizeHintForColumn(0) + mpOptionsList->frameWidth() * 2 + 20;
+  int width = mpOptionsList->sizeHintForColumn(0) + mpOptionsList->frameWidth() * 2 + mpOptionsList->spacing() * 2 + 32;
   if (mpOptionsList->verticalScrollBar()->isVisible()) {
     width += mpOptionsList->verticalScrollBar()->width();
   }
+  width = qMax(width, 220);
   mpOptionsList->setMaximumWidth(width);
   // create pages
   createPages();
+  // search field that filters the pages
+  mpSearchTextBox = new QLineEdit;
+  mpSearchTextBox->setPlaceholderText(tr("Search options"));
+  mpSearchTextBox->setClearButtonEnabled(true);
+  mpSearchTextBox->setMaximumWidth(width);
+  mpSearchTextBox->installEventFilter(this);
+  connect(mpSearchTextBox, &QLineEdit::textChanged, this, &OptionsDialog::filterPages);
   mpChangesEffectLabel = new Label(tr("* The changes will take effect after restart."));
   mpChangesEffectLabel->setElideMode(Qt::ElideMiddle);
   // Create the buttons
   mpOkButton = new QPushButton(Helper::ok);
   mpOkButton->setAutoDefault(true);
+  mpOkButton->setProperty("kind", "primary");
   connect(mpOkButton, &QPushButton::clicked, this, &OptionsDialog::saveSettings);
   mpCancelButton = new QPushButton(Helper::cancel);
   mpCancelButton->setAutoDefault(false);
@@ -3124,11 +3139,18 @@ void OptionsDialog::setUpDialog()
   mpButtonBox->addButton(mpOkButton, QDialogButtonBox::ActionRole);
   mpButtonBox->addButton(mpResetButton, QDialogButtonBox::ActionRole);
   mpButtonBox->addButton(mpCancelButton, QDialogButtonBox::ActionRole);
+  QVBoxLayout *pPagesListLayout = new QVBoxLayout;
+  pPagesListLayout->setSpacing(8);
+  pPagesListLayout->addWidget(mpSearchTextBox);
+  pPagesListLayout->addWidget(mpOptionsList);
   QHBoxLayout *horizontalLayout = new QHBoxLayout;
-  horizontalLayout->addWidget(mpOptionsList);
-  horizontalLayout->addWidget(mpPagesWidget);
+  horizontalLayout->setSpacing(12);
+  horizontalLayout->addLayout(pPagesListLayout);
+  horizontalLayout->addWidget(mpPagesWidget, 1);
   // Create a layout
   QGridLayout *mainLayout = new QGridLayout;
+  mainLayout->setContentsMargins(12, 12, 12, 12);
+  mainLayout->setVerticalSpacing(12);
   mainLayout->addLayout(horizontalLayout, 0, 0, 1, 2);
   mainLayout->addWidget(mpChangesEffectLabel, 1, 0);
   mainLayout->addWidget(mpButtonBox, 1, 1, Qt::AlignRight);
@@ -3177,7 +3199,7 @@ void OptionsDialog::addListItems()
   pHTMLEditorItem->setText(tr("HTML Editor"));
   // Graphical Views Item
   QListWidgetItem *pGraphicalViewsItem = new QListWidgetItem(mpOptionsList);
-  pGraphicalViewsItem->setIcon(QIcon(":/Resources/icons/modeling.png"));
+  pGraphicalViewsItem->setIcon(QIcon(":/Resources/icons/nav-model.svg"));
   pGraphicalViewsItem->setText(tr("Graphical Views"));
   // Simulation Item
   QListWidgetItem *pSimulationItem = new QListWidgetItem(mpOptionsList);
@@ -3201,7 +3223,7 @@ void OptionsDialog::addListItems()
   pFillStyleItem->setText(Helper::fillStyle);
   // Plotting Item
   QListWidgetItem *pPlottingItem = new QListWidgetItem(mpOptionsList);
-  pPlottingItem->setIcon(QIcon(":/Resources/icons/omplot.png"));
+  pPlottingItem->setIcon(QIcon(":/Resources/icons/nav-results.svg"));
   pPlottingItem->setText(tr("Plotting"));
   // Figaro Item
   QListWidgetItem *pFigaroItem = new QListWidgetItem(mpOptionsList);
@@ -3295,7 +3317,88 @@ void OptionsDialog::show()
   if (mpGeneralSettingsPage->getPreserveUserCustomizations()) {
     restoreGeometry(mpSettings->value("OptionsDialog/geometry").toByteArray());
   }
+  // always start with the full list of pages
+  mpSearchTextBox->clear();
   setVisible(true);
+}
+
+/*!
+ * \brief OptionsDialog::eventFilter
+ * Return in the search field goes to the page list instead of pressing the OK button.
+ * \param pObject
+ * \param pEvent
+ * \return
+ */
+bool OptionsDialog::eventFilter(QObject *pObject, QEvent *pEvent)
+{
+  if (pObject == mpSearchTextBox && pEvent->type() == QEvent::KeyPress) {
+    const int key = static_cast<QKeyEvent*>(pEvent)->key();
+    if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Down) {
+      mpOptionsList->setFocus();
+      return true;
+    }
+  }
+  return QDialog::eventFilter(pObject, pEvent);
+}
+
+/*!
+ * \brief OptionsDialog::pageContainsText
+ * Returns true if a label, button or group box of the page contains the text.
+ * \param pPage
+ * \param text
+ * \return
+ */
+bool OptionsDialog::pageContainsText(QWidget *pPage, const QString &text) const
+{
+  // remove the mnemonic marker so that it doesn't split a word
+  auto contains = [&text](QString widgetText) {
+    return widgetText.remove(QLatin1Char('&')).contains(text, Qt::CaseInsensitive);
+  };
+  const QList<QLabel*> labels = pPage->findChildren<QLabel*>();
+  for (QLabel *pLabel : labels) {
+    if (contains(pLabel->text())) {
+      return true;
+    }
+  }
+  const QList<QAbstractButton*> buttons = pPage->findChildren<QAbstractButton*>();
+  for (QAbstractButton *pButton : buttons) {
+    if (contains(pButton->text())) {
+      return true;
+    }
+  }
+  const QList<QGroupBox*> groupBoxes = pPage->findChildren<QGroupBox*>();
+  for (QGroupBox *pGroupBox : groupBoxes) {
+    if (contains(pGroupBox->title())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/*!
+ * \brief OptionsDialog::filterPages
+ * Slot activated when mpSearchTextBox textChanged signal is raised.\n
+ * Shows only the pages whose name or content contains the text.
+ * \param text
+ */
+void OptionsDialog::filterPages(const QString &text)
+{
+  const QString searchText = text.trimmed();
+  int firstVisibleRow = -1;
+  for (int i = 0; i < mpOptionsList->count(); ++i) {
+    QListWidgetItem *pItem = mpOptionsList->item(i);
+    const bool visible = searchText.isEmpty() || pItem->text().contains(searchText, Qt::CaseInsensitive)
+        || pageContainsText(mpPagesWidget->widget(i), searchText);
+    pItem->setHidden(!visible);
+    if (visible && firstVisibleRow < 0) {
+      firstVisibleRow = i;
+    }
+  }
+  // show the first match if the current page is filtered out
+  QListWidgetItem *pCurrentItem = mpOptionsList->currentItem();
+  if (firstVisibleRow >= 0 && !searchText.isEmpty() && (!pCurrentItem || pCurrentItem->isHidden())) {
+    mpOptionsList->setCurrentRow(firstVisibleRow);
+  }
 }
 
 /*!

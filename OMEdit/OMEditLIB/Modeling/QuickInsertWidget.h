@@ -47,6 +47,9 @@ class ModelItemDelegate : public QStyledItemDelegate
 {
   Q_OBJECT
 public:
+  //! Role of the class description. Qt::UserRole is the path.
+  static const int DescriptionRole = Qt::UserRole + 1;
+
   explicit ModelItemDelegate(QObject *parent = nullptr);
 
   //! Overrides the paint method to draw the item.
@@ -57,14 +60,17 @@ public:
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 };
 
+#include <QHash>
 #include <QKeyEvent>
 #include <QListView>
 #include <QLineEdit>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
+#include <QStringList>
 #include <QWidget>
 
 class LibraryTreeModel;
+class QLabel;
 
 class ClassNameFilterProxyModel : public QSortFilterProxyModel
 {
@@ -72,6 +78,7 @@ class ClassNameFilterProxyModel : public QSortFilterProxyModel
 public:
   explicit ClassNameFilterProxyModel(QObject *parent = nullptr);
   void setFilterString(const QString &pattern);
+  void setRecentClasses(const QStringList &recentClasses);
   QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 
 protected:
@@ -81,6 +88,10 @@ protected:
 
 private:
   QString mFuzzyPattern;
+  QHash<QString, int> mRecentScores;
+  mutable QHash<int, int> mScores; // source row to score for the current pattern
+
+  int score(const QModelIndex &sourceIndex) const;
 };
 
 class QuickInsertWidget : public QWidget
@@ -105,8 +116,11 @@ private slots:
 
 private:
   void populateModel();
+  void moveSelection(int rows);
+  void updateResults();
 
   QLineEdit *mpSearchLineEdit;
+  QLabel *mpMessageLabel;
   QListView *mpResultsListView;
   QStandardItemModel *mpSourceModel;
   ClassNameFilterProxyModel *mpProxyModel;

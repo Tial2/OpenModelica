@@ -37,40 +37,903 @@
  * @author Adeel Asghar <adeel.asghar@liu.se>
  */
 
-QStatusBar#ModelStatusBar {
-  background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #d2d2d2, stop: 1 lightGray);
-  border: 1px solid gray;
-}
-QStatusBar#ModelStatusBar::item {
-  margin-top: -5px;
-  padding: 0px;
-  border-left: 1px solid gray;
-}
-QStatusBar#ModelStatusBar QLabel {
-  margin: 0px;
-  padding: 0px 0px 0px 1px;
-}
+/*
+ * The look of the whole application, in light and dark mode.
+ *
+ * The names between at signs are design tokens. Style::resolveTokens()
+ * replaces them with the colors of Util/Style.h before Qt parses the sheet, so
+ * no color is written here. The icon-suffix token is empty in light mode and
+ * "-dark" in dark mode; it selects the ui-*.svg variant.
+ *
+ * Rules to keep in mind when editing:
+ *  - No font family and no universal selector. The font is a user setting and
+ *    the code editors bring their own.
+ *  - Once a control has a border here, Qt stops drawing its arrows and
+ *    indicators natively, so every subcontrol of it must be styled as well.
+ *  - Label (Util/Utilities.h) elides its text to the full widget width, so do
+ *    not give labels horizontal padding; it would clip the text.
+ *  - Between rules of equal weight the last one wins. The order below is
+ *    normal, hover, pressed, checked, focus, kind, disabled.
+ */
 
-QListWidget#RecentModelItemsList::item:hover, QListWidget#LatestNewsList::item:hover {
-  border: 1px solid gray;
-  color: blue;
-}
+/* ---- Window, docks and splitters ---------------------------------------- */
 
-QToolButton#RecentFileOpenButton {
-  color: gray;
+QMainWindow, QDialog {
+  background-color: @window@;
+}
+QMdiArea {
+  border: none;
+}
+QMainWindow::separator {
+  background-color: @window@;
+  width: 5px;
+  height: 5px;
+}
+QMainWindow::separator:hover {
+  background-color: @borderStrong@;
+}
+QDockWidget {
+  titlebar-close-icon: url(:/Resources/icons/ui-dock-close@icon-suffix@.svg);
+  titlebar-normal-icon: url(:/Resources/icons/ui-dock-float@icon-suffix@.svg);
+}
+QDockWidget::title {
+  background-color: @surfaceRaised@;
+  border: 1px solid @border@;
+  padding: 6px 8px;
   text-align: left;
 }
-QToolButton#RecentFileOpenButton:hover {
-  border: 1px solid gray;
-  padding-left: 1px;
-  color: blue;
+QDockWidget::close-button, QDockWidget::float-button {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0px;
+}
+QDockWidget::close-button:hover, QDockWidget::float-button:hover {
+  background-color: @hover@;
+}
+QDockWidget::close-button:pressed, QDockWidget::float-button:pressed {
+  background-color: @pressed@;
+}
+/* Some splitters set a 4px handle in code; the margin leaves a slim line. */
+QSplitter::handle {
+  background-color: @border@;
+}
+QSplitter::handle:horizontal {
+  width: 2px;
+  margin: 0px 1px;
+}
+QSplitter::handle:vertical {
+  height: 2px;
+  margin: 1px 0px;
+}
+QSplitter::handle:hover {
+  background-color: @accent@;
 }
 
+/* ---- Menus --------------------------------------------------------------- */
+
+QMenuBar {
+  background-color: @window@;
+  color: @text@;
+}
+QMenuBar::item {
+  background-color: transparent;
+  color: @text@;
+  padding: 5px 10px;
+  border-radius: 4px;
+}
+QMenuBar::item:selected {
+  background-color: @hover@;
+}
+QMenuBar::item:pressed {
+  background-color: @pressed@;
+}
+QMenuBar::item:disabled {
+  color: @textDisabled@;
+}
+/*
+ * The box on QMenu::item is what makes Qt draw the whole item from this sheet.
+ * With an indicator rule but no box, the items fall back to the Windows style.
+ * Qt reserves room for the icon or check mark itself. An item with both an icon
+ * and a check state shows only the icon, so icon:checked marks the state.
+ */
+QMenu {
+  background-color: @surface@;
+  color: @text@;
+  border: 1px solid @borderStrong@;
+  padding: 4px;
+}
+QMenu::item {
+  background-color: transparent;
+  color: @text@;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 5px 24px 5px 12px;
+}
+QMenu::item:selected {
+  background-color: @accentSoft@;
+  color: @text@;
+}
+QMenu::item:disabled {
+  background-color: transparent;
+  color: @textDisabled@;
+}
+QMenu::separator {
+  background-color: @border@;
+  height: 1px;
+  margin: 4px 8px;
+}
+QMenu::icon {
+  left: 6px;
+}
+QMenu::icon:checked {
+  background-color: @accentSoft@;
+  border: 1px solid @accent@;
+  border-radius: 3px;
+}
+QMenu::indicator {
+  left: 6px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid @textMuted@;
+  background-color: @surface@;
+}
+QMenu::indicator:non-exclusive {
+  border-radius: 3px;
+}
+QMenu::indicator:exclusive {
+  border-radius: 7px;
+}
+QMenu::indicator:checked {
+  background-color: @accent@;
+  border-color: @accent@;
+}
+QMenu::indicator:non-exclusive:checked {
+  image: url(:/Resources/icons/ui-check@icon-suffix@.svg);
+}
+QMenu::indicator:exclusive:checked {
+  image: url(:/Resources/icons/ui-radio@icon-suffix@.svg);
+}
+QMenu::indicator:disabled {
+  border-color: @borderStrong@;
+}
+QMenu::indicator:checked:disabled {
+  background-color: @borderStrong@;
+}
+QMenu::right-arrow {
+  image: url(:/Resources/icons/ui-chevron-right@icon-suffix@.svg);
+  width: 14px;
+  height: 14px;
+  right: 4px;
+}
+
+/* ---- Tool bars and tool buttons ------------------------------------------ */
+
+QToolBar {
+  background-color: @window@;
+  border: none;
+  padding: 3px 4px;
+  spacing: 2px;
+}
+/* The groups are separated by space, they can still be dragged there. */
+QToolBar::handle {
+  image: none;
+  width: 6px;
+  height: 6px;
+}
+QToolBar::separator {
+  background-color: @border@;
+  width: 1px;
+  height: 1px;
+  margin: 4px;
+}
+QToolButton {
+  background-color: transparent;
+  color: @text@;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px;
+}
+QToolButton:hover {
+  background-color: @hover@;
+}
+QToolButton:pressed, QToolButton:open {
+  background-color: @pressed@;
+}
+QToolButton:checked {
+  background-color: @accentSoft@;
+  border-color: @accent@;
+}
+QToolButton:focus {
+  border-color: @accent@;
+}
+QToolButton:disabled {
+  background-color: transparent;
+  border-color: transparent;
+  color: @textDisabled@;
+}
+QToolButton:checked:disabled {
+  background-color: @hover@;
+}
+/* Split button: Qt versions differ in how they spell the enum value. */
+QToolButton[popupMode="1"], QToolButton[popupMode="MenuButtonPopup"] {
+  padding-right: 18px;
+}
+QToolButton::menu-button {
+  background-color: transparent;
+  border: none;
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
+  width: 16px;
+}
+QToolButton::menu-button:hover {
+  background-color: @pressed@;
+}
+QToolButton::menu-arrow {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+  width: 12px;
+  height: 12px;
+}
+QToolButton::menu-indicator {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+  width: 10px;
+  height: 10px;
+  subcontrol-origin: padding;
+  subcontrol-position: right bottom;
+}
+
+/* ---- Tabs ----------------------------------------------------------------- */
+
+QTabWidget::pane {
+  border: none;
+  border-top: 1px solid @border@;
+}
+QTabWidget::pane:bottom {
+  border-top: none;
+  border-bottom: 1px solid @border@;
+}
+/* The accent line sits on the side of the tab that faces the page. */
+QTabBar::tab {
+  background-color: transparent;
+  color: @textMuted@;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 6px 12px 5px 12px;
+}
+QTabBar::tab:bottom {
+  border-bottom: none;
+  border-top: 2px solid transparent;
+  padding: 5px 12px 6px 12px;
+}
+QTabBar::tab:left {
+  border-bottom: none;
+  border-right: 2px solid transparent;
+  padding: 12px 5px 12px 6px;
+}
+QTabBar::tab:right {
+  border-bottom: none;
+  border-left: 2px solid transparent;
+  padding: 12px 6px 12px 5px;
+}
+QTabBar::tab:hover {
+  background-color: @hover@;
+  color: @text@;
+}
+QTabBar::tab:selected {
+  background-color: @surface@;
+  color: @text@;
+}
+QTabBar::tab:selected:top {
+  border-bottom-color: @accent@;
+}
+QTabBar::tab:selected:bottom {
+  border-top-color: @accent@;
+}
+QTabBar::tab:selected:left {
+  border-right-color: @accent@;
+}
+QTabBar::tab:selected:right {
+  border-left-color: @accent@;
+}
+QTabBar::tab:selected:focus {
+  background-color: @accentSoft@;
+}
+QTabBar::tab:disabled {
+  color: @textDisabled@;
+}
+QTabBar::close-button {
+  image: url(:/Resources/icons/ui-close@icon-suffix@.svg);
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  subcontrol-position: right;
+}
+QTabBar::close-button:hover {
+  background-color: @pressed@;
+}
+/* The two scroll buttons float over the tabs, so they need a solid fill. */
+QTabBar::scroller {
+  width: 24px;
+}
+QTabBar QToolButton {
+  background-color: @surfaceRaised@;
+  border: 1px solid @border@;
+  border-radius: 0px;
+  padding: 0px;
+}
+QTabBar QToolButton:hover {
+  background-color: @hover@;
+}
+
+/* ---- Lists, trees and tables ---------------------------------------------- */
+
+/*
+ * Most views use ItemDelegate, which paints the selection with the palette of
+ * the view. Set it with the selection properties and not with an ::item rule.
+ */
+QTreeView, QListView, QTableView {
+  background-color: @surface@;
+  alternate-background-color: @surfaceRaised@;
+  color: @text@;
+  border: 1px solid @border@;
+  selection-background-color: @accentSoft@;
+  selection-color: @text@;
+}
+QTreeView:focus, QListView:focus, QTableView:focus {
+  border-color: @accent@;
+}
+/* A frame around a whole panel is too loud, the current row already shows the focus. */
+QDockWidget QTreeView:focus, QDockWidget QListView:focus, QDockWidget QTableView:focus {
+  border-color: @border@;
+}
+QTreeView:disabled, QListView:disabled, QTableView:disabled {
+  color: @textDisabled@;
+}
+QTreeView {
+  show-decoration-selected: 1;
+}
+QTableView {
+  gridline-color: @border@;
+}
+QTreeView::item:hover:!selected, QListView::item:hover:!selected {
+  background-color: @hover@;
+}
+QTreeView::branch:has-children:closed {
+  image: url(:/Resources/icons/ui-chevron-right@icon-suffix@.svg);
+}
+QTreeView::branch:has-children:open {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+}
+QHeaderView {
+  background-color: @surfaceRaised@;
+  border: none;
+}
+QHeaderView::section {
+  background-color: @surfaceRaised@;
+  color: @textMuted@;
+  border: none;
+  border-right: 1px solid @border@;
+  border-bottom: 1px solid @border@;
+  padding: 4px 8px;
+}
+QHeaderView::section:hover {
+  background-color: @hover@;
+  color: @text@;
+}
+QHeaderView::up-arrow, QHeaderView::down-arrow {
+  width: 12px;
+  height: 12px;
+  subcontrol-origin: padding;
+  subcontrol-position: center right;
+}
+QHeaderView::up-arrow {
+  image: url(:/Resources/icons/ui-chevron-up@icon-suffix@.svg);
+}
+QHeaderView::down-arrow {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+}
+QTableCornerButton::section {
+  background-color: @surfaceRaised@;
+  border: none;
+  border-right: 1px solid @border@;
+  border-bottom: 1px solid @border@;
+}
+
+/* ---- Text and number inputs ------------------------------------------------ */
+
+QLineEdit, QAbstractSpinBox, QComboBox {
+  background-color: @surface@;
+  color: @text@;
+  border: 1px solid @borderStrong@;
+  border-radius: 6px;
+  padding: 5px 7px;
+  selection-background-color: @accent@;
+  selection-color: @onAccent@;
+}
+QLineEdit:hover, QAbstractSpinBox:hover, QComboBox:hover {
+  border-color: @textMuted@;
+}
+QLineEdit:read-only {
+  background-color: @window@;
+}
+QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus, QComboBox:on {
+  border-color: @accent@;
+}
+QLineEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled {
+  background-color: @window@;
+  border-color: @border@;
+  color: @textDisabled@;
+}
+/* The small buttons inside a line edit (clear, search) place themselves. */
+QLineEdit QToolButton {
+  background-color: transparent;
+  border: none;
+  padding: 0px;
+}
+/* Tool bars give their inputs a height in code; keep the text clear of it. */
+QToolBar QLineEdit, QToolBar QAbstractSpinBox, QToolBar QComboBox {
+  padding: 1px 6px;
+}
+/* Editors that open inside a row must fit the row. */
+QAbstractItemView QLineEdit, QAbstractItemView QAbstractSpinBox, QAbstractItemView QComboBox {
+  border-radius: 0px;
+  padding: 0px 2px;
+}
+/* The line edit inside a spin box or combo box; its owner draws the frame. */
+QAbstractSpinBox QLineEdit, QComboBox QLineEdit {
+  background-color: transparent;
+  border: none;
+  border-radius: 0px;
+  padding: 0px;
+}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+  background-color: transparent;
+  border: none;
+  subcontrol-origin: border;
+  width: 20px;
+}
+QAbstractSpinBox::up-button {
+  border-top-right-radius: 5px;
+  subcontrol-position: top right;
+}
+QAbstractSpinBox::down-button {
+  border-bottom-right-radius: 5px;
+  subcontrol-position: bottom right;
+}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+  background-color: @hover@;
+}
+QAbstractSpinBox::up-button:pressed, QAbstractSpinBox::down-button:pressed {
+  background-color: @pressed@;
+}
+QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow {
+  width: 10px;
+  height: 10px;
+}
+QAbstractSpinBox::up-arrow {
+  image: url(:/Resources/icons/ui-chevron-up@icon-suffix@.svg);
+}
+QAbstractSpinBox::down-arrow {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+}
+QAbstractSpinBox::up-arrow:off, QAbstractSpinBox::down-arrow:off {
+  image: none;
+}
+QComboBox::drop-down {
+  background-color: transparent;
+  border: none;
+  subcontrol-origin: padding;
+  subcontrol-position: center right;
+  width: 20px;
+}
+QComboBox::down-arrow {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+  width: 14px;
+  height: 14px;
+}
+QComboBox QAbstractItemView {
+  background-color: @surface@;
+  color: @text@;
+  border: 1px solid @borderStrong@;
+  selection-background-color: @accentSoft@;
+  selection-color: @text@;
+}
+/*
+ * Only the frame of the multi line editors is styled. The code editors choose
+ * their own text colors and reserve a margin for the line numbers, which
+ * padding would break.
+ */
+QPlainTextEdit, QTextEdit {
+  border: 1px solid @border@;
+}
+QPlainTextEdit:focus, QTextEdit:focus {
+  border-color: @accent@;
+}
+/* The code editor fills its page, so it has no frame of its own. */
+PlainTextEdit, PlainTextEdit:focus {
+  border: none;
+}
+
+/* ---- Push buttons ----------------------------------------------------------- */
+
+QPushButton {
+  background-color: @surface@;
+  color: @text@;
+  border: 1px solid @borderStrong@;
+  border-radius: 6px;
+  padding: 6px 14px;
+}
+QPushButton:hover {
+  background-color: @hover@;
+}
+QPushButton:pressed, QPushButton:open {
+  background-color: @pressed@;
+}
+QPushButton:checked {
+  background-color: @accentSoft@;
+  border-color: @accent@;
+}
+QPushButton:focus {
+  border-color: @accent@;
+}
+QPushButton:flat {
+  background-color: transparent;
+  border-color: transparent;
+}
+QPushButton:flat:hover {
+  background-color: @hover@;
+}
+QPushButton:flat:focus {
+  border-color: @accent@;
+}
+QPushButton::menu-indicator {
+  image: url(:/Resources/icons/ui-chevron-down@icon-suffix@.svg);
+  width: 12px;
+  height: 12px;
+  subcontrol-origin: padding;
+  subcontrol-position: center right;
+  right: 4px;
+}
+QDialogButtonBox QPushButton {
+  min-width: 56px;
+}
+
+/* The button that Enter presses, and kind = primary. */
+QPushButton:default, QPushButton[kind="primary"], QToolButton[kind="primary"] {
+  background-color: @accent@;
+  border-color: @accent@;
+  color: @onAccent@;
+}
+QPushButton:default:hover, QPushButton[kind="primary"]:hover, QToolButton[kind="primary"]:hover,
+QPushButton:default:pressed, QPushButton[kind="primary"]:pressed, QToolButton[kind="primary"]:pressed {
+  background-color: @accentHover@;
+  border-color: @accentHover@;
+}
+/* kind = run: starts a simulation. */
+QPushButton[kind="run"], QToolButton[kind="run"] {
+  background-color: @success@;
+  border-color: @success@;
+  color: @onAccent@;
+}
+QPushButton[kind="run"]:hover, QToolButton[kind="run"]:hover,
+QPushButton[kind="run"]:pressed, QToolButton[kind="run"]:pressed {
+  background-color: @success@;
+  border-color: @text@;
+}
+/* kind = danger: deletes or discards something. */
+QPushButton[kind="danger"], QToolButton[kind="danger"] {
+  background-color: @surface@;
+  border-color: @danger@;
+  color: @danger@;
+}
+QPushButton[kind="danger"]:hover, QToolButton[kind="danger"]:hover,
+QPushButton[kind="danger"]:pressed, QToolButton[kind="danger"]:pressed {
+  background-color: @danger@;
+  border-color: @danger@;
+  color: @onAccent@;
+}
+/* kind = quiet: no frame until the mouse or the keyboard reaches it. */
+QPushButton[kind="quiet"], QToolButton[kind="quiet"] {
+  background-color: transparent;
+  border-color: transparent;
+  color: @text@;
+}
+QPushButton[kind="quiet"]:hover, QToolButton[kind="quiet"]:hover {
+  background-color: @hover@;
+  border-color: @border@;
+}
+QPushButton[kind="quiet"]:pressed, QToolButton[kind="quiet"]:pressed {
+  background-color: @pressed@;
+}
+QPushButton[kind="quiet"]:checked, QToolButton[kind="quiet"]:checked {
+  background-color: @accentSoft@;
+  border-color: @accent@;
+}
+QPushButton[kind="quiet"]:focus, QToolButton[kind="quiet"]:focus {
+  border-color: @accent@;
+}
+/* On a filled button an accent outline would not show; use the text color. */
+QPushButton:default:focus, QPushButton[kind="primary"]:focus, QToolButton[kind="primary"]:focus,
+QPushButton[kind="run"]:focus, QToolButton[kind="run"]:focus,
+QPushButton[kind="danger"]:focus, QToolButton[kind="danger"]:focus {
+  border-color: @text@;
+}
+QPushButton:disabled, QPushButton:default:disabled,
+QPushButton[kind="primary"]:disabled, QToolButton[kind="primary"]:disabled,
+QPushButton[kind="run"]:disabled, QToolButton[kind="run"]:disabled,
+QPushButton[kind="danger"]:disabled, QToolButton[kind="danger"]:disabled {
+  background-color: @window@;
+  border-color: @border@;
+  color: @textDisabled@;
+}
+QPushButton[kind="quiet"]:disabled, QToolButton[kind="quiet"]:disabled {
+  background-color: transparent;
+  border-color: transparent;
+  color: @textDisabled@;
+}
+
+/* ---- Check boxes, radio buttons and group boxes ------------------------------ */
+
+QCheckBox, QRadioButton {
+  spacing: 6px;
+}
+QCheckBox::indicator, QGroupBox::indicator, QAbstractItemView::indicator, QRadioButton::indicator {
+  width: 14px;
+  height: 14px;
+  border: 1px solid @textMuted@;
+  background-color: @surface@;
+}
+QCheckBox::indicator, QGroupBox::indicator, QAbstractItemView::indicator {
+  border-radius: 4px;
+}
+QRadioButton::indicator {
+  border-radius: 8px;
+}
+QCheckBox::indicator:hover, QGroupBox::indicator:hover, QRadioButton::indicator:hover,
+QCheckBox::indicator:focus, QGroupBox::indicator:focus, QRadioButton::indicator:focus {
+  border-color: @accent@;
+}
+QCheckBox::indicator:checked, QGroupBox::indicator:checked, QAbstractItemView::indicator:checked {
+  background-color: @accent@;
+  border-color: @accent@;
+  image: url(:/Resources/icons/ui-check@icon-suffix@.svg);
+}
+QCheckBox::indicator:indeterminate, QAbstractItemView::indicator:indeterminate {
+  background-color: @accent@;
+  border-color: @accent@;
+  image: url(:/Resources/icons/ui-check-partial@icon-suffix@.svg);
+}
+QRadioButton::indicator:checked {
+  background-color: @accent@;
+  border-color: @accent@;
+  image: url(:/Resources/icons/ui-radio@icon-suffix@.svg);
+}
+/* The border of a checked box is already accent; show the focus on it too. */
+QCheckBox::indicator:checked:focus, QGroupBox::indicator:checked:focus, QRadioButton::indicator:checked:focus,
+QCheckBox::indicator:indeterminate:focus {
+  border-color: @text@;
+}
+QCheckBox::indicator:disabled, QGroupBox::indicator:disabled, QAbstractItemView::indicator:disabled, QRadioButton::indicator:disabled {
+  background-color: @window@;
+  border-color: @borderStrong@;
+}
+QCheckBox::indicator:checked:disabled, QGroupBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled,
+QCheckBox::indicator:indeterminate:disabled, QAbstractItemView::indicator:indeterminate:disabled, QRadioButton::indicator:checked:disabled {
+  background-color: @borderStrong@;
+}
+/* FixedCheckBox paints a gray fill below the box for "not set"; let it show. */
+FixedCheckBox::indicator:unchecked {
+  background-color: transparent;
+}
+/* The title sits above the frame. A font set here would reach the children. */
+QGroupBox {
+  border: 1px solid @border@;
+  border-radius: 8px;
+  margin-top: 22px;
+  padding: 4px;
+}
+QGroupBox[title=""] {
+  margin-top: 0px;
+}
+QGroupBox::title {
+  color: @text@;
+  subcontrol-origin: margin;
+  subcontrol-position: top left;
+  padding: 2px;
+}
+QGroupBox::title:disabled {
+  color: @textDisabled@;
+}
+
+/* ---- Scroll bars ----------------------------------------------------------------- */
+
+/* A handle radius above half of its thickness would be dropped by Qt. */
+QScrollBar:vertical {
+  background-color: transparent;
+  border: none;
+  width: 12px;
+  margin: 0px;
+}
+QScrollBar:horizontal {
+  background-color: transparent;
+  border: none;
+  height: 12px;
+  margin: 0px;
+}
+QScrollBar::handle {
+  background-color: @textDisabled@;
+  border-radius: 4px;
+  margin: 2px;
+}
+QScrollBar::handle:vertical {
+  min-height: 28px;
+}
+QScrollBar::handle:horizontal {
+  min-width: 28px;
+}
+QScrollBar::handle:hover, QScrollBar::handle:pressed {
+  background-color: @textMuted@;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+  background: none;
+  border: none;
+  width: 0px;
+  height: 0px;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+  background: none;
+}
+
+/* ---- Status bar, progress and tool tips --------------------------------------------- */
+
+QStatusBar {
+  background-color: @window@;
+  color: @textMuted@;
+}
+QStatusBar::item {
+  border: none;
+}
+/* The text stays readable on the soft fill; the accent line shows progress. */
+QProgressBar {
+  background-color: @surface@;
+  color: @text@;
+  border: 1px solid @borderStrong@;
+  text-align: center;
+}
+QProgressBar::chunk {
+  background-color: @accentSoft@;
+  border-bottom: 3px solid @accent@;
+}
+QToolTip {
+  background-color: @surfaceRaised@;
+  color: @text@;
+  border: 1px solid @borderStrong@;
+  padding: 4px;
+}
+
+/* ---- Roles, set with setProperty("role", ...) ------------------------------------------ */
+
+/*
+ * A subclass of QWidget must also set Qt::WA_StyledBackground, otherwise Qt
+ * does not paint the background of these rules.
+ */
+QWidget[role="card"] {
+  background-color: @surface@;
+  border: 1px solid @border@;
+  border-radius: 8px;
+}
+QWidget[role="panelHeader"] {
+  background-color: @surfaceRaised@;
+  border: none;
+  border-bottom: 1px solid @border@;
+  min-height: 31px;
+  max-height: 31px;
+}
+QWidget[role="floating"] {
+  background-color: @surface@;
+  border: 1px solid @borderStrong@;
+  border-radius: 8px;
+}
+QWidget[role="rail"] {
+  background-color: @surfaceRaised@;
+  border: none;
+  border-right: 1px solid @border@;
+}
+QWidget[role="rail"] QToolButton {
+  color: @textMuted@;
+  padding: 6px;
+}
+QWidget[role="rail"] QToolButton:hover {
+  color: @text@;
+}
+QWidget[role="rail"] QToolButton:checked {
+  background-color: @accentSoft@;
+  border-color: transparent;
+  color: @accentHover@;
+}
+QWidget[role="rail"] QToolButton:focus {
+  border-color: @accent@;
+}
+QWidget[role="rail"] QToolButton:disabled {
+  color: @textDisabled@;
+}
+/* Points, not pixels, so the text follows the display scaling. */
+QLabel[role="title"] {
+  color: @text@;
+  font-size: 15pt;
+  font-weight: 600;
+}
+QLabel[role="section"] {
+  color: @text@;
+  font-weight: 600;
+}
+QLabel[role="caption"] {
+  color: @textMuted@;
+  font-size: 8pt;
+}
+
+/* ---- Single widgets, by object name ------------------------------------------------------- */
+
+/* The strip above a model, a transformation or a stack frame list. */
+QStatusBar#ModelStatusBar {
+  background-color: @surfaceRaised@;
+  border: none;
+  border-bottom: 1px solid @border@;
+}
+QStatusBar#ModelStatusBar::item {
+  border: none;
+  padding: 0px;
+}
+QStatusBar#ModelStatusBar QLabel {
+  color: @textMuted@;
+  margin: 0px;
+  padding: 0px;
+}
+QStatusBar#ModelStatusBar QLabel[role="section"] {
+  color: @text@;
+}
+QFrame[role="segmented"] {
+  background-color: @surface@;
+  border: 1px solid @border@;
+  border-radius: 6px;
+}
+QFrame[role="segmented"] QToolButton {
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+}
+QFrame[role="segmented"] QToolButton:checked {
+  background-color: @accentSoft@;
+  color: @accent@;
+}
+QListWidget#RecentItemsList, QListWidget#RecentModelItemsList, QListWidget#LatestNewsList {
+  border: none;
+}
+QListWidget#RecentModelItemsList::item:hover, QListWidget#LatestNewsList::item:hover {
+  background-color: @hover@;
+  color: @accentHover@;
+}
+QPushButton#RecentFileOpenButton {
+  background-color: transparent;
+  color: @text@;
+  border: none;
+  padding: 2px 4px;
+  text-align: left;
+}
+QPushButton#RecentFileOpenButton:hover {
+  color: @accentHover@;
+}
+/* This button has a fixed size that is only just larger than its icon. */
+QToolButton#RecentFileCopyButton {
+  padding: 0px;
+}
 QToolButton#ShapePointsButton {
   padding: 3px;
 }
-
 QLabel#LabelWithBorder {
-  background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #d2d2d2, stop: 1 lightGray);
-  border: 1px solid gray;
+  background-color: @surfaceRaised@;
+  color: @text@;
+  border: none;
+  border-bottom: 1px solid @border@;
+  font-weight: 600;
 }

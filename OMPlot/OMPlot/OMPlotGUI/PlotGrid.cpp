@@ -41,18 +41,29 @@ using namespace OMPlot;
 PlotGrid::PlotGrid(Plot *pParent)
 {
   attach(pParent);
-#if QWT_VERSION >= 0x060100
-  setMajorPen(getMajorPen());
-  setMinorPen(getMinorPen());
-#else
-  setMajPen(getMajorPen());
-  setMinPen(getMinorPen());
-#endif
+  setColors(QColor(225, 225, 225), QColor(211, 211, 211));
 }
 
 PlotGrid::~PlotGrid()
 {
 
+}
+
+/*!
+ * \brief PlotGrid::setColors
+ * Sets the colors of the grid lines.
+ * \param majorColor
+ * \param minorColor
+ */
+void PlotGrid::setColors(const QColor &majorColor, const QColor &minorColor)
+{
+#if QWT_VERSION >= 0x060100
+  setMajorPen(getMajorPen(majorColor));
+  setMinorPen(getMinorPen(minorColor));
+#else
+  setMajPen(getMajorPen(majorColor));
+  setMinPen(getMinorPen(minorColor));
+#endif
 }
 
 void PlotGrid::setGrid()

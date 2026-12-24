@@ -80,7 +80,7 @@ FmuExportOutputWidget::FmuExportOutputWidget(LibraryTreeItem* pLibraryTreeItem, 
   // progress label
   mpProgressLabel = new Label;
   mpProgressLabel->setElideMode(Qt::ElideMiddle);
-  mpCancelButton = new QPushButton(tr("Cancel Compilation"));
+  mpCancelButton = new QPushButton(tr("Cancel compilation"));
   mpCancelButton->setEnabled(false);
   connect(mpCancelButton, &QPushButton::clicked, this, &FmuExportOutputWidget::cancelCompilation);
 
@@ -281,7 +281,7 @@ void FmuExportOutputWidget::compilationProcessStarted()
   mpProgressBar->setRange(0, 1);
   mpProgressBar->setTextVisible(false);
   updateMessageTab(progressStr);
-  mpCancelButton->setText(tr("Cancel Compilation"));
+  mpCancelButton->setText(tr("Cancel compilation"));
   mpCancelButton->setEnabled(true);
 }
 
@@ -416,7 +416,7 @@ void FmuExportOutputWidget::postCompilationProcessStarted()
     mpProgressBar->setRange(0, 0);
   }
   updateMessageTab(progressStr);
-  mpCancelButton->setText(tr("Cancel Compilation"));
+  mpCancelButton->setText(tr("Cancel compilation"));
   mpCancelButton->setEnabled(true);
 }
 

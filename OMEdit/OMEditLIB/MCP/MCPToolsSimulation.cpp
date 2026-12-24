@@ -101,7 +101,9 @@ static QImage getPlotImage(OMPlot::PlotWindow *pPlotWindow) {
     painter.begin(&plotImage);
     QRect rect = plot->geometry();
     painter.setWindow(rect);
+    pPlotWindow->getPlot()->setLightColors(true);
     plotRenderer.render(plot, &painter, rect);
+    pPlotWindow->getPlot()->setLightColors(false);
     painter.end();
     return plotImage;
 }

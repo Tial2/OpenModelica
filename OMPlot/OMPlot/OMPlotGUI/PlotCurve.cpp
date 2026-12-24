@@ -141,7 +141,7 @@ void PlotCurve::setTitleLocal()
     // visibility
     QwtText text = title();
     if (isVisible()) {
-      text.setColor(OMPlot::isDarkMode() ? QApplication::palette().color(QPalette::Text) : QColor(Qt::black));
+      text.setColor(mpParentPlot->isDarkCanvas() ? mpParentPlot->palette().color(QPalette::Text) : QColor(Qt::black));
     } else {
       text.setColor(QColor(Qt::gray));
     }
@@ -418,6 +418,8 @@ void PlotCurve::plotData(bool toggleSign)
  */
 void PlotCurve::applyStack()
 {
+  // smooth lines are slow for very long results
+  setRenderHint(QwtPlotItem::RenderAntialiased, mXAxisVector.size() < 50000);
   if (mStacked) {
     QwtArray<double> stacked(mYAxisVector.size());
     for (int i = 0 ; i < mYAxisVector.size() ; i++) {

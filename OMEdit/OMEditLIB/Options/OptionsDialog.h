@@ -202,7 +202,12 @@ public slots:
   void reject() override;
   void saveSettings();
   void reset();
+protected:
+  bool eventFilter(QObject *pObject, QEvent *pEvent) override;
+private slots:
+  void filterPages(const QString &text);
 private:
+  bool pageContainsText(QWidget *pPage, const QString &text) const;
   bool mDetectChange;
   GeneralSettingsPage *mpGeneralSettingsPage;
   LibrariesPage *mpLibrariesPage;
@@ -238,6 +243,7 @@ private:
   LanguageServerPage *mpLanguageServerPage;
   CloudStoragePage *mpCloudStoragePage;
   QSettings *mpSettings;
+  QLineEdit *mpSearchTextBox;
   QListWidget *mpOptionsList;
   QStackedWidget *mpPagesWidget;
   Label *mpChangesEffectLabel;

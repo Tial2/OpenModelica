@@ -443,8 +443,11 @@ QSize Label::sizeHint() const
   if (!pixmap(Qt::ReturnByValue).isNull() || mElideMode == Qt::ElideNone) {
     return QLabel::sizeHint();
   }
+  // the style sheet can change the font
+  ensurePolished();
   const QFontMetrics& fm = fontMetrics();
-  QSize size(fm.horizontalAdvance(mText), fm.height()+5);
+  const QMargins margins = contentsMargins();
+  QSize size(fm.horizontalAdvance(mText) + margins.left() + margins.right() + 2, fm.height()+5);
   return size;
 }
 
@@ -464,7 +467,7 @@ void Label::setText(const QString &text)
 QString Label::elidedText() const
 {
   if (mElideMode != Qt::ElideNone) {
-    return fontMetrics().elidedText(mText, mElideMode, size().width());
+    return fontMetrics().elidedText(mText, mElideMode, contentsRect().width());
   } else {
     return mText;
   }
@@ -623,7 +626,7 @@ void FixedCheckBox::paintEvent(QPaintEvent *event)
   option.state |= checked ? QStyle::State_On : QStyle::State_Off;
 
   if (mDefaultValue) {
-    painter.fillRect(option.rect.adjusted(1, 1, -1, -1), QColor(225, 225, 225));
+    painter.setOpacity(0.5);
   }
 
   painter.drawPrimitive(QStyle::PE_IndicatorCheckBox, option);

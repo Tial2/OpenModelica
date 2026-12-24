@@ -142,6 +142,7 @@ public:
     ChoicesAllMatching
   };
   Parameter(ModelInstance::Element *pElement, bool defaultValue, ElementParameters *pElementParameters);
+  ~Parameter();
   ModelInstance::Element* getModelInstanceElement() {return mpModelInstanceElement;}
   void setTab(QString tab) {mTab = tab;}
   const StringAnnotation &getTab() {return mTab;}
@@ -173,6 +174,8 @@ public:
   bool isChoices() const {return mValueType == Choices;}
   QWidget* getValueWidget();
   bool isValueModified();
+  void acceptValue();
+  void resetChangedBinding();
   QString getValue();
   QString getDefaultValue() const {return mDefaultValue;}
   void hideValueWidget();
@@ -249,6 +252,7 @@ private:
   Label *mpCommentLabel;
   bool mStartFinalInHierarchy = false;
   bool mFixedFinalInHierarchy = false;
+  bool mBindingChanged = false;
 
   void createEditClassButton();
   void createValueWidget();
@@ -258,6 +262,8 @@ private:
   bool isValueModifiedHelper() const;
   void resetUnitCombobox();
   void valueTextBoxChanged(const QString &text);
+signals:
+  void valueEdited();
 private slots:
   void setBreakValue(bool breakValue);
 public slots:
@@ -283,6 +289,7 @@ public:
   GroupBox(const QString &title, QWidget* parent=0);
   void setGroupImage(QString groupImage);
   QGridLayout *getGridLayout() {return mpGridLayout;}
+  void setEmbedded();
 private:
   Label *mpGroupImageLabel;
   QGridLayout *mpGridLayout;
@@ -300,7 +307,9 @@ public:
   GroupBox *getGroupBox(const QString &title);
   GroupBox *getGroupBox(int index) {return mGroupBoxesList.at(index);}
   QVBoxLayout* getLayout();
+  void setEmbedded();
 private:
+  bool mEmbedded = false;
   QWidget *mpWidget;
   QList<GroupBox*> mGroupBoxesList;
   QVBoxLayout *mpVerticalLayout;
@@ -311,7 +320,7 @@ class ElementParameters : public QDialog
   Q_OBJECT
 public:
   ElementParameters(ModelInstance::Element *pElement, GraphicsView *pGraphicsView, bool inherited, bool nested, bool subDialog, ModelInstance::Modifier *pDefaultElementModifier,
-                    ModelInstance::Modifier *pReplaceableConstrainedByModifier, ModelInstance::Modifier *pElementModifier, QWidget *pParent = 0);
+                    ModelInstance::Modifier *pReplaceableConstrainedByModifier, ModelInstance::Modifier *pElementModifier, QWidget *pParent = 0, bool embedded = false);
   ~ElementParameters();
   QString getElementQualifiedName() const;
   QString getElementParentClassName() const;
@@ -329,9 +338,22 @@ public:
   Parameter* findParameter(const QString &parameter, Qt::CaseSensitivity caseSensitivity = Qt::CaseSensitive) const;
   void applyFinalStartFixedAndDisplayUnitModifiers(Parameter *pParameter, ModelInstance::Modifier *pModifier, bool defaultValue, bool isElementModification);
   void updateParameters();
+  bool isEmbedded() const {return mEmbedded;}
+  bool isModified() const;
+  void acceptModifications();
+  void setReadOnly();
+  void detach(bool resetBindings);
+  bool isDetached() const {return mDetached;}
+  QString getCurrentTabText() const;
+  void setCurrentTabText(const QString &text);
+  QString getFocusedParameterName() const;
+  void focusParameter(const QString &name);
+  virtual void setVisible(bool visible) override;
 private:
   ModelInstance::Element *mpElement;
   GraphicsView *mpGraphicsView;
+  bool mEmbedded = false;
+  bool mDetached = false;
   bool mInherited = false;
   bool mNested = false;
   bool mSubDialog = false;
@@ -340,19 +362,7 @@ private:
   ModelInstance::Modifier *mpReplaceableConstrainedByModifier;
   ModelInstance::Modifier *mpElementModifier;
   QString mModification;
-  Label *mpParametersHeading;
-  QFrame *mHorizontalLine;
   QTabWidget *mpParametersTabWidget;
-  QGroupBox *mpComponentGroupBox;
-  Label *mpComponentNameLabel;
-  Label *mpComponentNameTextBox;
-  Label *mpComponentCommentLabel;
-  Label *mpComponentCommentTextBox;
-  QGroupBox *mpComponentClassGroupBox;
-  Label *mpComponentClassNameLabel;
-  Label *mpComponentClassNameTextBox;
-  Label *mpComponentClassCommentLabel;
-  Label *mpComponentClassCommentTextBox;
   Label *mpModifiersLabel;
   QLineEdit *mpModifiersTextBox;
   QVector<QString> mHandledModifiersVector;
@@ -365,6 +375,7 @@ private:
   QDialogButtonBox *mpButtonBox;
 
   void setUpDialog();
+  QLayout* createHeaderLayout();
   void createTabsGroupBoxesAndParameters(ModelInstance::Model *pModelInstance, bool defaultValue);
   void addOrUpdateParametersScrollArea(Parameter *pParameter);
   void fetchElementExtendsModifiers(ModelInstance::Model *pModelInstance, bool defaultValue);
@@ -372,10 +383,16 @@ private:
   void fetchClassExtendsModifiers(ModelInstance::Element *pModelElement);
   void fetchParentElementsModifiers();
   void applyModifier(ModelInstance::Modifier *pModifier, bool defaultValue);
+signals:
+  void edited();
+  void applyRequested();
 public slots:
   void commentLinkClicked(QString link);
   void updateElementParameters();
   virtual void reject() override;
+protected:
+  virtual void keyPressEvent(QKeyEvent *event) override;
+  virtual void showEvent(QShowEvent *event) override;
 };
 
 class ElementAttributes : public QDialog

@@ -398,6 +398,8 @@ void ModelicaClassDialog::createModelicaClass()
     pLibraryTreeModel->updateLibraryTreeItem(pParentLibraryTreeItem);
   }
   pLibraryTreeItem->setExpanded(true);
+  // a new class starts in the diagram view regardless of the last used view
+  MainWindow::instance()->getModelWidgetContainer()->setPreviousViewType(StringHandler::Diagram);
   // show the ModelWidget
   pLibraryTreeModel->showModelWidget(pLibraryTreeItem, true);
   if (pLibraryTreeItem->getModelWidget()) {

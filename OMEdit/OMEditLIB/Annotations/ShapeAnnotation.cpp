@@ -38,6 +38,7 @@
  */
 
 #include "ShapeAnnotation.h"
+#include "Util/BlockStyle.h"
 #include "Util/Helper.h"
 #include "MainWindow.h"
 #include "Options/OptionsDialog.h"
@@ -470,6 +471,74 @@ QRectF ShapeAnnotation::getBoundingRect() const
 }
 
 /*!
+ * \brief ShapeAnnotation::isStyled
+ * Returns true if the shape is painted with the block style of the user instead of exactly as the annotation says.
+ * \return
+ */
+bool ShapeAnnotation::isStyled() const
+{
+  return BlockStyle::instance()->isStyled(getContainingGraphicsView());
+}
+
+/*!
+ * \brief ShapeAnnotation::isReplacedByStyle
+ * Returns true if the element paints something else instead of the shape.
+ * \return
+ */
+bool ShapeAnnotation::isReplacedByStyle() const
+{
+  return mpParentComponent && mpParentComponent->isShapeReplacedByStyle(this);
+}
+
+/*!
+ * \brief ShapeAnnotation::paintedLineColor
+ * Returns the line color or the color that the block style shows instead of it. The annotation itself is never changed.
+ * \return
+ */
+QColor ShapeAnnotation::paintedLineColor() const
+{
+  const QColor color = mLineColor;
+  GraphicsView *pGraphicsView = getContainingGraphicsView();
+  const BlockStyle *pBlockStyle = BlockStyle::instance();
+  const bool isText = dynamic_cast<const TextAnnotation*>(this);
+  if (!isText && mpParentComponent) {
+    if (const BlockStyle::Look *pLook = mpParentComponent->getLook()) {
+      if (pLook->mLineColor.isValid() && color.lightnessF() < 0.9) {
+        return pLook->mLineColor;
+      }
+    }
+  }
+  if (!pBlockStyle->isStyled(pGraphicsView)) {
+    return color;
+  }
+  const bool dark = pBlockStyle->isDark(pGraphicsView);
+  return isText ? BlockStyle::textColor(color, pBlockStyle->settings(), dark) : BlockStyle::lineColor(color, pBlockStyle->settings(), dark);
+}
+
+/*!
+ * \brief ShapeAnnotation::paintedFillColor
+ * Returns the fill color or the color that the block style shows instead of it.
+ * \return
+ */
+QColor ShapeAnnotation::paintedFillColor() const
+{
+  const QColor color = mFillColor;
+  GraphicsView *pGraphicsView = getContainingGraphicsView();
+  const BlockStyle *pBlockStyle = BlockStyle::instance();
+  if (mpParentComponent) {
+    if (const BlockStyle::Look *pLook = mpParentComponent->getLook()) {
+      if (pLook->mFillColor.isValid() && color.lightnessF() > 0.5) {
+        return pLook->mFillColor;
+      }
+      if (pLook->mLineColor.isValid() && color.lightnessF() <= 0.5) {
+        return pLook->mLineColor;
+      }
+    }
+  }
+  return pBlockStyle->isStyled(pGraphicsView) ? BlockStyle::fillColor(color, pBlockStyle->settings(), pBlockStyle->isDark(pGraphicsView)) : color;
+}
+
+/*!
  * \brief ShapeAnnotation::applyLinePattern
  * Applies the shape line pattern.
  * \param painter - pointer to QPainter
@@ -498,7 +567,27 @@ void ShapeAnnotation::applyLinePattern(QPainter *painter)
     }
   }
 
-  QPen pen(QBrush(mLineColor), thickness, StringHandler::getLinePatternType(mLinePattern), Qt::FlatCap, Qt::MiterJoin);
+  GraphicsView *pGraphicsView = getContainingGraphicsView();
+  if (BlockStyle::instance()->isStyled(pGraphicsView)) {
+    const BlockStyle::Settings &settings = BlockStyle::instance()->settings();
+    // the lines keep their weight on the screen, a thick line of the annotation stays thicker than the others
+    const qreal weight = qBound(0.85, qSqrt(mLineThickness / 0.25), 2.2);
+    qreal width = thickness + 2.0;
+    const bool cosmetic = !pGraphicsView->isRenderingLibraryPixmap();
+    if (cosmetic) {
+      const qreal viewScale = qAbs(pGraphicsView->transform().m11());
+      width = settings.mLineWidth * weight * qBound(0.6, qSqrt(viewScale / 3.0), 3.0);
+    }
+    const bool rounded = settings.mRoundedWires;
+    QPen pen(QBrush(paintedLineColor()), width, StringHandler::getLinePatternType(mLinePattern),
+             rounded ? Qt::RoundCap : Qt::FlatCap, rounded ? Qt::RoundJoin : Qt::MiterJoin);
+    pen.setCosmetic(cosmetic);
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(pen);
+    return;
+  }
+
+  QPen pen(QBrush(paintedLineColor()), thickness, StringHandler::getLinePatternType(mLinePattern), Qt::FlatCap, Qt::MiterJoin);
   if (qFuzzyCompare(mLineThickness, 0.0) || (mpParentComponent && mLineThickness < 1.0 && curScale < 2.0)) {
     pen.setCosmetic(true);
   }
@@ -519,38 +608,46 @@ void ShapeAnnotation::applyFillPattern(QPainter *painter)
   } else {
     boundingRectangle = getBoundingRect();
   }
+  const QColor lineColor = paintedLineColor();
+  const QColor fillColor = paintedFillColor();
+  if (isStyled() && BlockStyle::instance()->settings().mFlatFills
+      && (mFillPattern == StringHandler::FillHorizontalCylinder || mFillPattern == StringHandler::FillVerticalCylinder
+          || mFillPattern == StringHandler::FillSphere)) {
+    painter->setBrush(fillColor);
+    return;
+  }
   QLinearGradient linearGradient;
   QRadialGradient radialGradient;
   switch (mFillPattern) {
     case StringHandler::FillHorizontalCylinder:
       linearGradient = QLinearGradient(boundingRectangle.center().x(), boundingRectangle.top(), boundingRectangle.center().x(), boundingRectangle.bottom());
-      linearGradient.setColorAt(0.0, mLineColor);
-      linearGradient.setColorAt(0.5, mFillColor);
-      linearGradient.setColorAt(1.0, mLineColor);
+      linearGradient.setColorAt(0.0, lineColor);
+      linearGradient.setColorAt(0.5, fillColor);
+      linearGradient.setColorAt(1.0, lineColor);
       painter->setBrush(linearGradient);
       break;
     case StringHandler::FillVerticalCylinder:
       linearGradient = QLinearGradient(boundingRectangle.left(), boundingRectangle.center().y(), boundingRectangle.right(), boundingRectangle.center().y());
-      linearGradient.setColorAt(0.0, mLineColor);
-      linearGradient.setColorAt(0.5, mFillColor);
-      linearGradient.setColorAt(1.0, mLineColor);
+      linearGradient.setColorAt(0.0, lineColor);
+      linearGradient.setColorAt(0.5, fillColor);
+      linearGradient.setColorAt(1.0, lineColor);
       painter->setBrush(linearGradient);
       break;
     case StringHandler::FillSphere:
       radialGradient = QRadialGradient(boundingRectangle.center().x(), boundingRectangle.center().y(), boundingRectangle.width());
-      radialGradient.setColorAt(0.0, mFillColor);
-      radialGradient.setColorAt(1.0, mLineColor);
+      radialGradient.setColorAt(0.0, fillColor);
+      radialGradient.setColorAt(1.0, lineColor);
       painter->setBrush(radialGradient);
       break;
     case StringHandler::FillSolid:
-      painter->setBrush(QBrush(mFillColor, StringHandler::getFillPatternType(mFillPattern)));
+      painter->setBrush(QBrush(fillColor, StringHandler::getFillPatternType(mFillPattern)));
       break;
     case StringHandler::FillNone:
       break;
     default:
       painter->setBackgroundMode(Qt::OpaqueMode);
-      painter->setBackground(QBrush(mFillColor));
-      QBrush brush(mLineColor, StringHandler::getFillPatternType(mFillPattern));
+      painter->setBackground(QBrush(fillColor));
+      QBrush brush(lineColor, StringHandler::getFillPatternType(mFillPattern));
       brush.setTransform(QTransform(1, 0, 0, 0, 1, 0, 0, 0, 0));
       painter->setBrush(brush);
       break;
@@ -787,12 +884,12 @@ void ShapeAnnotation::setOriginItemPos(const QPointF point)
  * Returns the GraphicsView of shape where is contained.
  * \return
  */
-GraphicsView *ShapeAnnotation::getContainingGraphicsView()
+GraphicsView *ShapeAnnotation::getContainingGraphicsView() const
 {
   if (mpGraphicsView) {
     return mpGraphicsView;
   } else {
-    return mpParentComponent->getGraphicsView();
+    return mpParentComponent ? mpParentComponent->getGraphicsView() : nullptr;
   }
 }
 

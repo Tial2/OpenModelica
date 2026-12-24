@@ -63,6 +63,8 @@
 
 #include <algorithm>
 #include <QRubberBand>
+#include <QLabel>
+#include <QVBoxLayout>
 
 namespace OMPlot{
 
@@ -116,8 +118,8 @@ public:
   void draw(QPainter *painter, const QwtScaleMap &xMap, const QwtScaleMap &yMap, const QRectF &canvasRect) const override
   {
     Q_UNUSED(xMap);
-    QColor shade = OMPlot::isDarkMode() ? mpPlot->palette().color(QPalette::Text) : QColor(Qt::black);
-    shade.setAlpha(OMPlot::isDarkMode() ? 32 : 24);
+    QColor shade = mpPlot->isDarkCanvas() ? mpPlot->palette().color(QPalette::Text) : QColor(Qt::black);
+    shade.setAlpha(mpPlot->isDarkCanvas() ? 24 : 14);
     painter->save();
     painter->setFont(mpPlot->canvas()->font());
     foreach (PlotCurve *pPlotCurve, mpPlot->axisCurves(mRight)) {
@@ -190,8 +192,7 @@ Plot::Plot(PlotWindow *pParent)
   pPlotCanvas->setPaintAttribute(QwtPlotCanvas::BackingStore, false);
   pPlotCanvas->setPaintAttribute(QwtPlotCanvas::ImmediatePaint, true);
 #endif
-  setCanvasBackground(OMPlot::isDarkMode() ? palette().color(QPalette::Base) : QColor(Qt::white));
-  setContentsMargins(10, 10, 10, 10);
+  setContentsMargins(12, 12, 16, 12);
   /* Ticket #2679 point 2. */
   // No gap between axis backbone and canvas
   // Zeroing the margins makes the canvas and scale widgets flush. At a fractional device
@@ -227,8 +228,8 @@ Plot::Plot(PlotWindow *pParent)
   // Observe the plot itself and its non-canvas children so a drag can start anywhere.
   installEventFilter(this);
   installZoomEventFilters(this);
-  // fill colors list
-  fillColorsList();
+  // set the canvas, grid, axes and curve colors
+  updateColors();
   setAutoReplot(true);
 }
 
@@ -351,36 +352,108 @@ Plot::~Plot()
 
 }
 
+/*!
+ * \brief Plot::fillColorsList
+ * Fills the list of automatic curve colors for the current background.
+ * The colors are chosen to stay apart from each other also with red-green color blindness.
+ */
 void Plot::fillColorsList()
 {
-  if (isDarkMode()) {
-    // Lighter variants of the light mode colors so curves stay readable on the dark canvas.
-    mColorsList.append(QColor(255, 82, 82));
-    mColorsList.append(QColor(79, 195, 247));
-    mColorsList.append(QColor(105, 240, 174));
-    mColorsList.append(QColor(186, 104, 200));
-    mColorsList.append(QColor(217, 122, 255));
-    mColorsList.append(QColor(255, 167, 38));
-    mColorsList.append(QColor(255, 138, 128));
-    mColorsList.append(QColor(144, 202, 249));
-    mColorsList.append(QColor(129, 199, 132));
-    mColorsList.append(QColor(77, 208, 225));
-    mColorsList.append(QColor(206, 147, 216));
-    mColorsList.append(QColor(255, 241, 118));
+  mColorsList.clear();
+  if (isDarkCanvas()) {
+    mColorsList.append(QColor(76, 159, 250));  // blue
+    mColorsList.append(QColor(242, 140, 58));  // orange
+    mColorsList.append(QColor(119, 232, 204));  // mint
+    mColorsList.append(QColor(240, 69, 159));  // pink
+    mColorsList.append(QColor(255, 224, 102));  // yellow
+    mColorsList.append(QColor(187, 51, 255));  // violet
+    mColorsList.append(QColor(204, 187, 255));  // lavender
+    mColorsList.append(QColor(255, 34, 0));  // red
+    mColorsList.append(QColor(85, 187, 119));  // green
+    mColorsList.append(QColor(187, 102, 102));  // brick
+    mColorsList.append(QColor(170, 119, 204));  // purple
+    mColorsList.append(QColor(255, 85, 255));  // magenta
   } else {
-    mColorsList.append(QColor(Qt::red));
-    mColorsList.append(QColor(Qt::blue));
-    mColorsList.append(QColor(85,170,0));     // Ticket #3098
-    mColorsList.append(QColor(170,85,255));   // Ticket #3098
-    mColorsList.append(QColor(Qt::magenta));
-    mColorsList.append(QColor(255, 110, 25));  // Ticket #6399
-    mColorsList.append(QColor(Qt::darkRed));
-    mColorsList.append(QColor(Qt::darkBlue));
-    mColorsList.append(QColor(Qt::darkGreen));
-    mColorsList.append(QColor(Qt::darkCyan));
-    mColorsList.append(QColor(Qt::darkMagenta));
-    mColorsList.append(QColor(Qt::darkYellow));
+    mColorsList.append(QColor(31, 111, 214));  // blue
+    mColorsList.append(QColor(217, 95, 2));  // orange
+    mColorsList.append(QColor(17, 170, 136));  // teal
+    mColorsList.append(QColor(138, 28, 92));  // plum
+    mColorsList.append(QColor(15, 47, 122));  // navy
+    mColorsList.append(QColor(0, 68, 0));  // dark green
+    mColorsList.append(QColor(221, 0, 255));  // magenta
+    mColorsList.append(QColor(119, 0, 204));  // violet
+    mColorsList.append(QColor(170, 136, 204));  // lavender
+    mColorsList.append(QColor(119, 85, 17));  // brown
+    mColorsList.append(QColor(0, 0, 238));  // deep blue
+    mColorsList.append(QColor(204, 51, 153));  // pink
   }
+}
+
+/*!
+ * \brief blend
+ * Mixes two colors.
+ * \param color
+ * \param background
+ * \param amount - 1 returns color and 0 returns background.
+ * \return
+ */
+static QColor blend(const QColor &color, const QColor &background, double amount)
+{
+  return QColor::fromRgbF(color.redF() * amount + background.redF() * (1 - amount),
+                          color.greenF() * amount + background.greenF() * (1 - amount),
+                          color.blueF() * amount + background.blueF() * (1 - amount));
+}
+
+/*!
+ * \brief Plot::updateColors
+ * Sets the colors of the canvas, grid, axes and curves for the current background.
+ */
+void Plot::updateColors()
+{
+  const QColor background = isDarkCanvas() ? palette().color(QPalette::Base) : QColor(Qt::white);
+  const QColor text = palette().color(QPalette::Text);
+  setCanvasBackground(background);
+  mpPlotGrid->setColors(blend(text, background, 0.12), blend(text, background, 0.2));
+  // Qwt draws the axis line and the ticks with WindowText and the labels and the title with Text
+  QPalette axisPalette;
+  axisPalette.setColor(QPalette::WindowText, blend(text, background, 0.45));
+  for (int i = 0; i < QwtPlot::axisCnt; i++) {
+    QwtScaleWidget *pScaleWidget = axisWidget(i);
+    if (pScaleWidget) {
+      pScaleWidget->setPalette(axisPalette);
+    }
+  }
+  fillColorsList();
+}
+
+/*!
+ * \brief Plot::setLightColors
+ * Draws the plot with dark text on a white background in dark mode as well.
+ * Used while the plot is exported or printed. Does nothing in light mode.
+ * \param lightColors
+ */
+void Plot::setLightColors(bool lightColors)
+{
+  if (lightColors == mLightColors || !OMPlot::isDarkMode()) {
+    return;
+  }
+  const bool doAutoReplot = autoReplot();
+  setAutoReplot(false);
+  mLightColors = lightColors;
+  if (lightColors) {
+    mScreenPalette = palette();
+    QPalette lightPalette(mScreenPalette);
+    lightPalette.setColor(QPalette::Window, Qt::white);
+    lightPalette.setColor(QPalette::Base, Qt::white);
+    lightPalette.setColor(QPalette::WindowText, Qt::black);
+    lightPalette.setColor(QPalette::Text, Qt::black);
+    setPalette(lightPalette);
+  } else {
+    setPalette(mScreenPalette);
+  }
+  updateColors();
+  setAutoReplot(doAutoReplot);
+  replot();
 }
 
 PlotWindow* Plot::getParentPlotWindow()
@@ -948,9 +1021,40 @@ bool Plot::commonValueLabels(bool right, QStringList *pLabels, int *pBase) const
   return true;
 }
 
+/*!
+ * \brief Plot::setHint
+ * Sets the text that is shown while the plot has no curves. It isn't part of exported or printed plots.
+ * \param hint
+ */
+void Plot::setHint(const QString &hint)
+{
+  if (!mpHintLabel) {
+    mpHintLabel = new QLabel(canvas());
+    mpHintLabel->setAlignment(Qt::AlignCenter);
+    mpHintLabel->setWordWrap(true);
+    mpHintLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+    QVBoxLayout *pLayout = new QVBoxLayout(canvas());
+    pLayout->addWidget(mpHintLabel);
+  }
+  mpHintLabel->setText(hint);
+  updateHint();
+}
+
+/*!
+ * \brief Plot::updateHint
+ */
+void Plot::updateHint()
+{
+  if (mpHintLabel) {
+    mpHintLabel->setVisible(mPlotCurvesList.isEmpty() && !mpHintLabel->text().isEmpty());
+    mpHintLabel->setStyleSheet(QString("background: transparent; color: %1;").arg(isDarkCanvas() ? "#8b98a9" : "#64748b"));
+  }
+}
+
 // just overloaded this function to get colors for curves.
 void Plot::replot()
 {
+  updateHint();
   mpXScaleDraw->invalidateCache();
   mpYScaleDraw->invalidateCache();
   mpYRightScaleDraw->invalidateCache();

@@ -73,6 +73,7 @@ static QString AddNewModifiers("Add New Modifiers");
 
 static int DefaultMinimumWidthForValue = 100;
 static int DefaultMinimumWidthForComment = 300;
+static int EmbeddedMinimumWidthForValue = 56;
 
 /*!
  * \class FinalEachToolButton
@@ -89,17 +90,17 @@ FinalEachToolButton::FinalEachToolButton(bool canHaveEach, QWidget *parent)
   setIcon(QIcon(":/Resources/icons/drop-menu.svg"));
   setAutoRaise(true);
   // final action
-  mpFinalAction = new QAction("final");
+  mpFinalAction = new QAction("final", this);
   mpFinalAction->setCheckable(true);
   // each action
-  mpEachAction = new QAction("each");
+  mpEachAction = new QAction("each", this);
   mpEachAction->setCheckable(true);
   // break action
-  mpBreakAction = new QAction(Helper::BREAK);
+  mpBreakAction = new QAction(Helper::BREAK, this);
   mpBreakAction->setCheckable(true);
   connect(mpBreakAction, &QAction::toggled, this, &FinalEachToolButton::breakToggled);
   // create a menu
-  mpFinalEachMenu = new QMenu;
+  mpFinalEachMenu = new QMenu(this);
   mpFinalEachMenu->addAction(mpFinalAction);
   if (canHaveEach) {
     mHasEach = canHaveEach;
@@ -928,6 +929,24 @@ Parameter::Parameter(ModelInstance::Element *pElement, bool defaultValue, Elemen
     mpElementParameters->applyFinalStartFixedAndDisplayUnitModifiers(this, mpModelInstanceElement->getModifier(), defaultValue, false);
   }
   update();
+  connect(mpFixedFinalEachMenuButton->getFinalEachMenu(), &QMenu::triggered, this, &Parameter::valueEdited);
+  connect(mpFinalEachMenuButton->getFinalEachMenu(), &QMenu::triggered, this, &Parameter::valueEdited);
+  connect(mpDisplayUnitFinalEachMenuButton->getFinalEachMenu(), &QMenu::triggered, this, &Parameter::valueEdited);
+}
+
+/*!
+ * \brief Parameter::~Parameter
+ * Deletes the widgets that were never added to a layout, e.g., of parameters without a group.
+ */
+Parameter::~Parameter()
+{
+  const QList<QWidget*> widgets = {mpNameLabel, mpFixedCheckBox, mpFixedFinalEachMenuButton, getValueWidget(), mpArrayEditorButton, mpEditClassButton,
+                                   mpFinalEachMenuButton, mpFileSelectorButton, mpUnitComboBox, mpDisplayUnitFinalEachMenuButton, mpCommentLabel};
+  for (QWidget *pWidget : widgets) {
+    if (pWidget && !pWidget->parentWidget()) {
+      delete pWidget;
+    }
+  }
 }
 
 /*!
@@ -1066,6 +1085,9 @@ void Parameter::setValueWidget(QString value, bool defaultValue, QString fromUni
       mpValueTextBox->setCursorPosition(0); /* move the cursor to start so that parameter value will show up from start instead of end. */
       break;
   }
+  if (valueModified) {
+    emit valueEdited();
+  }
 }
 
 QWidget* Parameter::getValueWidget()
@@ -1106,6 +1128,55 @@ bool Parameter::isValueModified()
     case Parameter::Normal:
     default:
       return mpValueTextBox->isModified() || isValueModifiedHelper();
+  }
+}
+
+/*!
+ * \brief Parameter::acceptValue
+ * Makes the current state the unmodified one.
+ */
+void Parameter::acceptValue()
+{
+  switch (mValueType) {
+    case Parameter::Boolean:
+    case Parameter::Enumeration:
+    case Parameter::ReplaceableClass:
+    case Parameter::ReplaceableComponent:
+    case Parameter::Choices:
+    case Parameter::ChoicesAllMatching:
+      mpValueComboBox->lineEdit()->setModified(false);
+      break;
+    case Parameter::CheckBox:
+      mValueCheckBoxModified = false;
+      break;
+    case Parameter::Normal:
+    default:
+      mpValueTextBox->setModified(false);
+      break;
+  }
+  foreach (FinalEachToolButton *pButton, QList<FinalEachToolButton*>() << mpFinalEachMenuButton << mpFixedFinalEachMenuButton << mpDisplayUnitFinalEachMenuButton) {
+    pButton->setFinal(pButton->isFinal());
+    pButton->setEach(pButton->isEach());
+    pButton->setBreak(pButton->isBreak());
+  }
+  mOriginalFixedValue = getFixedState();
+  const QString unit = mpUnitComboBox->itemData(mpUnitComboBox->currentIndex()).toString();
+  if (mpUnitComboBox->isEnabled() && !unit.isEmpty() && mDisplayUnit.compare(unit) != 0) {
+    mDisplayUnit = unit;
+    mHasDisplayUnit = true;
+  }
+  mBindingChanged = false;
+}
+
+/*!
+ * \brief Parameter::resetChangedBinding
+ * Restores the binding if it was changed while editing.
+ */
+void Parameter::resetChangedBinding()
+{
+  if (mBindingChanged) {
+    mpModelInstanceElement->resetBinding();
+    mBindingChanged = false;
   }
 }
 
@@ -1370,6 +1441,7 @@ void Parameter::createValueWidget()
       mpValueTextBox = new QLineEdit;
       mpValueTextBox->setMinimumWidth(DefaultMinimumWidthForValue);
       mpValueTextBox->installEventFilter(this);
+      connect(mpValueTextBox, &QLineEdit::textEdited, this, &Parameter::valueEdited);
       if (mpModelInstanceElement->getDimensions().isArray()) {
         mpArrayEditorButton = new QToolButton;
         mpArrayEditorButton->setIcon(QIcon(":/Resources/icons/general.svg"));
@@ -1391,6 +1463,7 @@ void Parameter::createValueComboBox()
   mpValueComboBox->setMinimumWidth(DefaultMinimumWidthForValue);
   mpValueComboBox->setEditable(true);
   mpValueComboBox->setInsertPolicy(QComboBox::NoInsert);
+  connect(mpValueComboBox->lineEdit(), &QLineEdit::textEdited, this, &Parameter::valueEdited);
   mpValueComboBox->addItemWithToolTip("", "", "");
 }
 
@@ -1435,6 +1508,7 @@ void Parameter::updateValueBinding(const FlatModelica::Expression& expression)
 {
   // update the binding with the new value
   mpModelInstanceElement->setBinding(expression);
+  mBindingChanged = true;
   mpElementParameters->updateParameters();
 }
 
@@ -1763,6 +1837,7 @@ void Parameter::unitComboBoxChanged(int index)
     setValueWidget(value, false, mPreviousUnit, true, true);
   }
   mPreviousUnit = mpUnitComboBox->itemData(index).toString();
+  emit valueEdited();
 }
 
 /*!
@@ -1809,6 +1884,7 @@ void Parameter::valueComboBoxChanged(int index)
       qDebug() << e.what();
     }
   }
+  emit valueEdited();
 }
 
 /*!
@@ -1821,6 +1897,7 @@ void Parameter::valueCheckBoxChanged(bool toggle)
 {
   mValueCheckBoxModified = true;
   updateValueBinding(FlatModelica::Expression(toggle));
+  emit valueEdited();
 }
 
 void Parameter::showFixedMenu()
@@ -1867,16 +1944,19 @@ void Parameter::showFixedMenu()
 void Parameter::trueFixedClicked()
 {
   mpFixedCheckBox->setTickState(false, true);
+  emit valueEdited();
 }
 
 void Parameter::falseFixedClicked()
 {
   mpFixedCheckBox->setTickState(false, false);
+  emit valueEdited();
 }
 
 void Parameter::inheritedFixedClicked()
 {
   mpFixedCheckBox->setTickState(true, mpFixedCheckBox->getInheritedValue());
+  emit valueEdited();
 }
 
 /*!
@@ -1889,7 +1969,9 @@ void Parameter::inheritedFixedClicked()
 bool Parameter::eventFilter(QObject *pWatched, QEvent *pEvent)
 {
   if (mpValueTextBox == pWatched && pEvent->type() == QEvent::FocusOut
-      && mpElementParameters && !mpElementParameters->skipFocusOutEvent()) {
+      && mpElementParameters && !mpElementParameters->skipFocusOutEvent()
+      // The embedded form works on the live model, so tabbing through its fields must not change the bindings.
+      && (!mpElementParameters->isEmbedded() || mpValueTextBox->isModified())) {
     const QString text = mpValueTextBox->text();
     enableDisableUnitComboBox(text);
     valueTextBoxChanged(text);
@@ -1934,6 +2016,21 @@ void GroupBox::setGroupImage(QString groupImage)
 }
 
 /*!
+ * \brief GroupBox::setEmbedded
+ * Lets the parameters use the full width of a side panel.
+ */
+void GroupBox::setEmbedded()
+{
+  mpGridLayout->setAlignment(Qt::Alignment());
+  mpGridLayout->setHorizontalSpacing(2);
+  const QMargins margins = mpHorizontalLayout->contentsMargins();
+  mpHorizontalLayout->setContentsMargins(4, margins.top(), 4, margins.bottom());
+  // The value is in the 4th column. The modifiers have less columns with the value in the last one.
+  mpGridLayout->setColumnStretch(qMin(3, mpGridLayout->columnCount() - 1), 1);
+  mpHorizontalLayout->setAlignment(Qt::Alignment());
+}
+
+/*!
   \class ParametersScrollArea
   \brief Creates a scroll area for each tab of the element parameters dialog.
   */
@@ -1956,6 +2053,9 @@ ParametersScrollArea::ParametersScrollArea()
  */
 QSize ParametersScrollArea::minimumSizeHint() const
 {
+  if (mEmbedded) {
+    return QScrollArea::minimumSizeHint();
+  }
   QSize size = QWidget::sizeHint();
   // find optimal width and height
   int screenWidth = QApplication::primaryScreen()->availableGeometry().width() - 100;
@@ -2005,6 +2105,21 @@ QVBoxLayout *ParametersScrollArea::getLayout()
 }
 
 /*!
+ * \brief ParametersScrollArea::setEmbedded
+ * Lets the group boxes use the full width of a side panel. Call it after all of them are added.
+ */
+void ParametersScrollArea::setEmbedded()
+{
+  mEmbedded = true;
+  mpVerticalLayout->setAlignment(Qt::Alignment());
+  mpVerticalLayout->setContentsMargins(4, 8, 4, 8);
+  mpVerticalLayout->addStretch(1);
+  foreach (GroupBox *pGroupBox, mGroupBoxesList) {
+    pGroupBox->setEmbedded();
+  }
+}
+
+/*!
  * \class ElementParameters
  * \brief A dialog for displaying Element's parameters.
  */
@@ -2018,12 +2133,17 @@ QVBoxLayout *ParametersScrollArea::getLayout()
  * \param pReplaceableConstrainedByModifier
  * \param pElementModifier
  * \param pParent
+ * \param embedded - true to create a plain child widget without header and buttons. See PropertyInspector.
  */
 ElementParameters::ElementParameters(ModelInstance::Element *pElement, GraphicsView *pGraphicsView, bool inherited, bool nested, bool subDialog,
                                      ModelInstance::Modifier *pDefaultElementModifier, ModelInstance::Modifier *pReplaceableConstrainedByModifier,
-                                     ModelInstance::Modifier *pElementModifier, QWidget *pParent)
+                                     ModelInstance::Modifier *pElementModifier, QWidget *pParent, bool embedded)
   : QDialog(pParent)
 {
+  mEmbedded = embedded;
+  if (mEmbedded) {
+    setWindowFlags(Qt::Widget);
+  }
   mpElement = pElement;
   mpGraphicsView = pGraphicsView;
   const QString className = pGraphicsView->getModelWidget()->getLibraryTreeItem()->getNameStructure();
@@ -2050,6 +2170,13 @@ ElementParameters::~ElementParameters()
 {
   qDeleteAll(mParametersList.begin(), mParametersList.end());
   mParametersList.clear();
+  // these are only added to a layout when there is an element
+  if (!mpModifiersLabel->parentWidget()) {
+    delete mpModifiersLabel;
+  }
+  if (!mpModifiersTextBox->parentWidget()) {
+    delete mpModifiersTextBox;
+  }
 }
 
 /*!
@@ -2281,65 +2408,233 @@ void ElementParameters::updateParameters()
 }
 
 /*!
- * \brief ElementParameters::setUpDialog
- * Creates the Dialog and set up all the controls with default values.
+ * \brief ElementParameters::isModified
+ * Returns true if there is something to apply.
+ * \return
  */
-void ElementParameters::setUpDialog()
+bool ElementParameters::isModified() const
 {
-  // heading label
-  mpParametersHeading = Utilities::getHeadingLabel(Helper::parameters);
-  // set separator line
-  mHorizontalLine = Utilities::getHeadingLine();
-  // parameters tab widget
-  mpParametersTabWidget = new QTabWidget;
-  // Component Group Box
-  mpComponentGroupBox = new QGroupBox(tr("Component"));
-  // Component name
-  mpComponentNameLabel = new Label(Helper::name);
+  foreach (Parameter *pParameter, mParametersList) {
+    // parameters without a group are not shown
+    if (!pParameter->getGroup().isEmpty() && pParameter->isValueModified()) {
+      return true;
+    }
+  }
+  foreach (QLineEdit *pModifierTextBox, mModifierTextBoxesVector) {
+    if (pModifierTextBox->isModified()) {
+      return true;
+    }
+  }
+  return !mpModifiersTextBox->text().isEmpty();
+}
+
+/*!
+ * \brief ElementParameters::acceptModifications
+ * Makes the current values the unmodified ones.
+ */
+void ElementParameters::acceptModifications()
+{
+  foreach (Parameter *pParameter, mParametersList) {
+    pParameter->acceptValue();
+  }
+  foreach (QLineEdit *pModifierTextBox, mModifierTextBoxesVector) {
+    pModifierTextBox->setModified(false);
+  }
+  mpModifiersTextBox->clear();
+  emit edited();
+}
+
+/*!
+ * \brief ElementParameters::setReadOnly
+ * Disables the fields but keeps the tabs and scroll bars usable.
+ */
+void ElementParameters::setReadOnly()
+{
+  for (int i = 0; i < mpParametersTabWidget->count(); ++i) {
+    if (ParametersScrollArea *pParametersScrollArea = qobject_cast<ParametersScrollArea*>(mpParametersTabWidget->widget(i))) {
+      pParametersScrollArea->widget()->setEnabled(false);
+    }
+  }
+}
+
+/*!
+ * \brief ElementParameters::detach
+ * Call it before the model instance goes away. The form does not touch the model instance afterwards.
+ * \param resetBindings - restore the bindings changed while editing. Only allowed while the model instance is alive.
+ */
+void ElementParameters::detach(bool resetBindings)
+{
+  if (mDetached) {
+    return;
+  }
+  mDetached = true;
+  mSkipFocusOutEvent = true;
+  if (resetBindings) {
+    foreach (Parameter *pParameter, mParametersList) {
+      pParameter->resetChangedBinding();
+    }
+  }
+  setEnabled(false);
+}
+
+/*!
+ * \brief ElementParameters::getCurrentTabText
+ * \return
+ */
+QString ElementParameters::getCurrentTabText() const
+{
+  return mpParametersTabWidget->tabText(mpParametersTabWidget->currentIndex());
+}
+
+/*!
+ * \brief ElementParameters::setCurrentTabText
+ * Shows the tab with the given text if there is one.
+ * \param text
+ */
+void ElementParameters::setCurrentTabText(const QString &text)
+{
+  for (int i = 0; i < mpParametersTabWidget->count(); ++i) {
+    if (mpParametersTabWidget->tabText(i).compare(text) == 0) {
+      mpParametersTabWidget->setCurrentIndex(i);
+      break;
+    }
+  }
+}
+
+/*!
+ * \brief ElementParameters::getFocusedParameterName
+ * Returns the name of the parameter whose value has the keyboard focus.
+ * \return
+ */
+QString ElementParameters::getFocusedParameterName() const
+{
+  foreach (Parameter *pParameter, mParametersList) {
+    QWidget *pValueWidget = pParameter->getValueWidget();
+    if (pValueWidget->hasFocus() || (pValueWidget->focusWidget() && pValueWidget->focusWidget()->hasFocus())) {
+      return pParameter->getName();
+    }
+  }
+  return QString();
+}
+
+/*!
+ * \brief ElementParameters::focusParameter
+ * Gives the keyboard focus to the value of the parameter.
+ * \param name
+ */
+void ElementParameters::focusParameter(const QString &name)
+{
+  Parameter *pParameter = findParameter(name);
+  if (pParameter && !pParameter->getGroup().isEmpty()) {
+    pParameter->getValueWidget()->setFocus(Qt::OtherFocusReason);
+    ParametersScrollArea *pParametersScrollArea = qobject_cast<ParametersScrollArea*>(mpParametersTabWidget->currentWidget());
+    if (pParametersScrollArea && pParametersScrollArea->isAncestorOf(pParameter->getValueWidget())) {
+      pParametersScrollArea->ensureWidgetVisible(pParameter->getValueWidget());
+    }
+  }
+}
+
+/*!
+ * \brief ElementParameters::setVisible
+ * Reimplementation of QDialog::setVisible(). The embedded form is not a dialog so skip the dialog's focus and event loop handling.
+ * \param visible
+ */
+void ElementParameters::setVisible(bool visible)
+{
+  if (mEmbedded) {
+    QWidget::setVisible(visible);
+  } else {
+    QDialog::setVisible(visible);
+  }
+}
+
+/*!
+ * \brief ElementParameters::showEvent
+ * Reimplementation of QDialog::showEvent(). QDialog moves itself to the center of its parent, the embedded form is placed by a layout.
+ * \param event
+ */
+void ElementParameters::showEvent(QShowEvent *event)
+{
+  if (mEmbedded) {
+    QWidget::showEvent(event);
+  } else {
+    QDialog::showEvent(event);
+  }
+}
+
+/*!
+ * \brief ElementParameters::keyPressEvent
+ * Reimplementation of QDialog::keyPressEvent(). Return and Enter apply the embedded form, Escape does nothing.
+ * \param event
+ */
+void ElementParameters::keyPressEvent(QKeyEvent *event)
+{
+  if (!mEmbedded) {
+    QDialog::keyPressEvent(event);
+  } else if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+    event->accept();
+    emit applyRequested();
+  } else {
+    QWidget::keyPressEvent(event);
+  }
+}
+
+/*!
+ * \brief ElementParameters::createHeaderLayout
+ * Creates the header of the dialog with the name, the class path and the descriptions.
+ * \return
+ */
+QLayout* ElementParameters::createHeaderLayout()
+{
+  QVBoxLayout *pHeaderLayout = new QVBoxLayout;
+  pHeaderLayout->setSpacing(4);
+  // name
   QString name;
   if (hasElement()) {
     name = getElementQualifiedName();
     if (isElementArray()) {
       name.append("[" % getElementDimensions() % "]");
     }
+  } else {
+    name = StringHandler::getLastWordAfterDot(getComponentClassName());
   }
-  mpComponentNameTextBox = new Label(name);
-  mpComponentCommentLabel = new Label(Helper::comment);
-  mpComponentCommentTextBox = new Label(hasElement() ? mpElement->getComment() : "");
-  QGridLayout *pComponentGroupBoxLayout = new QGridLayout;
-  pComponentGroupBoxLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-  pComponentGroupBoxLayout->addWidget(mpComponentNameLabel, 0, 0);
-  pComponentGroupBoxLayout->addWidget(mpComponentNameTextBox, 0, 1);
-  pComponentGroupBoxLayout->addWidget(mpComponentCommentLabel, 1, 0);
-  pComponentGroupBoxLayout->addWidget(mpComponentCommentTextBox, 1, 1);
-  mpComponentGroupBox->setLayout(pComponentGroupBoxLayout);
-  // Component Class Group Box
-  mpComponentClassGroupBox = new QGroupBox(tr("Class"));
-  // Component class name
-  mpComponentClassNameLabel = new Label(Helper::path);
-  mpComponentClassNameTextBox = new Label(getComponentClassName());
-  // Component comment
-  mpComponentClassCommentLabel = new Label(Helper::comment);
-  mpComponentClassCommentTextBox = new Label;
-  mpComponentClassCommentTextBox->setTextFormat(Qt::RichText);
-  mpComponentClassCommentTextBox->setTextInteractionFlags(mpComponentClassCommentTextBox->textInteractionFlags() | Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
-  mpComponentClassCommentTextBox->setText(getComponentClassComment());
-  connect(mpComponentClassCommentTextBox, &QLabel::linkActivated, this, &ElementParameters::commentLinkClicked);
-  QGridLayout *pComponentClassGroupBoxLayout = new QGridLayout;
-  pComponentClassGroupBoxLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-  pComponentClassGroupBoxLayout->addWidget(mpComponentClassNameLabel, 0, 0);
-  pComponentClassGroupBoxLayout->addWidget(mpComponentClassNameTextBox, 0, 1);
-  pComponentClassGroupBoxLayout->addWidget(mpComponentClassCommentLabel, 1, 0);
-  pComponentClassGroupBoxLayout->addWidget(mpComponentClassCommentTextBox, 1, 1);
-  mpComponentClassGroupBox->setLayout(pComponentClassGroupBoxLayout);
-  // Create General tab and Parameters GroupBox
-  ParametersScrollArea *pParametersScrollArea = new ParametersScrollArea;
-  // first add the Component Group Box and component class group box
-  if (hasElement()) {
-    pParametersScrollArea->getLayout()->addWidget(mpComponentGroupBox);
+  Label *pNameLabel = new Label(name);
+  pNameLabel->setProperty("role", "title");
+  pHeaderLayout->addWidget(pNameLabel);
+  // class path
+  Label *pClassPathLabel = new Label(getComponentClassName());
+  pClassPathLabel->setProperty("role", "caption");
+  pHeaderLayout->addWidget(pClassPathLabel);
+  // element description
+  if (hasElement() && !mpElement->getComment().isEmpty()) {
+    Label *pCommentLabel = new Label(mpElement->getComment());
+    pCommentLabel->setWordWrap(true);
+    pHeaderLayout->addWidget(pCommentLabel);
   }
-  pParametersScrollArea->getLayout()->addWidget(mpComponentClassGroupBox);
-  mTabsMap.insert(General, mpParametersTabWidget->addTab(pParametersScrollArea, General));
+  // class description
+  if (!getComponentClassComment().isEmpty()) {
+    Label *pClassCommentLabel = new Label;
+    pClassCommentLabel->setTextFormat(Qt::RichText);
+    pClassCommentLabel->setWordWrap(true);
+    pClassCommentLabel->setTextInteractionFlags(pClassCommentLabel->textInteractionFlags() | Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+    pClassCommentLabel->setText(getComponentClassComment());
+    connect(pClassCommentLabel, &QLabel::linkActivated, this, &ElementParameters::commentLinkClicked);
+    pHeaderLayout->addWidget(pClassCommentLabel);
+  }
+  return pHeaderLayout;
+}
+
+/*!
+ * \brief ElementParameters::setUpDialog
+ * Creates the Dialog and set up all the controls with default values.
+ */
+void ElementParameters::setUpDialog()
+{
+  // parameters tab widget
+  mpParametersTabWidget = new QTabWidget;
+  // Create General tab
+  ParametersScrollArea *pGeneralScrollArea = new ParametersScrollArea;
+  mTabsMap.insert(General, mpParametersTabWidget->addTab(pGeneralScrollArea, General));
   // create parameters tabs and groupboxes
   createTabsGroupBoxesAndParameters(getModel(), hasElement());
   fetchElementExtendsModifiers(getModel(), hasElement());
@@ -2370,7 +2665,11 @@ void ElementParameters::setUpDialog()
           int columnIndex = 0;
           mHandledModifiersVector.append(pParameter->getModelInstanceElement()->getName());
           pParameter->updateNameLabel();
-          pGroupBoxGridLayout->addWidget(pParameter->getNameLabel(), rowIndex, columnIndex++, Qt::AlignRight);
+          if (mEmbedded) {
+            connect(pParameter, &Parameter::valueEdited, this, &ElementParameters::edited);
+            pParameter->getValueWidget()->setMinimumWidth(EmbeddedMinimumWidthForValue);
+          }
+          pGroupBoxGridLayout->addWidget(pParameter->getNameLabel(), rowIndex, columnIndex++, mEmbedded ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignRight | Qt::AlignVCenter);
           if (pParameter->isShowStartAndFixed()) {
             pGroupBoxGridLayout->addWidget(pParameter->getFixedCheckBox(), rowIndex, columnIndex++);
             pGroupBoxGridLayout->addWidget(pParameter->getFixedFinalEachMenu(), rowIndex, columnIndex++);
@@ -2407,11 +2706,30 @@ void ElementParameters::setUpDialog()
               pGroupBoxGridLayout->addWidget(pParameter->getUnitComboBox(), rowIndex, columnIndex++);
             }
             pGroupBoxGridLayout->addWidget(pParameter->getDisplayUnitFinalEachMenu(), rowIndex, columnIndex++);
+            // the parameters dialog still has it
+            if (mEmbedded) {
+              pParameter->getDisplayUnitFinalEachMenu()->hide();
+            }
           } else {
             pGroupBoxGridLayout->addItem(new QSpacerItem(0, 0), rowIndex, columnIndex++);
             pGroupBoxGridLayout->addItem(new QSpacerItem(0, 0), rowIndex, columnIndex++);
           }
-          pGroupBoxGridLayout->addWidget(pParameter->getCommentLabel(), rowIndex, columnIndex);
+          if (mEmbedded) {
+            // a side panel is narrow so show the description below the value
+            Label *pCommentLabel = pParameter->getCommentLabel();
+            pCommentLabel->setProperty("role", "caption");
+            // final, each and break are rarely used so only show them when they are set, the parameters dialog always has them
+            foreach (FinalEachToolButton *pButton, QList<FinalEachToolButton*>() << pParameter->getFinalEachMenu() << pParameter->getFixedFinalEachMenu()) {
+              if (!pButton->isFinal() && !pButton->isEach() && !pButton->isBreak()) {
+                pButton->hide();
+              }
+            }
+            pCommentLabel->setMinimumWidth(0);
+            pCommentLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+            pGroupBoxGridLayout->addWidget(pCommentLabel, rowIndex + 1, 0, 1, columnIndex);
+          } else {
+            pGroupBoxGridLayout->addWidget(pParameter->getCommentLabel(), rowIndex, columnIndex);
+          }
         }
       }
     }
@@ -2440,6 +2758,10 @@ void ElementParameters::setUpDialog()
 
   mpModifiersLabel = new Label("Add new modifiers, e.g., phi(start = 1), x(max = 2) = y, system1(component3(p = 3))");
   mpModifiersTextBox = new QLineEdit;
+  if (mEmbedded) {
+    mpModifiersLabel->setWordWrap(true);
+    connect(mpModifiersTextBox, &QLineEdit::textChanged, this, &ElementParameters::edited);
+  }
   /* Do not add "Add New Modifiers" group when we are modifying top level parameters.
    * We don't know yet how to set the modifiers in the top level parameter editing.
    * For now simply hide the Modifiers tab in that case.
@@ -2477,6 +2799,7 @@ void ElementParameters::setUpDialog()
         }
         QLineEdit *pModifierValueTextBox = new QLineEdit(modifierValue);
         mModifierTextBoxesVector.append(pModifierValueTextBox);
+        connect(pModifierValueTextBox, &QLineEdit::textEdited, this, &ElementParameters::edited);
         pModifiersGroupBoxGridLayout->addWidget(pModifierLabel, modifiersCount, 0, Qt::AlignRight);
         pModifiersGroupBoxGridLayout->addWidget(pModifierValueTextBox, modifiersCount, 1);
         modifiersCount++;
@@ -2492,6 +2815,7 @@ void ElementParameters::setUpDialog()
   }
   // Create the buttons
   mpOkButton = new QPushButton(Helper::ok);
+  mpOkButton->setProperty("kind", "primary");
   mpOkButton->setAutoDefault(true);
   connect(mpOkButton, &QPushButton::clicked, this, &ElementParameters::updateElementParameters);
   mpOkButton->setDisabled(!mpGraphicsView->getModelWidget()->isElementMode() && (mpGraphicsView->getModelWidget()->getLibraryTreeItem()->isSystemLibrary()
@@ -2504,10 +2828,31 @@ void ElementParameters::setUpDialog()
   mpButtonBox->addButton(mpCancelButton, QDialogButtonBox::ActionRole);
   // main layout
   QVBoxLayout *pMainLayout = new QVBoxLayout;
-  pMainLayout->addWidget(mpParametersHeading);
-  pMainLayout->addWidget(mHorizontalLine);
-  pMainLayout->addWidget(mpParametersTabWidget);
-  pMainLayout->addWidget(mpButtonBox);
+  if (mEmbedded) {
+    const bool hasParameters = std::any_of(mParametersList.cbegin(), mParametersList.cend(), [](Parameter *pParameter) {
+      return !pParameter->getGroup().isEmpty();
+    });
+    if (!hasParameters) {
+      Label *pNoParametersLabel = new Label(tr("No parameters to edit."));
+      pNoParametersLabel->setProperty("role", "caption");
+      pGeneralScrollArea->getLayout()->addWidget(pNoParametersLabel);
+    }
+    for (int i = 0; i < mpParametersTabWidget->count(); ++i) {
+      if (ParametersScrollArea *pParametersScrollArea = qobject_cast<ParametersScrollArea*>(mpParametersTabWidget->widget(i))) {
+        pParametersScrollArea->setEmbedded();
+      }
+    }
+    mpParametersTabWidget->setDocumentMode(true);
+    pMainLayout->setContentsMargins(0, 0, 0, 0);
+    pMainLayout->addWidget(mpParametersTabWidget);
+    pMainLayout->addWidget(mpButtonBox);
+    mpButtonBox->hide();
+  } else {
+    pMainLayout->setSpacing(12);
+    pMainLayout->addLayout(createHeaderLayout());
+    pMainLayout->addWidget(mpParametersTabWidget, 1);
+    pMainLayout->addWidget(mpButtonBox);
+  }
   setLayout(pMainLayout);
 }
 
@@ -2721,7 +3066,8 @@ void ElementParameters::applyModifier(ModelInstance::Modifier *pModifier, bool d
       Parameter *pParameter = findParameter(pSubModifier->getName());
       applyFinalStartFixedAndDisplayUnitModifiers(pParameter, pSubModifier, defaultValue, false);
       // set final and each checkboxes in the menu
-      if (pParameter && !pParameter->isShowStartAndFixed()) {
+      // applyFinalStartFixedAndDisplayUnitModifiers deletes the final parameters
+      if (mParametersList.contains(pParameter) && !pParameter->isShowStartAndFixed()) {
         pParameter->getFinalEachMenu()->setFinal(pSubModifier->isFinal());
         pParameter->getFinalEachMenu()->setEach(pSubModifier->isEach());
         pParameter->getFinalEachMenu()->setBreak(pSubModifier->isBreak());
@@ -2810,6 +3156,12 @@ void ElementParameters::updateElementParameters()
   OMCProxy *pOMCProxy = MainWindow::instance()->getOMCProxy();
   bool valueChanged = false;
   QList<ElementModifier> elementModifiersList;
+  /* The parameters of a tab that is not the current one are not visible.
+   * The embedded form is applied from any tab so check if the widget is hidden explicitly.
+   */
+  auto isShown = [this](const QWidget *pWidget) {
+    return mEmbedded ? !(pWidget->testAttribute(Qt::WA_WState_ExplicitShowHide) && pWidget->testAttribute(Qt::WA_WState_Hidden)) : pWidget->isVisible();
+  };
   // any parameter changed
   foreach (Parameter *pParameter, mParametersList) {
     // if parameter is not visible then continue
@@ -2859,7 +3211,7 @@ void ElementParameters::updateElementParameters()
       // set start value
       if (pParameter->isShowStartAndFixed()) {
         QString startModifier;
-        if (pParameter->getFinalEachMenu()->isVisible()) {
+        if (isShown(pParameter->getFinalEachMenu())) {
           if (pParameter->getFinalEachMenu()->isEach()) {
             startModifier.append("each ");
           }
@@ -2873,7 +3225,7 @@ void ElementParameters::updateElementParameters()
           }
         }
         // set fixed
-        if (pParameter->getFixedFinalEachMenu()->isVisible()) {
+        if (isShown(pParameter->getFixedFinalEachMenu())) {
           QString fixedModifier;
           if (pParameter->getFixedFinalEachMenu()->isEach()) {
             fixedModifier.append("each ");
@@ -3063,6 +3415,9 @@ void ElementParameters::updateElementParameters()
       }
     }
   }
+  if (mEmbedded) {
+    return;
+  }
   /* Skip the focus out event when we are closing the dialog.
    * Otherwise it will call valueTextBoxChanged which tries to use the delete model instance.
    */
@@ -3076,6 +3431,9 @@ void ElementParameters::updateElementParameters()
  */
 void ElementParameters::reject()
 {
+  if (mEmbedded) {
+    return;
+  }
   foreach (Parameter *pParameter, mParametersList) {
     // reset any changed parameter binding
     if (pParameter->isValueModified()) {
@@ -3202,6 +3560,7 @@ void ElementAttributes::setUpDialog()
   mpConditionGroupBox->setLayout(pConditionGroupBoxLayout);
   // Create the buttons
   mpOkButton = new QPushButton(Helper::ok);
+  mpOkButton->setProperty("kind", "primary");
   mpOkButton->setAutoDefault(true);
   connect(mpOkButton, &QPushButton::clicked, this, &ElementAttributes::updateElementAttributes);
   mpCancelButton = new QPushButton(Helper::cancel);

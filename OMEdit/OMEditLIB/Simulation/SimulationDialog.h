@@ -71,6 +71,8 @@ public:
   ~SimulationDialog();
   void show(LibraryTreeItem *pLibraryTreeItem, bool isReSimulate, SimulationOptions simulationOptions);
   void directSimulate(LibraryTreeItem *pLibraryTreeItem, bool launchTransformationalDebugger, bool launchAlgorithmicDebugger, bool launchAnimation, bool enableDataReconciliation, bool buildOnly = false);
+  QString getStopTime(LibraryTreeItem *pLibraryTreeItem) const;
+  void setStopTime(LibraryTreeItem *pLibraryTreeItem, const QString &stopTime);
   OpcUaClient* getOpcUaClient(int port);
 private:
   Label *mpSimulationHeading;
@@ -116,6 +118,12 @@ private:
 #if !defined(WITHOUT_ANIMATION)
   QCheckBox *mpLaunchAnimationCheckBox;
 #endif
+  // Solver Tab
+  QWidget *mpSolverTab;
+  QScrollArea *mpSolverTabScrollArea;
+  // Compiler Tab
+  QWidget *mpCompilerTab;
+  QScrollArea *mpCompilerTabScrollArea;
   // Interactive Simulation Tab
   QWidget *mpInteractiveSimulationTab;
   // Translation Tab
@@ -173,7 +181,8 @@ private:
   // Linearize Tab
   QWidget *mpLinearizeTab;
   ComboBox *mpLinearizationDumpLanguageComboBox;
-  // checkboxes
+  // Save Tab
+  QWidget *mpSaveTab;
   QCheckBox *mpSaveExperimentAnnotationCheckBox;
   QCheckBox *mpSaveSimulationFlagsAnnotationCheckBox;
   QCheckBox *mpSaveTranslationFlagsAnnotationCheckBox;
@@ -225,6 +234,7 @@ public slots:
   void simulate();
   void reject();
 private slots:
+  void updateRunButton();
   void resultFileNameChanged(int index);
   void showVariableFilterHelp();
 };

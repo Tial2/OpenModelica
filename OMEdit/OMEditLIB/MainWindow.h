@@ -105,6 +105,9 @@ class SearchWidget;
 class MessageTab;
 class NavigationManagerView;
 class LSPClient;
+class PropertyInspector;
+class CommandPalette;
+class QButtonGroup;
 
 class MainWindow : public QMainWindow
 {
@@ -157,6 +160,8 @@ public:
   GDBLoggerWidget* getGDBLoggerWidget() {return mpGDBLoggerWidget;}
   DocumentationWidget* getDocumentationWidget() {return mpDocumentationWidget;}
   QDockWidget* getDocumentationDockWidget() {return mpDocumentationDockWidget;}
+  PropertyInspector* getPropertyInspector() {return mpPropertyInspector;}
+  QDockWidget* getPropertiesDockWidget() {return mpPropertiesDockWidget;}
   PlotWindowContainer* getPlotWindowContainer() {return mpPlotWindowContainer;}
   VariablesWidget* getVariablesWidget() {return mpVariablesWidget;}
   QDockWidget* getVariablesDockWidget() {return mpVariablesDockWidget;}
@@ -244,6 +249,7 @@ public:
   void updateRecentModelActionsAndList();
   void createRecentModelActions();
   void closeEvent(QCloseEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
   int askForExit();
   void beforeClosingMainWindow();
   void openDroppedFile(const QMimeData *pMimeData);
@@ -329,17 +335,27 @@ private:
   PlotWindowContainer *mpPlotWindowContainer;
   VariablesWidget *mpVariablesWidget;
   QDockWidget *mpVariablesDockWidget;
+  PropertyInspector *mpPropertyInspector = nullptr;
+  QTimer *mpPropertyInspectorTimer = nullptr;
+  QDockWidget *mpPropertiesDockWidget = nullptr;
+  bool mShowPropertiesInModelingPerspective = true;
+  bool mPropertiesFollowModelingPerspective = false;
+  bool mUseDefaultPropertiesWidth = true;
+  bool mUseDefaultMessagesHeight = true;
+  CommandPalette *mpCommandPalette = nullptr;
   SimulationDialog *mpSimulationDialog;
   OMSSimulationDialog *mpOMSSimulationDialog;
-  ModelWidgetContainer *mpModelWidgetContainer;
+  ModelWidgetContainer *mpModelWidgetContainer = nullptr;
   WelcomePageWidget *mpWelcomePageWidget;
   QObject *mpOMSensPlugin;
-  QStackedWidget *mpCentralStackedWidget;
-  QTabWidget *mpMessagesTabWidget;
+  QStackedWidget *mpCentralStackedWidget = nullptr;
+  QTabWidget *mpMessagesTabWidget = nullptr;
   QProgressBar *mpProgressBar = nullptr;
   QToolButton *mpCancelOperationButton = nullptr;
   Label *mpPositionLabel;
   QTabBar *mpPerspectiveTabbar;
+  QToolBar *mpNavigationToolBar = nullptr;
+  QButtonGroup *mpNavigationButtonGroup = nullptr;
   StatusBar *mpStatusBar = nullptr;
   QTimer *mpAutoSaveTimer = nullptr;
   bool mAutoSaveWasActive = false;
@@ -392,8 +408,12 @@ private:
   QAction *mpUndoAction;
   QAction *mpRedoAction;
   QAction *mpFilterClassesAction;
+  QAction *mpCommandPaletteAction;
   // View Menu
   QAction *mpShowGridLinesAction;
+  QMenu *mpBlockStyleMenu;
+  QAction *mpCustomizeBlockStyleAction;
+  QLineEdit *mpStopTimeLineEdit = nullptr;
   QAction *mpResetZoomAction;
   QAction *mpZoomInAction;
   QAction *mpZoomOutAction;
@@ -501,6 +521,8 @@ private:
   QMenu *mpDebugConfigurationMenu;
   QToolButton *mpDebugConfigurationToolButton;
   QToolBar *mpOMSimulatorToolbar;
+  QToolBar *mpSearchToolBar;
+  QPushButton *mpCommandSearchButton = nullptr;
   QHash<QString, TransformationsWidget*> mTransformationsWidgetHash;
   ClassDiagramWindow *mpClassDiagramWindow = nullptr;
   QMdiSubWindow *mpLastModelingSubWindow = nullptr;
@@ -551,6 +573,10 @@ public slots:
   void redo();
   void focusFilterClasses();
   void setShowGridLines(bool On);
+  void updateBlockStyleMenu();
+  void showBlockStyleDialog();
+  void updateStopTime();
+  void stopTimeEdited();
   void resetZoom();
   void zoomIn();
   void zoomOut();
@@ -623,6 +649,7 @@ public slots:
   void runDebugConfiguration();
   void updateDebuggerToolBarMenu();
   void toggleAutoSave();
+  void showCommandPalette();
 private slots:
   void onLanguageServerLogMessage(QString message, int type = 1);
   void cancelOmcOperation();
@@ -641,6 +668,7 @@ private slots:
   void showReSimulateSetup();
 private:
   void createActions();
+  void createNavigationRail();
   void createToolbars();
   void createMenus();
   void autoSaveHelper(LibraryTreeItem *pLibraryTreeItem);
@@ -655,6 +683,13 @@ private:
   void toolBarVisibilityChanged(const QString &toolbar, bool visible);
   MessageTab* createMessageTab(const QString &name, bool fixedTab);
   void reSimulate(bool showSetup);
+  void updateNavigationRail();
+  void updatePropertyInspector(QMdiSubWindow *pActivatedWindow);
+  void raiseDockWidgetWhenShown(QDockWidget *pDockWidget);
+  void rememberPropertiesVisibility();
+  void showPropertiesDockWidget(bool modelingPerspective);
+  void updateCommandSearchButton();
+  void updatePlottingViewToolBar();
 protected:
   virtual void dragEnterEvent(QDragEnterEvent *event) override;
   virtual void dragMoveEvent(QDragMoveEvent *event) override;

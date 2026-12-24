@@ -58,6 +58,9 @@
 #endif
 #include "OMUQ/OMUQDialog.h"
 #include "Util/ResourceCache.h"
+#include "Util/Style.h"
+#include "Util/BlockStyle.h"
+#include "Util/Utilities.h"
 #include "Search/FindUsageWidget.h"
 #include "Cloud/CloudMount.h"
 #if defined(__EMSCRIPTEN__)
@@ -69,11 +72,16 @@
 #include <QDockWidget>
 #include <QDrag>
 #include <QEvent>
+#include <QGridLayout>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QMessageBox>
 #include <QMenu>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScreen>
+#include <QToolButton>
+#include <QVBoxLayout>
 
 /*!
  * \brief isPackageFile
@@ -86,6 +94,22 @@ static bool isPackageFile(const QString &fileName)
 {
   return fileName.compare("package.mo") == 0 || QDir::fromNativeSeparators(fileName).endsWith("/package.mo");
 }
+
+/*!
+ * \class LibraryItemDelegate
+ * \brief Gives the rows of the Library Browser some space around the icon.
+ */
+class LibraryItemDelegate : public ItemDelegate
+{
+public:
+  LibraryItemDelegate(QObject *pParent) : ItemDelegate(pParent) {}
+  virtual QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
+  {
+    QSize size = ItemDelegate::sizeHint(option, index);
+    size.setHeight(qMax(size.height(), option.decorationSize.height() + 8));
+    return size;
+  }
+};
 
 /*!
  * \class LibraryTreeItem
@@ -399,12 +423,12 @@ QString LibraryTreeItem::getClassText(LibraryTreeModel *pLibraryTreeModel)
 QString LibraryTreeItem::getTooltip() const {
   QString tooltip = "";
   if (isModelica()) {
-    tooltip = QString("%1: %2<br />%3 %4<br />%5: %6<br />%7: %8<br />%9: %10")
-              .arg(Helper::type).arg(mClassInformation.restriction)
-              .arg(Helper::name).arg(mName)
-              .arg(Helper::description).arg(mClassInformation.comment)
-              .arg(Helper::fileLocation).arg(mFileName)
-              .arg(QObject::tr("Path")).arg(mNameStructure);
+    tooltip = QString("<b>%1</b>").arg(mNameStructure.toHtmlEscaped());
+    if (!mClassInformation.comment.isEmpty()) {
+      tooltip.append("<br />").append(mClassInformation.comment.toHtmlEscaped());
+    }
+    tooltip.append(QString("<br />%1: %2<br />%3: %4").arg(Helper::type, mClassInformation.restriction.toHtmlEscaped(),
+                                                           Helper::fileLocation, mFileName.toHtmlEscaped()));
   } else if (isSSP()) {
     if (isTopLevel()) {
       tooltip = QString("%1 %2<br />%3: %4<br />%5: %6")
@@ -1672,6 +1696,14 @@ void LibraryTreeModel::loadLibraryTreeItemPixmap(LibraryTreeItem *pLibraryTreeIt
     // library icon pixmap
     QPixmap libraryPixmap(source.size().toSize());
     libraryPixmap.fill(QColor(Qt::transparent));
+    if (Style::isDarkMode() && BlockStyle::instance()->settings().mPreset == QLatin1String("classic")) {
+      // the icons are drawn for a light sheet, dark lines are lost on a dark panel
+      QPainter sheetPainter(&libraryPixmap);
+      sheetPainter.setRenderHint(QPainter::Antialiasing);
+      sheetPainter.setPen(Qt::NoPen);
+      sheetPainter.setBrush(QColor(236, 239, 244));
+      sheetPainter.drawRoundedRect(libraryPixmap.rect(), 12, 12, Qt::RelativeSize);
+    }
     QPainter libraryPainter(&libraryPixmap);
     libraryPainter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     libraryPainter.scale(1.0, -1.0);
@@ -1746,6 +1778,7 @@ void LibraryTreeModel::showModelWidget(LibraryTreeItem *pLibraryTreeItem, bool s
            OptionsDialog::instance()->getGraphicalViewsPage()->getDefaultView().compare(Helper::documentationViewForSettings) == 0))) {
     bool state = MainWindow::instance()->getDocumentationDockWidget()->blockSignals(true);
     MainWindow::instance()->getDocumentationDockWidget()->show();
+    MainWindow::instance()->getDocumentationDockWidget()->raise();
     MainWindow::instance()->getDocumentationDockWidget()->blockSignals(state);
   }
   // only switch to modeling perspective if show is true and we are not in a plotting or debugging perspective.
@@ -2859,7 +2892,8 @@ Qt::DropActions LibraryTreeModel::supportedDropActions() const
 LibraryTreeView::LibraryTreeView(LibraryWidget *pLibraryWidget)
   : QTreeView(pLibraryWidget), mpLibraryWidget(pLibraryWidget)
 {
-  setItemDelegate(new ItemDelegate(this));
+  setItemDelegate(new LibraryItemDelegate(this));
+  setFrameShape(QFrame::NoFrame);
   setTextElideMode(Qt::ElideMiddle);
   setIndentation(Helper::treeIndentation);
   setDragEnabled(true);
@@ -2882,7 +2916,7 @@ LibraryTreeView::LibraryTreeView(LibraryWidget *pLibraryWidget)
 void LibraryTreeView::createActions()
 {
   // open class action
-  mpOpenClassAction = new QAction(QIcon(":/Resources/icons/modeling.png"), Helper::openClass, this);
+  mpOpenClassAction = new QAction(QIcon(":/Resources/icons/nav-model.svg"), Helper::openClass, this);
   mpOpenClassAction->setStatusTip(Helper::openClassTip);
   connect(mpOpenClassAction, &QAction::triggered, this, &LibraryTreeView::openClass);
   // information Action
@@ -2910,6 +2944,10 @@ void LibraryTreeView::createActions()
   mpCopyPathAction->setShortcut(QKeySequence("Ctrl+C"));
   mpCopyPathAction->setStatusTip(tr("Copy the class path"));
   connect(mpCopyPathAction, &QAction::triggered, this, &LibraryTreeView::copyClassPath);
+  // Favourite action. The text and the icon are set in showContextMenu().
+  mpFavouriteAction = new QAction(tr("Add to favourites"), this);
+  mpFavouriteAction->setStatusTip(tr("Shows the class above the library tree"));
+  connect(mpFavouriteAction, &QAction::triggered, this, &LibraryTreeView::toggleFavourite);
   // Move class up action
   mpMoveUpAction = new QAction(QIcon(":/Resources/icons/up.svg"), Helper::moveUp, this);
   mpMoveUpAction->setShortcut(QKeySequence("Ctrl+Up"));
@@ -3242,6 +3280,12 @@ void LibraryTreeView::showContextMenu(QPoint point)
         case LibraryTreeItem::Modelica:
           menu.addAction(mpOpenClassAction);
           menu.addAction(mpInformationAction);
+          if (pLibraryTreeItem->getRestriction() != StringHandler::Package) {
+            const bool favourite = mpLibraryWidget->isFavouriteClass(pLibraryTreeItem->getNameStructure());
+            mpFavouriteAction->setText(favourite ? tr("Remove from favourites") : tr("Add to favourites"));
+            mpFavouriteAction->setIcon(ResourceCache::getIcon(favourite ? ":/Resources/icons/star-filled.svg" : ":/Resources/icons/star.svg"));
+            menu.addAction(mpFavouriteAction);
+          }
           if (!pLibraryTreeItem->isSystemLibrary()) {
             menu.addSeparator();
             menu.addAction(mpNewModelicaClassAction);
@@ -3515,6 +3559,19 @@ void LibraryTreeView::copyClassPath()
   LibraryTreeItem *pLibraryTreeItem = getSelectedLibraryTreeItem();
   if (pLibraryTreeItem) {
     copyClassPathHelper(pLibraryTreeItem->getNameStructure());
+  }
+}
+
+/*!
+ * \brief LibraryTreeView::toggleFavourite
+ * Adds the selected class to the favourites or removes it from them.
+ */
+void LibraryTreeView::toggleFavourite()
+{
+  LibraryTreeItem *pLibraryTreeItem = getSelectedLibraryTreeItem();
+  if (pLibraryTreeItem) {
+    const QString nameStructure = pLibraryTreeItem->getNameStructure();
+    mpLibraryWidget->setFavouriteClass(nameStructure, !mpLibraryWidget->isFavouriteClass(nameStructure));
   }
 }
 
@@ -4055,21 +4112,7 @@ void LibraryTreeView::startDrag(Qt::DropActions supportedActions)
   index = mpLibraryWidget->getLibraryTreeProxyModel()->mapToSource(index);
   LibraryTreeItem *pLibraryTreeItem = static_cast<LibraryTreeItem*>(index.internalPointer());
   if (pLibraryTreeItem) {
-    QByteArray itemData;
-    QDataStream dataStream(&itemData, QIODevice::WriteOnly);
-    dataStream << pLibraryTreeItem->getNameStructure();
-    QMimeData *mimeData = new QMimeData;
-    mimeData->setData(Helper::modelicaComponentFormat, itemData);
-    qreal adjust = 35;
-    QDrag *drag = new QDrag(this);
-    drag->setMimeData(mimeData);
-    // if we have component pixmap
-    if (!pLibraryTreeItem->getDragPixmap().isNull()) {
-      QPixmap pixmap = pLibraryTreeItem->getDragPixmap();
-      drag->setPixmap(pixmap);
-      drag->setHotSpot(QPoint((drag->hotSpot().x() + adjust), (drag->hotSpot().y() + adjust)));
-    }
-    drag->exec(supportedActions);
+    mpLibraryWidget->dragLibraryTreeItem(pLibraryTreeItem, this, supportedActions);
   }
 }
 
@@ -4135,6 +4178,463 @@ void LibraryTreeView::keyPressEvent(QKeyEvent *event)
 }
 
 /*!
+ * \class LibraryTilesView
+ * \brief Shows classes as draggable tiles with an icon and a name.
+ * The tiles only hold the class names. Tiles never load a class, a class that is not loaded yet shows the icon of its restriction.
+ */
+/*!
+ * \brief LibraryTilesView::LibraryTilesView
+ * \param maximumRows - the view scrolls when there are more rows. The view fills its parent with larger tiles if this is 0.
+ * \param pLibraryWidget
+ */
+LibraryTilesView::LibraryTilesView(int maximumRows, LibraryWidget *pLibraryWidget)
+  : QListWidget(pLibraryWidget), mpLibraryWidget(pLibraryWidget), mMaximumRows(maximumRows)
+{
+  setFrameShape(QFrame::NoFrame);
+  setViewMode(QListView::IconMode);
+  setResizeMode(QListView::Adjust);
+  // Static turns the dragging off so enable it afterwards.
+  setMovement(QListView::Static);
+  setDragEnabled(true);
+  setSelectionMode(QAbstractItemView::SingleSelection);
+  const int iconExtent = mMaximumRows > 0 ? 32 : 52;
+  setIconSize(QSize(iconExtent, iconExtent));
+  setGridSize(QSize(mMaximumRows > 0 ? 80 : 96, iconExtent + fontMetrics().height() + 20));
+  setUniformItemSizes(true);
+  setTextElideMode(Qt::ElideRight);
+  setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(this, &QListWidget::itemActivated, this, &LibraryTilesView::openClass);
+  connect(this, &QListWidget::customContextMenuRequested, this, &LibraryTilesView::showContextMenu);
+}
+
+/*!
+ * \brief LibraryTilesView::setClasses
+ * Shows the classes that exist in the Library Browser.
+ * \param classes
+ * \return the number of tiles.
+ */
+int LibraryTilesView::setClasses(const QStringList &classes)
+{
+  clear();
+  foreach (const QString &nameStructure, classes) {
+    LibraryTreeItem *pLibraryTreeItem = mpLibraryWidget->getLibraryTreeModel()->findLibraryTreeItem(nameStructure);
+    if (!pLibraryTreeItem || !pLibraryTreeItem->isModelica()) {
+      continue;
+    }
+    QListWidgetItem *pItem = new QListWidgetItem(pLibraryTreeItem->data(0, Qt::DecorationRole).value<QIcon>(), pLibraryTreeItem->getName(), this);
+    pItem->setData(Qt::UserRole, nameStructure);
+    pItem->setToolTip(pLibraryTreeItem->getTooltip());
+    pItem->setSizeHint(gridSize() - QSize(4, 4));
+  }
+  updateHeight();
+  return count();
+}
+
+/*!
+ * \brief LibraryTilesView::getClasses
+ * Returns the class names of the tiles.
+ * \return
+ */
+QStringList LibraryTilesView::getClasses() const
+{
+  QStringList classes;
+  for (int i = 0; i < count(); ++i) {
+    classes.append(item(i)->data(Qt::UserRole).toString());
+  }
+  return classes;
+}
+
+/*!
+ * \brief LibraryTilesView::updateIcons
+ * Shows the current icons of the classes.
+ */
+void LibraryTilesView::updateIcons()
+{
+  for (int i = 0; i < count(); ++i) {
+    LibraryTreeItem *pLibraryTreeItem = mpLibraryWidget->getLibraryTreeModel()->findLibraryTreeItem(item(i)->data(Qt::UserRole).toString());
+    if (pLibraryTreeItem) {
+      item(i)->setIcon(pLibraryTreeItem->data(0, Qt::DecorationRole).value<QIcon>());
+    }
+  }
+}
+
+/*!
+ * \brief LibraryTilesView::startDrag
+ * Starts the same drag operation as LibraryTreeView.
+ * \param supportedActions
+ */
+void LibraryTilesView::startDrag(Qt::DropActions supportedActions)
+{
+  QListWidgetItem *pItem = currentItem();
+  if (pItem) {
+    LibraryTreeItem *pLibraryTreeItem = mpLibraryWidget->getLibraryTreeModel()->findLibraryTreeItem(pItem->data(Qt::UserRole).toString());
+    if (pLibraryTreeItem) {
+      mpLibraryWidget->dragLibraryTreeItem(pLibraryTreeItem, this, supportedActions);
+    }
+  }
+}
+
+/*!
+ * \brief LibraryTilesView::resizeEvent
+ * \param event
+ */
+void LibraryTilesView::resizeEvent(QResizeEvent *event)
+{
+  QListWidget::resizeEvent(event);
+  updateHeight();
+}
+
+/*!
+ * \brief LibraryTilesView::updateHeight
+ * Makes the view as high as its rows.
+ */
+void LibraryTilesView::updateHeight()
+{
+  if (mMaximumRows <= 0) {
+    return;
+  }
+  const int columns = qMax(1, width() / gridSize().width());
+  const int rows = qBound(1, (count() + columns - 1) / columns, mMaximumRows);
+  const int newHeight = rows * gridSize().height() + 4;
+  if (minimumHeight() != newHeight || maximumHeight() != newHeight) {
+    setFixedHeight(newHeight);
+  }
+}
+
+/*!
+ * \brief LibraryTilesView::openClass
+ * Opens the class of the tile.
+ * \param pItem
+ */
+void LibraryTilesView::openClass(QListWidgetItem *pItem)
+{
+  const QString nameStructure = pItem->data(Qt::UserRole).toString();
+  LibraryTreeItem *pLibraryTreeItem = mpLibraryWidget->getLibraryTreeModel()->findLibraryTreeItem(nameStructure);
+  if (mMaximumRows <= 0 && pLibraryTreeItem && pLibraryTreeItem->getRestriction() == StringHandler::Package) {
+    emit packageActivated(nameStructure);
+    return;
+  }
+  /* if Model text is changed manually by user then validate it before opening the class. */
+  if (MainWindow::instance()->getModelWidgetContainer()->validateText()) {
+    mpLibraryWidget->openLibraryTreeItem(nameStructure);
+  }
+}
+
+/*!
+ * \brief LibraryTilesView::showContextMenu
+ * \param point
+ */
+void LibraryTilesView::showContextMenu(const QPoint &point)
+{
+  QListWidgetItem *pItem = itemAt(point);
+  if (!pItem) {
+    return;
+  }
+  // The tiles can be updated while the menu is open so don't use the item after that.
+  const QString nameStructure = pItem->data(Qt::UserRole).toString();
+  const bool favourite = mpLibraryWidget->isFavouriteClass(nameStructure);
+  QMenu menu(this);
+  QAction *pOpenAction = menu.addAction(Helper::openClass);
+  QAction *pShowInLibraryAction = menu.addAction(tr("Show in library"));
+  menu.addSeparator();
+  QAction *pFavouriteAction = menu.addAction(ResourceCache::getIcon(favourite ? ":/Resources/icons/star-filled.svg" : ":/Resources/icons/star.svg"),
+                                             favourite ? tr("Remove from favourites") : tr("Add to favourites"));
+  QAction *pAction = menu.exec(viewport()->mapToGlobal(point));
+  if (pAction == pOpenAction) {
+    if (MainWindow::instance()->getModelWidgetContainer()->validateText()) {
+      mpLibraryWidget->openLibraryTreeItem(nameStructure);
+    }
+  } else if (pAction == pShowInLibraryAction) {
+    mpLibraryWidget->showInLibrary(nameStructure);
+  } else if (pAction == pFavouriteAction) {
+    mpLibraryWidget->setFavouriteClass(nameStructure, !favourite);
+  }
+}
+
+/*!
+ * \class LibraryGallery
+ * \brief Shows the blocks of one package as large tiles, or all blocks that match the search.
+ */
+/*!
+ * \brief LibraryGallery::LibraryGallery
+ * \param pLibraryWidget
+ */
+LibraryGallery::LibraryGallery(LibraryWidget *pLibraryWidget)
+  : QWidget(pLibraryWidget), mpLibraryWidget(pLibraryWidget)
+{
+  mpBackButton = new QToolButton;
+  mpBackButton->setIcon(ResourceCache::getIcon(":/Resources/icons/previous.svg"));
+  mpBackButton->setToolTip(tr("Back to the package above"));
+  mpBackButton->setAccessibleName(mpBackButton->toolTip());
+  mpBackButton->setAutoRaise(true);
+  connect(mpBackButton, &QToolButton::clicked, this, &LibraryGallery::showParentPackage);
+  mpTitleLabel = new Label;
+  mpTitleLabel->setElideMode(Qt::ElideLeft);
+  mpTitleLabel->setProperty("role", "section");
+  mpEmptyLabel = new Label(tr("Nothing to show here."));
+  mpEmptyLabel->setProperty("role", "caption");
+  mpTilesView = new LibraryTilesView(0, pLibraryWidget);
+  mpTilesView->installEventFilter(this);
+  connect(mpTilesView, &LibraryTilesView::packageActivated, this, &LibraryGallery::showPackage);
+  QHBoxLayout *pHeaderLayout = new QHBoxLayout;
+  pHeaderLayout->setContentsMargins(0, 0, 0, 0);
+  pHeaderLayout->setSpacing(4);
+  pHeaderLayout->addWidget(mpBackButton);
+  pHeaderLayout->addWidget(mpTitleLabel, 1);
+  QVBoxLayout *pLayout = new QVBoxLayout(this);
+  pLayout->setContentsMargins(8, 4, 8, 4);
+  pLayout->setSpacing(4);
+  pLayout->addLayout(pHeaderLayout);
+  pLayout->addWidget(mpEmptyLabel);
+  pLayout->addWidget(mpTilesView, 1);
+  // drawing an icon takes a moment so the window stays usable between them
+  mIconsTimer.setInterval(0);
+  connect(&mIconsTimer, &QTimer::timeout, this, &LibraryGallery::loadNextIcon);
+}
+
+/*!
+ * \brief LibraryGallery::setSearch
+ * \param searchText - the blocks of the package are shown if this is empty.
+ * \param regularExpression
+ */
+void LibraryGallery::setSearch(const QString &searchText, const QRegularExpression &regularExpression)
+{
+  mSearchText = searchText;
+  mSearchRegularExpression = regularExpression;
+  refresh();
+}
+
+/*!
+ * \brief LibraryGallery::showPackage
+ * \param nameStructure - all libraries are shown if this is empty.
+ */
+void LibraryGallery::showPackage(const QString &nameStructure)
+{
+  mPackage = nameStructure;
+  if (!mSearchText.isEmpty()) {
+    // searches again without a text and refreshes the gallery
+    mSearchText.clear();
+    mpLibraryWidget->getTreeSearchFilters()->getFilterTextBox()->clear();
+    mpLibraryWidget->searchClasses();
+  } else {
+    refresh();
+  }
+  mpTilesView->scrollToTop();
+}
+
+void LibraryGallery::showParentPackage()
+{
+  showPackage(StringHandler::removeLastWordAfterDot(mPackage) == mPackage ? QString() : StringHandler::removeLastWordAfterDot(mPackage));
+}
+
+/*!
+ * \brief LibraryGallery::getPackageClasses
+ * Returns the classes of the package that the library tree also shows, the packages first.
+ * \return
+ */
+QStringList LibraryGallery::getPackageClasses() const
+{
+  LibraryTreeModel *pLibraryTreeModel = mpLibraryWidget->getLibraryTreeModel();
+  LibraryTreeProxyModel *pProxyModel = mpLibraryWidget->getLibraryTreeProxyModel();
+  QModelIndex parentIndex;
+  if (!mPackage.isEmpty()) {
+    LibraryTreeItem *pLibraryTreeItem = pLibraryTreeModel->findLibraryTreeItem(mPackage);
+    parentIndex = pLibraryTreeItem ? pProxyModel->mapFromSource(pLibraryTreeModel->libraryTreeItemIndex(pLibraryTreeItem)) : QModelIndex();
+    if (!parentIndex.isValid()) {
+      return QStringList();
+    }
+  }
+  QStringList packages, classes;
+  for (int i = 0; i < pProxyModel->rowCount(parentIndex); ++i) {
+    LibraryTreeItem *pLibraryTreeItem = static_cast<LibraryTreeItem*>(pProxyModel->mapToSource(pProxyModel->index(i, 0, parentIndex)).internalPointer());
+    if (pLibraryTreeItem && pLibraryTreeItem->isModelica()) {
+      (pLibraryTreeItem->getRestriction() == StringHandler::Package ? packages : classes).append(pLibraryTreeItem->getNameStructure());
+    }
+  }
+  return packages + classes;
+}
+
+/*!
+ * \brief LibraryGallery::getMatchingClasses
+ * Returns the models and blocks with a name that matches the search. The path of a class doesn't count.
+ * The classes that are called exactly like the search text are first and the examples are last.
+ * \return
+ */
+QStringList LibraryGallery::getMatchingClasses() const
+{
+  const int maximumClasses = 150;
+  QStringList exactClasses, classes, exampleClasses;
+  LibraryTreeProxyModel *pProxyModel = mpLibraryWidget->getLibraryTreeProxyModel();
+  QList<QModelIndex> parentIndexes = QList<QModelIndex>() << QModelIndex();
+  while (!parentIndexes.isEmpty()) {
+    const QModelIndex parentIndex = parentIndexes.takeFirst();
+    QList<QModelIndex> childIndexes;
+    for (int i = 0; i < pProxyModel->rowCount(parentIndex); ++i) {
+      const QModelIndex index = pProxyModel->index(i, 0, parentIndex);
+      LibraryTreeItem *pLibraryTreeItem = static_cast<LibraryTreeItem*>(pProxyModel->mapToSource(index).internalPointer());
+      if (!pLibraryTreeItem || !pLibraryTreeItem->isModelica()) {
+        continue;
+      }
+      if (pLibraryTreeItem->getRestriction() == StringHandler::Package) {
+        childIndexes.append(index);
+      } else if (pLibraryTreeItem->getName().contains(mSearchRegularExpression)) {
+        const QString nameStructure = pLibraryTreeItem->getNameStructure();
+        if (nameStructure.contains(".Examples.") || nameStructure.contains(".Internal.")) {
+          exampleClasses.append(nameStructure);
+        } else if (pLibraryTreeItem->getName().compare(mSearchText, Qt::CaseInsensitive) == 0) {
+          exactClasses.append(nameStructure);
+        } else {
+          classes.append(nameStructure);
+        }
+      }
+    }
+    // keeps the order of the library
+    parentIndexes = childIndexes + parentIndexes;
+  }
+  return (exactClasses + classes + exampleClasses).mid(0, maximumClasses);
+}
+
+/*!
+ * \brief LibraryGallery::refresh
+ * Updates the tiles if the classes are changed.
+ */
+void LibraryGallery::refresh()
+{
+  if (!isVisible()) {
+    return;
+  }
+  const bool searching = !mSearchText.isEmpty();
+  // the package can be renamed or unloaded
+  while (!searching && !mPackage.isEmpty() && !mpLibraryWidget->getLibraryTreeModel()->findLibraryTreeItem(mPackage)) {
+    mPackage = mPackage.contains(".") ? StringHandler::removeLastWordAfterDot(mPackage) : QString();
+  }
+  const QStringList classes = searching ? getMatchingClasses() : getPackageClasses();
+  if (classes != mpTilesView->getClasses()) {
+    mpTilesView->setClasses(classes);
+    mIconsToLoad = classes;
+    mIconsTimer.start();
+  } else {
+    mpTilesView->updateIcons();
+  }
+  mpBackButton->setEnabled(searching || !mPackage.isEmpty());
+  mpTitleLabel->setText(searching ? tr("Results for %1").arg(mSearchText) : mPackage.isEmpty() ? tr("All libraries") : mPackage);
+  mpEmptyLabel->setVisible(classes.isEmpty() && !searching);
+}
+
+/*!
+ * \brief LibraryGallery::loadNextIcon
+ * Draws the icon of the next tile.
+ */
+void LibraryGallery::loadNextIcon()
+{
+  if (mIconsToLoad.isEmpty() || !isVisible() || mpLibraryWidget->isLoadingLibraries()) {
+    mIconsTimer.stop();
+    if (!mIconsToLoad.isEmpty()) {
+      // start again with the next refresh
+      mIconsToLoad.clear();
+      mpTilesView->clear();
+    }
+    return;
+  }
+  const QString nameStructure = mIconsToLoad.takeFirst();
+  mpLibraryWidget->loadClassIcon(nameStructure);
+  LibraryTreeItem *pLibraryTreeItem = mpLibraryWidget->getLibraryTreeModel()->findLibraryTreeItem(nameStructure);
+  const int row = mpTilesView->count() - mIconsToLoad.size() - 1;
+  QListWidgetItem *pItem = mpTilesView->item(row);
+  if (pLibraryTreeItem && pItem && pItem->data(Qt::UserRole).toString() == nameStructure) {
+    pItem->setIcon(pLibraryTreeItem->data(0, Qt::DecorationRole).value<QIcon>());
+  }
+}
+
+bool LibraryGallery::eventFilter(QObject *pObject, QEvent *pEvent)
+{
+  if (pObject == mpTilesView && pEvent->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(pEvent)->key() == Qt::Key_Backspace
+      && mpBackButton->isEnabled()) {
+    showParentPackage();
+    return true;
+  }
+  return QWidget::eventFilter(pObject, pEvent);
+}
+
+void LibraryGallery::showEvent(QShowEvent *event)
+{
+  QWidget::showEvent(event);
+  refresh();
+}
+
+/*!
+ * \class LibraryStrip
+ * \brief A collapsible group of class tiles above the library tree.
+ */
+/*!
+ * \brief LibraryStrip::LibraryStrip
+ * \param title
+ * \param emptyText - shown when there are no classes. The strip is hidden instead if this is empty.
+ * \param expandedSettingsKey
+ * \param maximumRows
+ * \param pLibraryWidget
+ */
+LibraryStrip::LibraryStrip(const QString &title, const QString &emptyText, const QString &expandedSettingsKey, int maximumRows, LibraryWidget *pLibraryWidget)
+  : QWidget(pLibraryWidget), mExpandedSettingsKey(expandedSettingsKey)
+{
+  mpHeaderButton = new QToolButton;
+  mpHeaderButton->setText(title);
+  mpHeaderButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  mpHeaderButton->setAutoRaise(true);
+  mpHeaderButton->setProperty("kind", "quiet");
+  mpEmptyLabel = new Label(emptyText);
+  mpEmptyLabel->setProperty("role", "caption");
+  mpEmptyLabel->setWordWrap(true);
+  mpTilesView = new LibraryTilesView(maximumRows, pLibraryWidget);
+  QVBoxLayout *pLayout = new QVBoxLayout(this);
+  pLayout->setContentsMargins(0, 0, 0, 0);
+  pLayout->setSpacing(4);
+  pLayout->addWidget(mpHeaderButton, 0, Qt::AlignLeft);
+  QHBoxLayout *pEmptyLayout = new QHBoxLayout;
+  pEmptyLayout->setContentsMargins(8, 0, 8, 0);
+  pEmptyLayout->addWidget(mpEmptyLabel);
+  pLayout->addLayout(pEmptyLayout);
+  pLayout->addWidget(mpTilesView);
+  mExpanded = Utilities::getApplicationSettings()->value(mExpandedSettingsKey, true).toBool();
+  connect(mpHeaderButton, &QToolButton::clicked, this, &LibraryStrip::toggleExpanded);
+  setClasses(QStringList());
+}
+
+/*!
+ * \brief LibraryStrip::setClasses
+ * \param classes - the stored classes. The ones that are not loaded are not shown.
+ */
+void LibraryStrip::setClasses(const QStringList &classes)
+{
+  const int tiles = mpTilesView->setClasses(classes);
+  setVisible(tiles > 0 || (classes.isEmpty() && !mpEmptyLabel->text().isEmpty()));
+  updateContents();
+}
+
+/*!
+ * \brief LibraryStrip::updateContents
+ * Shows the tiles or the empty text if the strip is expanded.
+ */
+void LibraryStrip::updateContents()
+{
+  mpHeaderButton->setArrowType(mExpanded ? Qt::DownArrow : Qt::RightArrow);
+  mpTilesView->setVisible(mExpanded && mpTilesView->count() > 0);
+  mpEmptyLabel->setVisible(mExpanded && mpTilesView->count() == 0);
+}
+
+/*!
+ * \brief LibraryStrip::toggleExpanded
+ * Slot activated when the header is clicked.
+ */
+void LibraryStrip::toggleExpanded()
+{
+  mExpanded = !mExpanded;
+  Utilities::getApplicationSettings()->setValue(mExpandedSettingsKey, mExpanded);
+  updateContents();
+}
+
+/*!
  * \class LibraryWidget
  * \brief A widget for Library Browser.
  */
@@ -4151,9 +4651,16 @@ LibraryWidget::LibraryWidget(QWidget *pParent)
   mAutoLoadedLibrariesList.clear();
   // tree search filters
   mpTreeSearchFilters = new TreeSearchFilters(this);
-  mpTreeSearchFilters->getFilterTextBox()->setPlaceholderText(Helper::filterClasses);
+  mpTreeSearchFilters->setContentsMargins(8, 8, 8, 4);
+  mpTreeSearchFilters->getFilterTextBox()->setPlaceholderText(tr("Search blocks"));
+  mpTreeSearchFilters->getFilterTextBox()->setMinimumHeight(30);
+  mpTreeSearchFilters->getFilterTextBox()->addAction(ResourceCache::getIcon(":/Resources/icons/search.svg"), QLineEdit::LeadingPosition);
+  moveFiltersBehindOneButton();
+  // The filter visits every loaded class so wait for a pause in the typing.
+  mpTreeSearchFilters->getFilterTimer()->setInterval(150);
   connect(mpTreeSearchFilters->getFilterTextBox(), &QLineEdit::returnPressed, this, &LibraryWidget::searchClasses);
-  connect(mpTreeSearchFilters->getFilterTextBox(), &QLineEdit::textEdited, this, &LibraryWidget::searchClasses);
+  connect(mpTreeSearchFilters->getFilterTextBox(), &QLineEdit::textEdited, mpTreeSearchFilters->getFilterTimer(), QOverload<>::of(&QTimer::start));
+  connect(mpTreeSearchFilters->getFilterTimer(), &QTimer::timeout, this, &LibraryWidget::searchClasses);
   connect(mpTreeSearchFilters->getCaseSensitiveCheckBox(), &QCheckBox::toggled, this, &LibraryWidget::searchClasses);
   connect(mpTreeSearchFilters->getSyntaxComboBox(), QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LibraryWidget::searchClasses);
   mpTreeSearchFilters->getScrollToActiveButton()->setVisible(!OptionsDialog::instance()->getGeneralSettingsPage()->getSynchronizeWithModelWidgetCheckBox()->isChecked());
@@ -4170,6 +4677,44 @@ LibraryWidget::LibraryWidget(QWidget *pParent)
   mpLibraryTreeView->setModel(mpLibraryTreeProxyModel);
   connect(mpTreeSearchFilters->getExpandAllButton(), &QToolButton::clicked, mpLibraryTreeView, &QTreeView::expandAll);
   connect(mpTreeSearchFilters->getCollapseAllButton(), &QToolButton::clicked, mpLibraryTreeView, &QTreeView::collapseAll);
+  // favourites and recent classes
+  mpFavouritesStrip = new LibraryStrip(tr("Favourites"), tr("Right-click a block to add it here."), "libraryBrowser/favouritesExpanded", 2, this);
+  mpRecentStrip = new LibraryStrip(tr("Recent"), "", "libraryBrowser/recentExpanded", 1, this);
+  mpStripsWidget = new QWidget;
+  QVBoxLayout *pStripsLayout = new QVBoxLayout(mpStripsWidget);
+  pStripsLayout->setContentsMargins(8, 0, 8, 4);
+  pStripsLayout->setSpacing(4);
+  pStripsLayout->addWidget(mpFavouritesStrip);
+  pStripsLayout->addWidget(mpRecentStrip);
+  mStripsTimer.setSingleShot(true);
+  mStripsTimer.setInterval(200);
+  connect(&mStripsTimer, &QTimer::timeout, this, &LibraryWidget::updateStrips);
+  connect(mpLibraryTreeModel, &QAbstractItemModel::rowsInserted, this, &LibraryWidget::scheduleStripsUpdate);
+  connect(mpLibraryTreeModel, &QAbstractItemModel::rowsRemoved, this, &LibraryWidget::scheduleStripsUpdate);
+  // the icon of a class is loaded or changed
+  connect(mpLibraryTreeModel, &QAbstractItemModel::dataChanged, this, &LibraryWidget::scheduleStripsUpdate);
+  updateStrips();
+  connect(BlockStyle::instance(), &BlockStyle::settingsSaved, this, &LibraryWidget::reloadIcons);
+  // the blocks as tiles instead of the tree
+  mpGallery = new LibraryGallery(this);
+  mpGallery->hide();
+  mpGalleryButton = new QToolButton;
+  mpGalleryButton->setIcon(ResourceCache::getIcon(":/Resources/icons/gallery.svg"));
+  mpGalleryButton->setToolTip(tr("Show the blocks as pictures"));
+  mpGalleryButton->setAccessibleName(mpGalleryButton->toolTip());
+  mpGalleryButton->setAutoRaise(true);
+  mpGalleryButton->setCheckable(true);
+  if (QGridLayout *pFiltersLayout = qobject_cast<QGridLayout*>(mpTreeSearchFilters->layout())) {
+    pFiltersLayout->addWidget(mpGalleryButton, 0, pFiltersLayout->columnCount());
+  }
+  connect(mpGalleryButton, &QToolButton::toggled, this, [this](bool checked) {
+    setGalleryVisible(checked);
+    Utilities::getApplicationSettings()->setValue("libraryBrowser/gallery", checked);
+  });
+  // shown when the search has no results
+  mpNoMatchLabel = new Label(tr("No blocks match your search."));
+  mpNoMatchLabel->setProperty("role", "caption");
+  mpNoMatchLabel->hide();
   // Defer the file change dialogs until the main window is active again.
   if (pParent) {
     pParent->installEventFilter(this);
@@ -4182,10 +4727,260 @@ LibraryWidget::LibraryWidget(QWidget *pParent)
   // create the layout
   QGridLayout *pMainLayout = new QGridLayout;
   pMainLayout->setContentsMargins(0, 0, 0, 0);
+  pMainLayout->setSpacing(0);
   pMainLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
   pMainLayout->addWidget(mpTreeSearchFilters, 0, 0);
-  pMainLayout->addWidget(mpLibraryTreeView, 2, 0);
+  pMainLayout->addWidget(mpStripsWidget, 1, 0);
+  QHBoxLayout *pNoMatchLayout = new QHBoxLayout;
+  pNoMatchLayout->setContentsMargins(12, 0, 12, 0);
+  pNoMatchLayout->addWidget(mpNoMatchLabel);
+  pMainLayout->addLayout(pNoMatchLayout, 2, 0);
+  pMainLayout->addWidget(mpLibraryTreeView, 3, 0);
+  pMainLayout->setRowStretch(3, 1);
+  pMainLayout->addWidget(mpGallery, 3, 0);
+  mpGalleryButton->setChecked(Utilities::getApplicationSettings()->value("libraryBrowser/gallery", false).toBool());
   setLayout(pMainLayout);
+}
+
+/*!
+ * \brief LibraryWidget::moveFiltersBehindOneButton
+ * Moves the scroll, expand and collapse buttons to the panel of the filter setup button so that the search field gets the whole row.
+ */
+void LibraryWidget::moveFiltersBehindOneButton()
+{
+  // The filters panel is the second row of TreeSearchFilters.
+  QGridLayout *pFiltersLayout = qobject_cast<QGridLayout*>(mpTreeSearchFilters->layout());
+  QLayoutItem *pPanelItem = pFiltersLayout ? pFiltersLayout->itemAtPosition(1, 0) : nullptr;
+  QGridLayout *pPanelLayout = pPanelItem && pPanelItem->widget() ? qobject_cast<QGridLayout*>(pPanelItem->widget()->layout()) : nullptr;
+  if (!pPanelLayout) {
+    return;
+  }
+  pFiltersLayout->setSpacing(4);
+  QHBoxLayout *pButtonsLayout = new QHBoxLayout;
+  pButtonsLayout->setContentsMargins(0, 0, 0, 0);
+  pButtonsLayout->setSpacing(4);
+  foreach (QToolButton *pButton, QList<QToolButton*>() << mpTreeSearchFilters->getExpandAllButton() << mpTreeSearchFilters->getCollapseAllButton()
+                                                       << mpTreeSearchFilters->getScrollToActiveButton()) {
+    pFiltersLayout->removeWidget(pButton);
+    pButtonsLayout->addWidget(pButton);
+  }
+  pButtonsLayout->addStretch(1);
+  pPanelLayout->addLayout(pButtonsLayout, pPanelLayout->rowCount(), 0, 1, pPanelLayout->columnCount());
+}
+
+/*!
+ * \brief LibraryWidget::scheduleStripsUpdate
+ * Updates the favourite and recent tiles once for a burst of changes.
+ */
+void LibraryWidget::scheduleStripsUpdate()
+{
+  if (!mStripsTimer.isActive()) {
+    mStripsTimer.start();
+  }
+}
+
+/*!
+ * \brief LibraryWidget::updateStrips
+ * Updates the favourite and recent tiles.
+ */
+void LibraryWidget::updateStrips()
+{
+  // setLoadingLibraries() schedules the update when the loading is finished.
+  if (!mpFavouritesStrip || !mpRecentStrip || isLoadingLibraries()) {
+    return;
+  }
+  // the library tree only draws the icons of the opened packages
+  foreach (const QString &nameStructure, getFavouriteClasses() + getRecentClasses()) {
+    // some classes have no icon so don't ask again
+    if (!mRequestedIcons.contains(nameStructure) && mpLibraryTreeModel->findLibraryTreeItem(nameStructure)) {
+      mRequestedIcons.insert(nameStructure);
+      loadClassIcon(nameStructure);
+    }
+  }
+  mpFavouritesStrip->setClasses(getFavouriteClasses());
+  mpRecentStrip->setClasses(getRecentClasses());
+  if (mpGallery) {
+    mpGallery->refresh();
+  }
+}
+
+/*!
+ * \brief LibraryWidget::dragLibraryTreeItem
+ * Drags the class out of the Library Browser. Adds it to the recent classes if it is dropped somewhere.
+ * \param pLibraryTreeItem
+ * \param pDragSource
+ * \param supportedActions
+ */
+void LibraryWidget::dragLibraryTreeItem(LibraryTreeItem *pLibraryTreeItem, QWidget *pDragSource, Qt::DropActions supportedActions)
+{
+  // The drop can change the library so don't use the item after the drag.
+  const QString nameStructure = pLibraryTreeItem->getNameStructure();
+  const bool isModelica = pLibraryTreeItem->isModelica();
+  QByteArray itemData;
+  QDataStream dataStream(&itemData, QIODevice::WriteOnly);
+  dataStream << nameStructure;
+  QMimeData *mimeData = new QMimeData;
+  mimeData->setData(Helper::modelicaComponentFormat, itemData);
+  qreal adjust = 35;
+  QDrag *drag = new QDrag(pDragSource);
+  drag->setMimeData(mimeData);
+  // use the restriction icon if the class icon is not loaded
+  QPixmap pixmap = pLibraryTreeItem->getDragPixmap();
+  if (pixmap.isNull() && isModelica) {
+    pixmap = pLibraryTreeItem->getLibraryTreeItemIcon().pixmap(QSize(50, 50));
+  }
+  if (!pixmap.isNull()) {
+    drag->setPixmap(pixmap);
+    drag->setHotSpot(QPoint((drag->hotSpot().x() + adjust), (drag->hotSpot().y() + adjust)));
+  }
+  if (drag->exec(supportedActions) != Qt::IgnoreAction && isModelica) {
+    addRecentClass(nameStructure);
+  }
+}
+
+/*!
+ * \brief LibraryWidget::isGalleryVisible
+ * Returns true if the blocks are shown as tiles instead of the tree.
+ * \return
+ */
+bool LibraryWidget::isGalleryVisible() const
+{
+  return mpGalleryButton && mpGalleryButton->isChecked();
+}
+
+/*!
+ * \brief LibraryWidget::setGalleryVisible
+ * Starts with the package that is selected in the library tree.
+ * \param visible
+ */
+void LibraryWidget::setGalleryVisible(bool visible)
+{
+  mpLibraryTreeView->setVisible(!visible);
+  mpGallery->setVisible(visible);
+  if (visible && mpTreeSearchFilters->getFilterTextBox()->text().isEmpty()) {
+    const QModelIndex index = mpLibraryTreeProxyModel->mapToSource(mpLibraryTreeView->currentIndex());
+    LibraryTreeItem *pLibraryTreeItem = index.isValid() ? static_cast<LibraryTreeItem*>(index.internalPointer()) : nullptr;
+    while (pLibraryTreeItem && !pLibraryTreeItem->isRootItem() && pLibraryTreeItem->getRestriction() != StringHandler::Package) {
+      pLibraryTreeItem = pLibraryTreeItem->parent();
+    }
+    if (pLibraryTreeItem && !pLibraryTreeItem->isRootItem()) {
+      mpGallery->showPackage(pLibraryTreeItem->getNameStructure());
+    }
+  }
+}
+
+/*!
+ * \brief LibraryWidget::showInLibrary
+ * Selects the class in the library tree.
+ * \param nameStructure
+ */
+void LibraryWidget::showInLibrary(const QString &nameStructure)
+{
+  mpGalleryButton->setChecked(false);
+  LibraryTreeItem *pLibraryTreeItem = mpLibraryTreeModel->findLibraryTreeItem(nameStructure);
+  if (pLibraryTreeItem) {
+    QModelIndex proxyIndex = mpLibraryTreeProxyModel->mapFromSource(mpLibraryTreeModel->libraryTreeItemIndex(pLibraryTreeItem));
+    if (proxyIndex.isValid()) {
+      mpLibraryTreeView->scrollTo(proxyIndex);
+      mpLibraryTreeView->setCurrentIndex(proxyIndex);
+    }
+  }
+}
+
+/*!
+ * \brief LibraryWidget::getFavouriteClasses
+ * Returns the stored favourites, including the classes that are not loaded.
+ * \return
+ */
+QStringList LibraryWidget::getFavouriteClasses() const
+{
+  return Utilities::getApplicationSettings()->value("libraryBrowser/favourites").toStringList();
+}
+
+/*!
+ * \brief LibraryWidget::isFavouriteClass
+ * \param nameStructure
+ * \return
+ */
+bool LibraryWidget::isFavouriteClass(const QString &nameStructure) const
+{
+  return getFavouriteClasses().contains(nameStructure);
+}
+
+/*!
+ * \brief LibraryWidget::setFavouriteClass
+ * Adds the class to the favourites or removes it from them.
+ * \param nameStructure
+ * \param favourite
+ */
+void LibraryWidget::setFavouriteClass(const QString &nameStructure, bool favourite)
+{
+  QStringList favourites = getFavouriteClasses();
+  favourites.removeAll(nameStructure);
+  if (favourite) {
+    favourites.append(nameStructure);
+    loadClassIcon(nameStructure);
+  }
+  Utilities::getApplicationSettings()->setValue("libraryBrowser/favourites", favourites);
+  scheduleStripsUpdate();
+}
+
+/*!
+ * \brief LibraryWidget::getRecentClasses
+ * Returns the stored recent classes, the latest first, including the classes that are not loaded.
+ * \return
+ */
+QStringList LibraryWidget::getRecentClasses() const
+{
+  return Utilities::getApplicationSettings()->value("libraryBrowser/recent").toStringList();
+}
+
+/*!
+ * \brief LibraryWidget::loadClassIcon
+ * Loads the icon of a class that gets a tile. The library tree only loads the icons of the visible classes.
+ * \param nameStructure
+ */
+void LibraryWidget::loadClassIcon(const QString &nameStructure)
+{
+  LibraryTreeItem *pLibraryTreeItem = mpLibraryTreeModel->findLibraryTreeItem(nameStructure);
+  if (pLibraryTreeItem && pLibraryTreeItem->isModelica() && pLibraryTreeItem->getPixmap().isNull()) {
+    mpLibraryTreeModel->loadLibraryTreeItemPixmap(pLibraryTreeItem);
+  }
+}
+
+/*!
+ * \brief LibraryWidget::reloadIcons
+ * Draws the loaded icons again after the block style is changed.
+ */
+void LibraryWidget::reloadIcons()
+{
+  QList<LibraryTreeItem*> libraryTreeItems = mpLibraryTreeModel->getRootLibraryTreeItem()->childrenItems();
+  while (!libraryTreeItems.isEmpty()) {
+    LibraryTreeItem *pLibraryTreeItem = libraryTreeItems.takeLast();
+    libraryTreeItems.append(pLibraryTreeItem->childrenItems());
+    if (pLibraryTreeItem->isModelica() && !pLibraryTreeItem->getPixmap().isNull()) {
+      mpLibraryTreeModel->loadLibraryTreeItemPixmap(pLibraryTreeItem);
+    }
+  }
+}
+
+/*!
+ * \brief LibraryWidget::addRecentClass
+ * Puts the class first in the recent classes.
+ * \param nameStructure
+ */
+void LibraryWidget::addRecentClass(const QString &nameStructure)
+{
+  const int maximumRecentClasses = 12;
+  QStringList recentClasses = getRecentClasses();
+  recentClasses.removeAll(nameStructure);
+  recentClasses.prepend(nameStructure);
+  loadClassIcon(nameStructure);
+  while (recentClasses.size() > maximumRecentClasses) {
+    recentClasses.removeLast();
+  }
+  Utilities::getApplicationSettings()->setValue("libraryBrowser/recent", recentClasses);
+  scheduleStripsUpdate();
 }
 
 /*!
@@ -4929,6 +5724,7 @@ void LibraryWidget::setLoadingLibraries(bool loadingLibraries)
   mLoadingLibraries = loadingLibraries;
   // if we finish loading libraries then see if any model needs update because of it.
   if (!loadingLibraries) {
+    scheduleStripsUpdate();
     reDrawModelsToUpdate();
     refreshLibraryFileWatcher();
     processPendingLibraryFileWatcherChanges();
@@ -6068,8 +6864,14 @@ void LibraryWidget::scrollToActiveLibraryTreeItem()
  */
 void LibraryWidget::searchClasses()
 {
+  mpTreeSearchFilters->getFilterTimer()->stop();
   QString searchText = mpTreeSearchFilters->getFilterTextBox()->text();
   Qt::CaseSensitivity caseSensitivity = mpTreeSearchFilters->getCaseSensitiveCheckBox()->isChecked() ? Qt::CaseSensitive: Qt::CaseInsensitive;
   TreeSearchFilters::FilterSyntax syntax = mpTreeSearchFilters->getFilterSyntax();
-  mpLibraryTreeProxyModel->setFilterRegularExpression(TreeSearchFilters::getFilterRegularExpression(searchText, caseSensitivity, syntax));
+  const QRegularExpression regularExpression = TreeSearchFilters::getFilterRegularExpression(searchText, caseSensitivity, syntax);
+  mpLibraryTreeProxyModel->setFilterRegularExpression(regularExpression);
+  mpGallery->setSearch(searchText, regularExpression);
+  // the search results get the whole panel
+  mpStripsWidget->setVisible(searchText.isEmpty());
+  mpNoMatchLabel->setVisible(!searchText.isEmpty() && mpLibraryTreeProxyModel->rowCount() == 0);
 }

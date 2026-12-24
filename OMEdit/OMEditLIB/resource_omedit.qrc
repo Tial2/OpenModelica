@@ -66,6 +66,12 @@
         <file>Resources/icons/export-omnotebook.svg</file>
         <file>Resources/icons/omshell.svg</file>
         <file>Resources/icons/fillstyle.svg</file>
+        <file>Resources/icons/block-style.svg</file>
+        <file>Resources/icons/gallery.svg</file>
+        <file>Resources/icons/example-circuit.svg</file>
+        <file>Resources/icons/example-control.svg</file>
+        <file>Resources/icons/example-pendulum.svg</file>
+        <file>Resources/icons/example-motor.svg</file>
         <file>Resources/icons/linestyle.svg</file>
         <file>Resources/icons/line-dash.svg</file>
         <file>Resources/icons/line-dash-dot.svg</file>
@@ -108,6 +114,34 @@
         <file>Resources/icons/quit.svg</file>
         <file>Resources/icons/lock.svg</file>
         <file>Resources/icons/unlock.svg</file>
+        <file>Resources/icons/nav-home.svg</file>
+        <file>Resources/icons/nav-model.svg</file>
+        <file>Resources/icons/nav-results.svg</file>
+        <file>Resources/icons/nav-debug.svg</file>
+        <file>Resources/icons/command-search.svg</file>
+        <file>Resources/icons/search.svg</file>
+        <file>Resources/icons/star.svg</file>
+        <file>Resources/icons/star-filled.svg</file>
+        <file>Resources/icons/properties.svg</file>
+        <file>Resources/icons/more.svg</file>
+        <file>Resources/icons/ui-chevron-down.svg</file>
+        <file>Resources/icons/ui-chevron-right.svg</file>
+        <file>Resources/icons/ui-chevron-up.svg</file>
+        <file>Resources/icons/ui-dock-close.svg</file>
+        <file>Resources/icons/ui-dock-close-dark.svg</file>
+        <file>Resources/icons/ui-dock-float.svg</file>
+        <file>Resources/icons/ui-dock-float-dark.svg</file>
+        <file>Resources/icons/ui-close.svg</file>
+        <file>Resources/icons/ui-check.svg</file>
+        <file>Resources/icons/ui-check-partial.svg</file>
+        <file>Resources/icons/ui-radio.svg</file>
+        <file>Resources/icons/ui-chevron-down-dark.svg</file>
+        <file>Resources/icons/ui-chevron-right-dark.svg</file>
+        <file>Resources/icons/ui-chevron-up-dark.svg</file>
+        <file>Resources/icons/ui-close-dark.svg</file>
+        <file>Resources/icons/ui-check-dark.svg</file>
+        <file>Resources/icons/ui-check-partial-dark.svg</file>
+        <file>Resources/icons/ui-radio-dark.svg</file>
         <file>Resources/icons/omedit.ico</file>
         <file>Resources/icons/omedit.png</file>
         <file>Resources/icons/omedit_splashscreen.png</file>

@@ -41,6 +41,7 @@
 #include "Plotting/VariablesWidget.h"
 #include "Simulation/SimulationOutputWidget.h"
 #include "OMPlot.h"
+#include "Util/Style.h"
 
 #include <QPainter>
 
@@ -100,6 +101,8 @@ void ItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
   QStyleOptionViewItem opt = setOptions(index, option);
   const QStyleOptionViewItem *v2 = qstyleoption_cast<const QStyleOptionViewItem *>(&option);
   opt.features = v2 ? v2->features : QStyleOptionViewItem::ViewItemFeatures(QStyleOptionViewItem::None);
+  opt.palette.setColor(QPalette::Highlight, Style::accentSoftColor());
+  opt.palette.setColor(QPalette::HighlightedText, Style::textColor());
   // prepare
   painter->save();
   // get the data and the rectangles
@@ -145,9 +148,7 @@ void ItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
   if (mDrawGrid) {
     QPen pen;
     if (!mGridColor.isValid()) {
-      int gridHint = qApp->style()->styleHint(QStyle::SH_Table_GridLineColor, &opt);
-      const QColor gridColor = static_cast<QRgb>(gridHint);
-      pen.setColor(gridColor);
+      pen.setColor(Style::borderColor());
     } else {
       pen.setColor(mGridColor);
     }
@@ -211,6 +212,7 @@ void ItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
   if (parent() && (qobject_cast<VariablesTreeView*>(parent()))) {
     if ((index.column() == 1) && (index.flags() & Qt::ItemIsEditable)) {
       /* The display rect is slightly larger than the area because it include the outer line. */
+      painter->setPen(Style::borderStrongColor());
       painter->drawRect(displayRect.adjusted(0, 0, -1, -1));
     }
   }
@@ -253,6 +255,11 @@ QSize ItemDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelInd
     initTextDocument(&textDocument, option.font, width);  /* we can't use option.rect.width() here since it will be empty. */
     textDocument.setHtml(text);
     size.rheight() = qMax(textDocument.size().height(), (qreal)size.height());
+  }
+  // keep the log messages compact
+  if (!mDrawRichText) {
+    const int minimumRowHeight = 24;
+    size.setHeight(qMax(size.height(), minimumRowHeight));
   }
   return size;
 }

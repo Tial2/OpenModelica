@@ -40,8 +40,10 @@
 
 #include <QList>
 #include <QColor>
+#include <QPalette>
 #include <QApplication>
 #include <QStyleHints>
+#include <QLabel>
 
 class QRubberBand;
 
@@ -88,15 +90,21 @@ private:
   PlotPanner *mpPlotPanner;
   PlotPicker *mpPlotPicker;
   QRubberBand *mpZoomRubberBand;
+  QLabel *mpHintLabel = nullptr;
   QList<PlotCurve*> mPlotCurvesList;
   QList<QColor> mColorsList;
   QPoint mZoomStartPosition;
   bool mZoomingFromOutsideCanvas = false;
+  bool mLightColors = false;
+  QPalette mScreenPalette;
 public:
   Plot(PlotWindow *pParent);
   ~Plot();
 
   void fillColorsList();
+  bool isDarkCanvas() const {return !mLightColors && OMPlot::isDarkMode();}
+  void setLightColors(bool lightColors);
+  void setHint(const QString &hint);
   PlotWindow* getParentPlotWindow();
   void setLegend(Legend *pLegend);
   Legend* getLegend();
@@ -128,6 +136,8 @@ public:
   bool commonValueLabels(bool right, QStringList *pLabels = nullptr, int *pBase = nullptr) const;
   bool hasValueScale(bool right) const;
 private:
+  void updateHint();
+  void updateColors();
   void installZoomEventFilters(QWidget *widget);
   void startZoomFromGlobalPosition(const QPoint &globalPosition, Qt::KeyboardModifiers modifiers);
   void updateZoomFromGlobalPosition(const QPoint &globalPosition, Qt::MouseButtons buttons, Qt::KeyboardModifiers modifiers);

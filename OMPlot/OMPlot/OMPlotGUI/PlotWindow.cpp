@@ -1627,6 +1627,21 @@ void PlotWindow::enablePanMode(bool on)
   }
 }
 
+/*!
+ * \class LightColorsGuard
+ * Draws the plot in light colors as long as the guard exists.
+ */
+class LightColorsGuard
+{
+public:
+  explicit LightColorsGuard(Plot *pPlot) : mpPlot(pPlot) {mpPlot->setLightColors(true);}
+  ~LightColorsGuard() {mpPlot->setLightColors(false);}
+  LightColorsGuard(const LightColorsGuard&) = delete;
+  LightColorsGuard& operator=(const LightColorsGuard&) = delete;
+private:
+  Plot *mpPlot;
+};
+
 void PlotWindow::exportDocument()
 {
   static QString lastOpenDir;
@@ -1635,6 +1650,8 @@ void PlotWindow::exportDocument()
 
   if (!fileName.isEmpty()) {
     lastOpenDir = QFileInfo(fileName).absoluteDir().absolutePath();
+    // images are always drawn on white, also in dark mode
+    LightColorsGuard lightColorsGuard(mpPlot);
     // export svg
     if (fileName.endsWith(".svg")) {
 #if QWT_VERSION < 0x060000
@@ -1662,8 +1679,7 @@ void PlotWindow::exportDocument()
       QwtPlotRenderer plotRenderer;
       plotRenderer.setDiscardFlag(QwtPlotRenderer::DiscardBackground);  /* removes the gray widget background when OMPlot is used as library. */
       QPixmap pixmap(mpPlot->size());
-      /* dark mode draws the axis and legend text in the palette text color, so the export keeps the screen background */
-      pixmap.fill(OMPlot::isDarkMode() ? mpPlot->canvasBackground().color() : QColor(Qt::white));
+      pixmap.fill(Qt::white);
       QPainter painter(&pixmap);
       QRect rect = mpPlot->geometry();
       painter.setWindow(rect);
@@ -1703,6 +1719,8 @@ void PlotWindow::printPlot()
     }
     mpPlot->print(printer, filter);
 #else
+    // print on white, also in dark mode
+    LightColorsGuard lightColorsGuard(mpPlot);
     QwtPlotRenderer plotRenderer;
     plotRenderer.renderTo(mpPlot, printer);
 #endif

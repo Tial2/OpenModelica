@@ -46,6 +46,7 @@
 #include "OMS/OMSProxy.h"
 #include "OMS/OMSModel.h"
 
+#include <QListWidget>
 #include <QTreeView>
 #include <QRegularExpression>
 #include <QSet>
@@ -60,6 +61,8 @@ class Element;
 class LineAnnotation;
 class LibraryTreeModel;
 class LibraryFileWatcher;
+class Label;
+class QToolButton;
 class LibraryTreeItem : public QObject
 {
   Q_OBJECT
@@ -191,6 +194,8 @@ public:
 
   OMCInterface::getClassInformation_res mClassInformation;
   SimulationOptions mSimulationOptions;
+  /* The stop time from the toolbar. It is empty if the stop time of the model is used. */
+  QString mStopTime;
   const QList<ElementInfo> &getComponentsList();
 private:
   bool mIsRootItem;
@@ -347,6 +352,7 @@ private:
   QAction *mpSaveAsAction;
   QAction *mpSaveTotalAction;
   QAction *mpCopyPathAction;
+  QAction *mpFavouriteAction;
   QAction *mpMoveUpAction;
   QAction *mpMoveDownAction;
   QAction *mpMoveTopAction;
@@ -406,6 +412,7 @@ public slots:
   void saveAsClass();
   void saveTotalClass();
   void copyClassPath();
+  void toggleFavourite();
   void moveClassUp();
   void moveClassDown();
   void moveClassTop();
@@ -452,6 +459,78 @@ protected:
   virtual void keyPressEvent(QKeyEvent *event) override;
 };
 
+class LibraryTilesView : public QListWidget
+{
+  Q_OBJECT
+public:
+  LibraryTilesView(int maximumRows, LibraryWidget *pLibraryWidget);
+  int setClasses(const QStringList &classes);
+  QStringList getClasses() const;
+  void updateIcons();
+signals:
+  void packageActivated(const QString &nameStructure);
+protected:
+  virtual void startDrag(Qt::DropActions supportedActions) override;
+  virtual void resizeEvent(QResizeEvent *event) override;
+private:
+  LibraryWidget *mpLibraryWidget;
+  int mMaximumRows;
+
+  void updateHeight();
+private slots:
+  void openClass(QListWidgetItem *pItem);
+  void showContextMenu(const QPoint &point);
+};
+
+class LibraryGallery : public QWidget
+{
+  Q_OBJECT
+public:
+  explicit LibraryGallery(LibraryWidget *pLibraryWidget);
+  void setSearch(const QString &searchText, const QRegularExpression &regularExpression);
+  void refresh();
+public slots:
+  void showPackage(const QString &nameStructure);
+protected:
+  virtual bool eventFilter(QObject *pObject, QEvent *pEvent) override;
+  virtual void showEvent(QShowEvent *event) override;
+private:
+  LibraryWidget *mpLibraryWidget;
+  QString mPackage;
+  QString mSearchText;
+  QRegularExpression mSearchRegularExpression;
+  QStringList mIconsToLoad;
+  QTimer mIconsTimer;
+  QToolButton *mpBackButton;
+  Label *mpTitleLabel;
+  Label *mpEmptyLabel;
+  LibraryTilesView *mpTilesView;
+
+  QStringList getPackageClasses() const;
+  QStringList getMatchingClasses() const;
+private slots:
+  void showParentPackage();
+  void loadNextIcon();
+};
+
+class LibraryStrip : public QWidget
+{
+  Q_OBJECT
+public:
+  LibraryStrip(const QString &title, const QString &emptyText, const QString &expandedSettingsKey, int maximumRows, LibraryWidget *pLibraryWidget);
+  void setClasses(const QStringList &classes);
+private:
+  QString mExpandedSettingsKey;
+  bool mExpanded;
+  QToolButton *mpHeaderButton;
+  Label *mpEmptyLabel;
+  LibraryTilesView *mpTilesView;
+
+  void updateContents();
+private slots:
+  void toggleExpanded();
+};
+
 class LibraryWidget : public QWidget
 {
   Q_OBJECT
@@ -461,6 +540,17 @@ public:
   LibraryTreeModel* getLibraryTreeModel() {return mpLibraryTreeModel;}
   LibraryTreeProxyModel* getLibraryTreeProxyModel() {return mpLibraryTreeProxyModel;}
   LibraryTreeView* getLibraryTreeView() {return mpLibraryTreeView;}
+  void dragLibraryTreeItem(LibraryTreeItem *pLibraryTreeItem, QWidget *pDragSource, Qt::DropActions supportedActions);
+  void showInLibrary(const QString &nameStructure);
+  bool isGalleryVisible() const;
+  void setGalleryVisible(bool visible);
+  QStringList getFavouriteClasses() const;
+  bool isFavouriteClass(const QString &nameStructure) const;
+  void setFavouriteClass(const QString &nameStructure, bool favourite);
+  QStringList getRecentClasses() const;
+  void addRecentClass(const QString &nameStructure);
+  void loadClassIcon(const QString &nameStructure);
+  void reloadIcons();
   void openFile(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool checkFileExists = false, bool loadExternalModel = false, bool skipAddRecentFile = false);
   void openModelicaFile(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool secondAttempt = false, int row = -1, bool skipAddRecentFile = false);
   void openEncryptedModelicaLibrary(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool skipAddRecentFile = false);
@@ -498,6 +588,14 @@ private:
   LibraryTreeModel *mpLibraryTreeModel;
   LibraryTreeProxyModel *mpLibraryTreeProxyModel;
   LibraryTreeView *mpLibraryTreeView;
+  QWidget *mpStripsWidget = nullptr;
+  LibraryStrip *mpFavouritesStrip = nullptr;
+  LibraryStrip *mpRecentStrip = nullptr;
+  LibraryGallery *mpGallery = nullptr;
+  QToolButton *mpGalleryButton = nullptr;
+  QSet<QString> mRequestedIcons;
+  Label *mpNoMatchLabel = nullptr;
+  QTimer mStripsTimer;
   LibraryFileWatcher *mpLibraryFileWatcher;
   QSet<QString> mExternallyChangedFiles;
   QStringList mPendingChangedFiles;
@@ -534,7 +632,10 @@ private:
   void clearExternallyChangedFilesForLibrary(LibraryTreeItem *pLibraryTreeItem);
   void reloadLibraryTreeItem(LibraryTreeItem *pLibraryTreeItem);
   void processPendingLibraryFileWatcherChanges();
+  void moveFiltersBehindOneButton();
 private slots:
+  void scheduleStripsUpdate();
+  void updateStrips();
   void handleAutoLoadedLibrary();
   void handleLibraryFileWatcherChanges(const QStringList &changedFiles, const QStringList &createdFiles, const QStringList &deletedFiles);
 public slots:

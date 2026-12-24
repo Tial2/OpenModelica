@@ -138,6 +138,10 @@ public:
   void createActions();
   QPainterPath addPathStroker(QPainterPath &path) const;
   QRectF getBoundingRect() const;
+  bool isStyled() const;
+  bool isReplacedByStyle() const;
+  QColor paintedLineColor() const;
+  QColor paintedFillColor() const;
   void applyLinePattern(QPainter *painter);
   void applyFillPattern(QPainter *painter);
   virtual void parseShapeAnnotation(QString annotation) = 0;
@@ -157,13 +161,14 @@ public:
   bool isCornerItemClicked() const {return mIsCornerItemClicked;}
   QAction* getShapePropertiesAction() const {return mpShapePropertiesAction;}
   QAction* getEditTransitionAction() const {return mpEditTransitionAction;}
+  bool isShapeVisible() const {return mVisible;}
   virtual void addPoint(QPointF point) {Q_UNUSED(point);}
   virtual void clearPoints() {}
   virtual void replaceExtent(const int index, const QPointF point);
   void updateExtent(const int index, const QPointF point);
   void setOriginItemPos(const QPointF point);
   GraphicsView* getGraphicsView() {return mpGraphicsView;}
-  GraphicsView* getContainingGraphicsView();
+  GraphicsView* getContainingGraphicsView() const;
   Element* getParentComponent() const {return mpParentComponent;}
   OriginItem* getOriginItem() {return mpOriginItem;}
   void setPoints(QVector<QPointF> points) {mPoints = points;}

@@ -241,7 +241,7 @@ namespace OptionsDefaults
     bool replaceableIfPartial = true;
     bool innerModelNameChanged = true;
     bool saveModelForBitmapInsertion = true;
-    bool alwaysAskForDraggedComponentName = true;
+    bool alwaysAskForDraggedComponentName = false;
     bool alwaysAskForTextEditorError = true;
   }
 

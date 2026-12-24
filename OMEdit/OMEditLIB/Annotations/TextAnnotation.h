@@ -69,6 +69,8 @@ public:
   QPainterPath shape() const override;
   void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget = 0) override;
   virtual void drawAnnotation(QPainter *painter) override;
+  bool isTooSmall(qreal fontSize) const;
+  bool drawHorizontally(QPainter *painter, const QTransform &painterTransform);
   QString getOMCShapeAnnotation() override;
   QString getOMCShapeAnnotationWithShapeName() override;
   QString getShapeAnnotation() override;

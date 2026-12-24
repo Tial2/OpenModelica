@@ -52,6 +52,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QDialogButtonBox>
+#include <QPainter>
+#include <QProxyStyle>
 #include <QMessageBox>
 #include <QTextCodec>
 #include <QTimer>
@@ -101,6 +103,29 @@ void dumpQtPaths()
 }
 
 namespace {
+  /*!
+   * \brief The ApplicationStyle class
+   * Fades the icons of disabled buttons. The default only removes the color, which hardly changes the line icons.
+   */
+  class ApplicationStyle : public QProxyStyle
+  {
+  public:
+    ApplicationStyle() : QProxyStyle("Fusion") {}
+    virtual QPixmap generatedIconPixmap(QIcon::Mode iconMode, const QPixmap &pixmap, const QStyleOption *pOption) const override
+    {
+      if (iconMode != QIcon::Disabled || pixmap.isNull()) {
+        return QProxyStyle::generatedIconPixmap(iconMode, pixmap, pOption);
+      }
+      QPixmap disabledPixmap(pixmap.size());
+      disabledPixmap.setDevicePixelRatio(pixmap.devicePixelRatio());
+      disabledPixmap.fill(Qt::transparent);
+      QPainter painter(&disabledPixmap);
+      painter.setOpacity(0.4);
+      painter.drawPixmap(0, 0, pixmap);
+      return disabledPixmap;
+    }
+  };
+
   QString absolutePath(const QString &fileName)
   {
     QFileInfo fileInfo(fileName);
@@ -165,7 +190,7 @@ namespace {
 OMEditApplication::OMEditApplication(int &argc, char **argv, threadData_t* threadData, bool testsuiteRunning)
   : QApplication(argc, argv)
 {
-  setStyle("Fusion");
+  setStyle(new ApplicationStyle);
 #if defined(__EMSCRIPTEN__)
   // Build stamp in the console (stale-artifact diagnosis).
   EM_ASM({ console.log("[OMEdit-wasm] build " + UTF8ToString($0) + " " + UTF8ToString($1)); }, __DATE__, __TIME__);
@@ -266,9 +291,7 @@ OMEditApplication::OMEditApplication(int &argc, char **argv, threadData_t* threa
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
   styleHints()->setColorScheme(darkMode ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);  // must be before setStyleSheet
 #endif // #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-  if (darkMode) {
-    setPalette(Style::darkPalette());  // must be before setStyleSheet
-  }
+  setPalette(darkMode ? Style::darkPalette() : Style::lightPalette());  // must be before setStyleSheet
   // set the stylesheet
   QString applicationStyleSheet;
   QStringList styleSheetLoadErrors;
@@ -286,6 +309,8 @@ OMEditApplication::OMEditApplication(int &argc, char **argv, threadData_t* threa
       styleSheetLoadErrors.append(darkStyleSheetLoadError);
     }
   }
+  // Only the built-in sheets use design tokens. The sheets of the user are appended below as they are.
+  applicationStyleSheet = Style::resolveTokens(applicationStyleSheet);
   if (defaultStyleSheetLoaded && arguments().size() > 1 && !testsuiteRunning) {
     for (int i = 1; i < arguments().size(); i++) {
       QString styleSheetFileName;

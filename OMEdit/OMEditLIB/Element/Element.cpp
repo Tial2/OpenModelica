@@ -447,7 +447,6 @@ QRectF Element::itemsBoundingRect()
 
 void Element::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
-  Q_UNUSED(painter);
   Q_UNUSED(option);
   Q_UNUSED(widget);
   if (mTransformation.isValid()) {
@@ -486,6 +485,252 @@ void Element::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
       } else {
         mpStateElementRectangle->setVisible(false);
       }
+    }
+  }
+  // the children are painted on top of this
+  if (isRoot()) {
+    drawStyledBody(painter);
+  } else if (isPort()) {
+    if (ShapeAnnotation *pShapeAnnotation = getStyledPortShape()) {
+      drawStyledPort(painter, pShapeAnnotation);
+    }
+  }
+}
+
+/*!
+ * \brief Element::getAllShapes
+ * Returns the shapes of the element including the inherited ones.
+ * \return
+ */
+QList<ShapeAnnotation*> Element::getAllShapes() const
+{
+  QList<ShapeAnnotation*> shapes;
+  foreach (Element *pInheritedElement, mInheritedElementsList) {
+    shapes.append(pInheritedElement->getAllShapes());
+  }
+  shapes.append(mShapesList);
+  return shapes;
+}
+
+/*!
+ * \brief Element::getPortOrRootElement
+ * Returns the port or root element that contains the element. An inherited part of an element belongs to the element that inherits it.
+ * \return
+ */
+Element* Element::getPortOrRootElement()
+{
+  Element *pElement = this;
+  while (pElement->isExtend() && pElement->getParentElement()) {
+    pElement = pElement->getParentElement();
+  }
+  return pElement;
+}
+
+/*!
+ * \brief Element::getLook
+ * Returns the personal look of the block or null. The ports keep the colors that tell what can be connected.
+ * \return
+ */
+const BlockStyle::Look *Element::getLook()
+{
+  if (!mpGraphicsView->isDiagramView()) {
+    return nullptr;
+  }
+  Element *pElement = getPortOrRootElement();
+  return pElement->isRoot() ? BlockStyle::instance()->lookFor(pElement) : nullptr;
+}
+
+/*!
+ * \brief Element::hasCard
+ * Returns true if the block is painted on a card.
+ * \return
+ */
+bool Element::hasCard() const
+{
+  return isRoot() && BlockStyle::instance()->isStyled(mpGraphicsView) && BlockStyle::instance()->settings().mCard && mpGraphicsView->isDiagramView()
+      && !isConnector() && !mpStateElementRectangle && !mpDefaultElementRectangle && !mpNonExistingElementLine;
+}
+
+/*!
+ * \brief Element::getBodyRectangle
+ * Returns the filled rectangle that covers the whole block or null.
+ * \return
+ */
+RectangleAnnotation* Element::getBodyRectangle() const
+{
+  const QRectF rect = boundingRect();
+  foreach (ShapeAnnotation *pShapeAnnotation, getAllShapes()) {
+    RectangleAnnotation *pRectangleAnnotation = dynamic_cast<RectangleAnnotation*>(pShapeAnnotation);
+    if (pRectangleAnnotation && pRectangleAnnotation->isShapeVisible() && pRectangleAnnotation->getFillPattern() != StringHandler::FillNone) {
+      const QRectF shapeRect = pRectangleAnnotation->getBoundingRect().normalized();
+      if (shapeRect.width() >= 0.9 * rect.width() && shapeRect.height() >= 0.9 * rect.height()) {
+        return pRectangleAnnotation;
+      }
+    }
+  }
+  return nullptr;
+}
+
+/*!
+ * \brief Element::getStyledPortShape
+ * Returns the square or circle that is the whole symbol of the port. The block style can replace it.\n
+ * Null for other symbols, e.g., the triangles of the signals, since their shape has a meaning.
+ * \return
+ */
+ShapeAnnotation* Element::getStyledPortShape() const
+{
+  if (!isPort() || !BlockStyle::instance()->isStyled(mpGraphicsView) || BlockStyle::instance()->settings().mPortShape == BlockStyle::OriginalPort
+      || !mElementsList.isEmpty()) {
+    return nullptr;
+  }
+  ShapeAnnotation *pPortShapeAnnotation = nullptr;
+  foreach (ShapeAnnotation *pShapeAnnotation, getAllShapes()) {
+    if (!pShapeAnnotation->isShapeVisible() || dynamic_cast<TextAnnotation*>(pShapeAnnotation)) {
+      continue;
+    }
+    if (pPortShapeAnnotation || !(dynamic_cast<RectangleAnnotation*>(pShapeAnnotation) || dynamic_cast<EllipseAnnotation*>(pShapeAnnotation))) {
+      return nullptr;
+    }
+    pPortShapeAnnotation = pShapeAnnotation;
+  }
+  return pPortShapeAnnotation;
+}
+
+/*!
+ * \brief Element::isShapeReplacedByStyle
+ * Returns true if the element paints something else instead of the shape.
+ * \param pShapeAnnotation
+ * \return
+ */
+bool Element::isShapeReplacedByStyle(const ShapeAnnotation *pShapeAnnotation)
+{
+  if (dynamic_cast<const TextAnnotation*>(pShapeAnnotation)) {
+    return false;
+  }
+  Element *pElement = getPortOrRootElement();
+  if (pElement->isPort()) {
+    return pElement->getStyledPortShape();
+  }
+  const BlockStyle::Look *pLook = getLook();
+  if (pLook && !pLook->mPicture.isEmpty() && !BlockStyle::instance()->picture(pLook->mPicture).isNull()) {
+    return true;
+  }
+  return pElement->hasCard() && dynamic_cast<const RectangleAnnotation*>(pShapeAnnotation) && pElement->getBodyRectangle() == pShapeAnnotation;
+}
+
+/*!
+ * \brief Element::drawStyledPort
+ * Draws the port in the shape and size of the block style.
+ * \param painter
+ * \param pShapeAnnotation - the shape that is replaced
+ */
+void Element::drawStyledPort(QPainter *painter, ShapeAnnotation *pShapeAnnotation)
+{
+  const BlockStyle::Settings &settings = BlockStyle::instance()->settings();
+  const bool dark = BlockStyle::instance()->isDark(mpGraphicsView);
+  const QRectF rect = mapRectFromItem(pShapeAnnotation, pShapeAnnotation->getBoundingRect().normalized());
+  const bool filled = pShapeAnnotation->getFillPattern() != StringHandler::FillNone && pShapeAnnotation->getFillColor().lightnessF() < 0.9;
+  const QColor color = BlockStyle::lineColor(filled ? pShapeAnnotation->getFillColor() : pShapeAnnotation->getLineColor(), settings, dark);
+  painter->save();
+  pShapeAnnotation->applyLinePattern(painter);
+  QPen pen = painter->pen();
+  pen.setColor(color);
+  painter->setPen(pen);
+  // a smaller port leaves a gap to the line of the block that ended at the edge of the original port
+  Element *pRootElement = dynamic_cast<Element*>(parentItem());
+  if (pRootElement && settings.mPortSize < 1.0 && !pRootElement->getBodyRectangle()) {
+    const QRectF parentRect = mapRectToParent(rect);
+    const QPointF direction = pRootElement->boundingRect().center() - parentRect.center();
+    QPointF edge = parentRect.center();
+    if (qAbs(direction.x()) >= qAbs(direction.y())) {
+      edge.rx() += (direction.x() > 0 ? 0.5 : -0.5) * parentRect.width();
+    } else {
+      edge.ry() += (direction.y() > 0 ? 0.5 : -0.5) * parentRect.height();
+    }
+    painter->drawLine(rect.center(), mapFromParent(edge));
+  }
+  const QColor hollowColor = mpGraphicsView->isRenderingLibraryPixmap() || settings.mCard || !mpGraphicsView->isPaintingViewport()
+                             ? BlockStyle::cardColor(settings, dark) : BlockStyle::sheetColor(settings);
+  painter->setBrush(filled ? color : hollowColor);
+  QRectF portRect(0, 0, rect.width() * settings.mPortSize, rect.height() * settings.mPortSize);
+  portRect.moveCenter(rect.center());
+  if (settings.mPortShape == BlockStyle::CirclePort) {
+    painter->drawEllipse(portRect);
+  } else {
+    painter->drawRect(portRect);
+  }
+  painter->restore();
+}
+
+/*!
+ * \brief Element::getVisiblePorts
+ * Returns the ports of the element including the inherited ones.
+ * \return
+ */
+QList<Element*> Element::getVisiblePorts() const
+{
+  QList<Element*> ports;
+  foreach (Element *pInheritedElement, mInheritedElementsList) {
+    ports.append(pInheritedElement->getVisiblePorts());
+  }
+  foreach (Element *pElement, mElementsList) {
+    if (pElement->isPort() && pElement->isVisible()) {
+      ports.append(pElement);
+    }
+  }
+  return ports;
+}
+
+/*!
+ * \brief Element::drawStyledBody
+ * Draws the card and the picture of the block.
+ * \param painter
+ */
+void Element::drawStyledBody(QPainter *painter)
+{
+  const BlockStyle::Settings &settings = BlockStyle::instance()->settings();
+  const BlockStyle::Look *pLook = getLook();
+  const QRectF rect = boundingRect();
+  if (hasCard()) {
+    const bool dark = BlockStyle::instance()->isDark(mpGraphicsView);
+    QColor fillColor = BlockStyle::cardColor(settings, dark);
+    QColor borderColor = BlockStyle::cardBorderColor(settings, dark);
+    if (RectangleAnnotation *pRectangleAnnotation = getBodyRectangle()) {
+      fillColor = pRectangleAnnotation->paintedFillColor();
+    }
+    if (pLook && pLook->mFillColor.isValid()) {
+      fillColor = pLook->mFillColor;
+    }
+    if (pLook && pLook->mLineColor.isValid()) {
+      borderColor = pLook->mLineColor;
+    }
+    BlockStyle::drawCard(painter, rect, settings.mCornerRadius, fillColor, borderColor, settings.mShadow);
+  }
+  if (pLook && !pLook->mPicture.isEmpty()) {
+    const QPixmap &picture = BlockStyle::instance()->picture(pLook->mPicture);
+    if (!picture.isNull()) {
+      const qreal margin = 0.15;
+      QRectF pictureRect(QPointF(0, 0), QSizeF(picture.size()).scaled(rect.size() * (1.0 - 2 * margin), Qt::KeepAspectRatio));
+      pictureRect.moveCenter(QPointF(0, 0));
+      painter->save();
+      // the picture doesn't reach the ports so connect them with short lines
+      const QColor lineColor = pLook->mLineColor.isValid() ? pLook->mLineColor
+                                                           : BlockStyle::lineColor(Qt::black, settings, BlockStyle::instance()->isDark(mpGraphicsView));
+      QPen pen(lineColor, settings.mLineWidth);
+      pen.setCosmetic(true);
+      painter->setPen(pen);
+      const QRectF targetRect = pictureRect.translated(rect.center());
+      foreach (Element *pPort, getVisiblePorts()) {
+        const QPointF portCenter = mapFromItem(pPort, pPort->boundingRect().center());
+        const QPointF edge(qBound(targetRect.left(), portCenter.x(), targetRect.right()), qBound(targetRect.top(), portCenter.y(), targetRect.bottom()));
+        painter->drawLine(portCenter, edge + (targetRect.center() - edge) * 0.2);
+      }
+      painter->setRenderHint(QPainter::SmoothPixmapTransform);
+      // the coordinate system of the diagram points up
+      painter->translate(rect.center());
+      painter->scale(1.0, -1.0);
+      painter->drawPixmap(pictureRect, picture, QRectF(picture.rect()));
+      painter->restore();
     }
   }
 }
@@ -917,8 +1162,28 @@ void Element::applyRotation(qreal angle)
   if (angle == 360) {
     angle = 0;
   }
+  moveOriginToCenter();
   mTransformation.setRotateAngle(angle);
   updateElementTransformations(oldTransformation, false);
+}
+
+/*!
+ * \brief Element::moveOriginToCenter
+ * Moves the origin of the placement to the center of the element without moving the element.\n
+ * A placement without an origin turns and flips around the center of the diagram otherwise.
+ */
+void Element::moveOriginToCenter()
+{
+  const ExtentAnnotation extent = mTransformation.getExtent();
+  const QPointF extent1 = extent.at(0);
+  const QPointF extent2 = extent.at(1);
+  const QPointF center = (extent1 + extent2) / 2;
+  if (qFuzzyIsNull(center.x()) && qFuzzyIsNull(center.y())) {
+    return;
+  }
+  const QPointF origin = mTransformation.getOrigin();
+  mTransformation.setOrigin(origin + QTransform().rotate(mTransformation.getRotateAngle()).map(center));
+  mTransformation.setExtent(QVector<QPointF>() << extent1 - center << extent2 - center);
 }
 
 /*!
@@ -1198,6 +1463,14 @@ void Element::reDrawConnector(QPainter *painter)
 
   // Skip when condition is false
   if (!isCondition()) {
+    return;
+  }
+
+  if (ShapeAnnotation *pStyledShapeAnnotation = getStyledPortShape()) {
+    painter->save();
+    painter->setTransform(sceneTransform(), true);
+    drawStyledPort(painter, pStyledShapeAnnotation);
+    painter->restore();
     return;
   }
 
@@ -1994,6 +2267,7 @@ void Element::rotateAntiClockwise()
 void Element::flipHorizontal()
 {
   Transformation oldTransformation = mTransformation;
+  moveOriginToCenter();
   ExtentAnnotation extent = mTransformation.getExtent();
   QPointF extent1 = extent.at(0);
   QPointF extent2 = extent.at(1);
@@ -2014,6 +2288,7 @@ void Element::flipHorizontal()
 void Element::flipVertical()
 {
   Transformation oldTransformation = mTransformation;
+  moveOriginToCenter();
   ExtentAnnotation extent = mTransformation.getExtent();
   QPointF extent1 = extent.at(0);
   QPointF extent2 = extent.at(1);

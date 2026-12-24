@@ -96,6 +96,7 @@ private:
 public:
   MessageWidget(QWidget *pParent = 0);
   void resetMessagesNumber() {mMessageNumber = 1;}
+  int getMessagesCount() const {return mMessageNumber - 1;}
   QTextBrowser* getMessagesTextBrowser() {return mpMessagesTextBrowser;}
   void applyMessagesSettings();
   void addGUIMessage(MessageItem messageItem);
@@ -147,6 +148,7 @@ public:
   MessageWidget* getWarningMessageWidget() {return mpWarningMessageWidget;}
   MessageWidget* getErrorMessageWidget() {return mpErrorMessageWidget;}
   void resetMessagesNumber();
+  void updateTabTitles();
   void applyMessagesSettings();
   void addSimulationOutputTab(QWidget *pSimulationOutputTab, const QString &name, bool removeExisting = true);
   int getSimulationOutputTabsSize();
@@ -156,7 +158,7 @@ public:
   void startMCPMessageCollection();
   QList<MessageItem> takeMCPMessages();
 signals:
-  void messageAdded();
+  void messageAdded(StringHandler::OpenModelicaErrors errorType);
   void messageTabAdded(QWidget *pSimulationOutputTab, const QString &name);
   void messageTabClosed(int index);
 private slots:

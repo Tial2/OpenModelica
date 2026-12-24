@@ -92,6 +92,7 @@ SimulationOutputTree::SimulationOutputTree(SimulationOutputWidget *pSimulationOu
   setIndentation(Helper::treeIndentation);
   setExpandsOnDoubleClick(false);
   setHeaderHidden(true);
+  setFrameShape(QFrame::NoFrame);
   setMouseTracking(true); /* important for Debug more links. */
   setSelectionMode(QAbstractItemView::ExtendedSelection);
   setContextMenuPolicy(Qt::CustomContextMenu);
@@ -247,18 +248,21 @@ SimulationOutputWidget::SimulationOutputWidget(SimulationOptions simulationOptio
   // progress label
   mpProgressLabel = new Label;
   mpProgressLabel->setElideMode(Qt::ElideMiddle);
-  mpCancelButton = new QPushButton(tr("Cancel Compilation"));
+  mpCancelButton = new QPushButton(tr("Cancel compilation"));
   mpCancelButton->setEnabled(false);
   connect(mpCancelButton, &QPushButton::clicked, this, &SimulationOutputWidget::cancelCompilationOrSimulation);
   mpOpenTransformationalDebuggerButton = new QToolButton;
   mpOpenTransformationalDebuggerButton->setIcon(QIcon(":/Resources/icons/equational-debugger.svg"));
-  mpOpenTransformationalDebuggerButton->setToolTip(tr("Open Transformational Debugger"));
+  mpOpenTransformationalDebuggerButton->setToolTip(tr("Open transformational debugger"));
+  mpOpenTransformationalDebuggerButton->setProperty("kind", "quiet");
   connect(mpOpenTransformationalDebuggerButton, &QToolButton::clicked, this, &SimulationOutputWidget::openTransformationalDebugger);
-  mpOpenOutputFileButton = new QPushButton(tr("Open Output File"));
+  mpOpenOutputFileButton = new QPushButton(tr("Open output file"));
+  mpOpenOutputFileButton->setProperty("kind", "quiet");
   mpOpenOutputFileButton->setEnabled(false);
   connect(mpOpenOutputFileButton, &QPushButton::clicked, this, &SimulationOutputWidget::openSimulationLogFile);
   mpProgressBar = new QProgressBar;
   mpProgressBar->setAlignment(Qt::AlignHCenter);
+  mpProgressBar->setMaximumWidth(240);
   // Generated Files tab widget
   mpGeneratedFilesTabWidget = new QTabWidget;
   mpGeneratedFilesTabWidget->setDocumentMode(true);
@@ -392,7 +396,9 @@ SimulationOutputWidget::SimulationOutputWidget(SimulationOptions simulationOptio
   }
   // layout
   QGridLayout *pMainLayout = new QGridLayout;
-  pMainLayout->setContentsMargins(5, 5, 5, 5);
+  pMainLayout->setContentsMargins(8, 8, 8, 8);
+  pMainLayout->setSpacing(8);
+  pMainLayout->setColumnStretch(0, 1);
   pMainLayout->addWidget(mpProgressLabel, 0, 0);
   pMainLayout->addWidget(mpProgressBar, 0, 1);
   pMainLayout->addWidget(mpCancelButton, 0, 2);
@@ -538,7 +544,7 @@ void SimulationOutputWidget::runWasmJitSimulation(const QString &simulationParam
   mWasmJitCancelled = false;
   if (omedit_cancel_available()) {
     omedit_clear_cancel();
-    mpCancelButton->setText(tr("Cancel Simulation"));
+    mpCancelButton->setText(tr("Cancel simulation"));
     mpCancelButton->setEnabled(true);
   }
 #endif
@@ -796,7 +802,7 @@ void SimulationOutputWidget::postCompilationProcessStarted()
   mpProgressBar->setRange(0, 0);
   mpProgressBar->setTextVisible(false);
   updateMessageTab(progressStr);
-  mpCancelButton->setText(tr("Cancel Compilation"));
+  mpCancelButton->setText(tr("Cancel compilation"));
   mpCancelButton->setEnabled(true);
 }
 
@@ -1319,7 +1325,7 @@ void SimulationOutputWidget::compilationProcessStarted()
   mpProgressBar->setRange(0, 0);
   mpProgressBar->setTextVisible(false);
   updateMessageTab(progressStr);
-  mpCancelButton->setText(tr("Cancel Compilation"));
+  mpCancelButton->setText(tr("Cancel compilation"));
   mpCancelButton->setEnabled(true);
 }
 

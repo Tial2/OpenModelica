@@ -47,6 +47,7 @@
 
 #include <QAction>
 #include <QEvent>
+#include <QLayout>
 #include <QMouseEvent>
 #include <QMenu>
 #include <QToolTip>
@@ -78,6 +79,8 @@ Legend::Legend(Plot *pParent)
    */
   contentsWidget()->installEventFilter(this);
   contentsWidget()->setMouseTracking(true);
+  // keep neighbouring items apart so that each name is read with its own line
+  contentsWidget()->layout()->setSpacing(12);
 }
 
 /*!
@@ -192,6 +195,9 @@ QWidget* Legend::createWidget(const QwtLegendData &data) const
   QWidget *pWidget = QwtLegend::createWidget(data);
   pWidget->setFont(mpPlot->getParentPlotWindow()->getLegendFont());
   pWidget->setMouseTracking(true);
+  if (QwtLegendLabel *pLegendLabel = qobject_cast<QwtLegendLabel*>(pWidget)) {
+    pLegendLabel->setSpacing(6);
+  }
   return pWidget;
 }
 

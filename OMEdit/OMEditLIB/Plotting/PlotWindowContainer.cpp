@@ -49,6 +49,7 @@
 #include "PlotCurve.h"
 #include "Modeling/LibraryTreeWidget.h"
 #include "Util/StringHandler.h"
+#include "Util/Style.h"
 #include "qwt_text.h"
 
 #include <QFileInfo>
@@ -317,7 +318,7 @@ bool PlotWindowContainer::eventFilter(QObject *pObject, QEvent *pEvent)
   PlotWindow *pPlotWindow = qobject_cast<PlotWindow*>(pObject);
   if (pPlotWindow && isPlotWindow(pObject) && pEvent->type() == QEvent::Paint) {
     QPainter painter (pPlotWindow);
-    painter.setPen(Qt::gray);
+    painter.setPen(Style::borderColor());
     QRect rectangle = pPlotWindow->rect();
     rectangle.setWidth(pPlotWindow->rect().width() - 1);
     rectangle.setHeight(pPlotWindow->rect().height() - 1);
@@ -368,6 +369,7 @@ PlotWindow* PlotWindowContainer::addPlotWindow()
   try {
     PlotWindow *pPlotWindow = new PlotWindow(QStringList(), this, false, OptionsDialog::instance()->getGeneralSettingsPage()->getToolbarIconSizeSpinBox()->value());
     pPlotWindow->setPlotType(PlotWindow::PLOT);
+    pPlotWindow->getPlot()->setHint(tr("Run a model, then tick its variables to plot them here."));
     pPlotWindow->setWindowTitle(getUniqueName("Plot:"));
     pPlotWindow->setTitle("");
     pPlotWindow->setLegendPosition("top");
@@ -393,6 +395,12 @@ PlotWindow* PlotWindowContainer::addPlotWindow()
     pPlotWindow->show();
     if (maximize) {
       pPlotWindow->setWindowState(Qt::WindowMaximized);
+    }
+    // the empty plot would go up to 1000 otherwise, the axes are scaled again with the first curve
+    if (pPlottingPage->getAutoScaleCheckBox()->isChecked()) {
+      pPlotWindow->getPlot()->setAxisScale(QwtPlot::xBottom, 0, 1);
+      pPlotWindow->getPlot()->setAxisScale(QwtPlot::yLeft, 0, 1);
+      pPlotWindow->getPlot()->replot();
     }
     return pPlotWindow;
   }
@@ -624,7 +632,7 @@ void PlotWindowContainer::addDiagramWindow(ModelWidget *pModelWidget)
     pSubWindow = addSubWindow(mpDiagramWindow);
     addCloseActionsToSubWindowSystemMenu(pSubWindow);
     addRenameTabToSubWindowSystemMenu(pSubWindow);
-    pSubWindow->setWindowIcon(QIcon(":/Resources/icons/modeling.png"));
+    pSubWindow->setWindowIcon(QIcon(":/Resources/icons/nav-model.svg"));
   }
   mpDiagramWindow->show();
   if (maximize) {

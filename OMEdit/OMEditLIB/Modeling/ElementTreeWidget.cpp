@@ -685,6 +685,7 @@ ElementTreeView::ElementTreeView(ElementWidget *pElementWidget)
   : QTreeView(pElementWidget), mpElementWidget(pElementWidget)
 {
   setItemDelegate(new ItemDelegate(this));
+  setFrameShape(QFrame::NoFrame);
   setTextElideMode(Qt::ElideMiddle);
   setIndentation(Helper::treeIndentation);
   setUniformRowHeights(true);
@@ -832,6 +833,7 @@ ElementWidget::ElementWidget(QWidget *pParent)
 {
   // tree search filters
   mpTreeSearchFilters = new TreeSearchFilters(this);
+  mpTreeSearchFilters->setContentsMargins(8, 8, 8, 4);
   mpTreeSearchFilters->getFilterTextBox()->setPlaceholderText(Helper::filterElements);
   connect(mpTreeSearchFilters->getFilterTextBox(), &QLineEdit::returnPressed, this, &ElementWidget::filterElements);
   connect(mpTreeSearchFilters->getFilterTextBox(), &QLineEdit::textEdited, this, &ElementWidget::filterElements);
@@ -851,6 +853,7 @@ ElementWidget::ElementWidget(QWidget *pParent)
   // create the layout
   QGridLayout *pMainLayout = new QGridLayout;
   pMainLayout->setContentsMargins(0, 0, 0, 0);
+  pMainLayout->setSpacing(0);
   pMainLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
   pMainLayout->addWidget(mpTreeSearchFilters, 0, 0);
   pMainLayout->addWidget(mpElementTreeView, 2, 0);

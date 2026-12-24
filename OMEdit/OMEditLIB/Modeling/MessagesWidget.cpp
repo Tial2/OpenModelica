@@ -154,6 +154,7 @@ MessageWidget::MessageWidget(QWidget *pParent)
 {
   mMessageNumber = 1;
   mpMessagesTextBrowser = new QTextBrowser;
+  mpMessagesTextBrowser->setFrameShape(QFrame::NoFrame);
   mpMessagesTextBrowser->setOpenLinks(false);
   mpMessagesTextBrowser->setOpenExternalLinks(false);
   mpMessagesTextBrowser->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -369,6 +370,7 @@ void MessageWidget::clearThisTabMessages()
 {
   resetMessagesNumber();
   mpMessagesTextBrowser->clear();
+  MessagesWidget::instance()->updateTabTitles();
 }
 
 /*!
@@ -385,6 +387,7 @@ void MessageWidget::clearAllTabsMessages()
   MessagesWidget::instance()->getWarningMessageWidget()->getMessagesTextBrowser()->clear();
   MessagesWidget::instance()->getErrorMessageWidget()->resetMessagesNumber();
   MessagesWidget::instance()->getErrorMessageWidget()->getMessagesTextBrowser()->clear();
+  MessagesWidget::instance()->updateTabTitles();
 }
 
 /*!
@@ -492,6 +495,24 @@ void MessagesWidget::resetMessagesNumber()
   mpNotificationMessageWidget->resetMessagesNumber();
   mpWarningMessageWidget->resetMessagesNumber();
   mpErrorMessageWidget->resetMessagesNumber();
+  updateTabTitles();
+}
+
+/*!
+ * \brief MessagesWidget::updateTabTitles
+ * Shows the number of messages in the titles of the fixed tabs.
+ */
+void MessagesWidget::updateTabTitles()
+{
+  auto setTitle = [this](MessageWidget *pMessageWidget, const QString &title) {
+    const int count = pMessageWidget->getMessagesCount();
+    mpMessagesTabWidget->setTabText(mpMessagesTabWidget->indexOf(pMessageWidget),
+                                    count > 0 ? QString("%1 (%2)").arg(title).arg(count) : title);
+  };
+  setTitle(mpAllMessageWidget, tr("All"));
+  setTitle(mpNotificationMessageWidget, tr("Notifications"));
+  setTitle(mpWarningMessageWidget, tr("Warnings"));
+  setTitle(mpErrorMessageWidget, tr("Errors"));
 }
 
 /*!
@@ -695,15 +716,16 @@ void MessagesWidget::addGUIMessage(MessageItem messageItem)
       mpAllMessageWidget->addGUIMessage(messageItem);
       break;
   }
+  updateTabTitles();
   mpMessagesTabWidget->setCurrentWidget(mpAllMessageWidget);
   if (OptionsDialog::isCreated()) {
     if (!OptionsDialog::instance()->getMessagesPage()->getEnlargeMessageBrowserCheckBox()->isChecked()) {
-      emit messageAdded();
+      emit messageAdded(messageItem.getErrorType());
     } else {
       MainWindow::instance()->markMessagesTabWidgetChangedForNewMessage(messageItem.getErrorType());
     }
   } else { // this block is called when some message appear during the startup. See #11985.
-    emit messageAdded();
+    emit messageAdded(messageItem.getErrorType());
   }
 }
 

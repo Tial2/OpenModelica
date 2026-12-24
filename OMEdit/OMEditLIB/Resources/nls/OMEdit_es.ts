@@ -268,6 +268,238 @@
     </message>
 </context>
 <context>
+    <name>BlockLookDialog</name>
+    <message>
+        <source>Block Look</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n blocks</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Only changes how it is drawn. The model stays the same.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose picture...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only this block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only these blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every %1 block, in all models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every block of these types, in all models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use this look for</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back to normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normal colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose Picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BlockStyle</name>
+    <message>
+        <source>Modern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Black and white</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear symbols with a colour for each kind of physics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every block on its own rounded card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>White lines on a blue sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plain lines for papers and prints</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exactly as the library draws them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is not a picture that can be shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folder %1 could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The picture could not be copied to %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BlockStyleDialog</name>
+    <message>
+        <source>Block Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes how blocks and wires are drawn. Your models stay the same.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As in the library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Soft, one colour for each kind of physics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Same as the window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Squares</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flat colours instead of shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put each block on a card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shadow below the cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep names horizontal on rotated blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounded wire corners</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line thickness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Round corners</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Port size</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BreakpointDialog</name>
     <message>
         <source>Edit Breakpoint</source>
@@ -853,6 +1085,21 @@ The local copy and its synchronisation state are removed. Nothing in the cloud i
     </message>
     <message>
         <source>Preview:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CommandPalette</name>
+    <message>
+        <source>Search commands and blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matching command or block</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1626,11 +1873,7 @@ Select the models for which you want to discard the local translation flag and a
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Component</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Class</source>
+        <source>No parameters to edit.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3701,7 +3944,7 @@ A source-code only FMU is generated if no platform is selected.</source>
 <context>
     <name>FmuExportOutputWidget</name>
     <message>
-        <source>Cancel Compilation</source>
+        <source>Cancel compilation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4429,6 +4672,22 @@ You can choose between waiting longer or abort debugging.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Change Look...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gives the block its own colours or picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the simulated variables of the block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Create Connector</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4469,6 +4728,10 @@ You can choose between waiting longer or abort debugging.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Zoom to fit (F)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Error in class annotation %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4483,6 +4746,10 @@ Please check the Messages browser for error messages and possibly undo the lates
     </message>
     <message>
         <source>Select at least one component that is not a connector of &lt;b&gt;%1&lt;/b&gt;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag a block here, or double-click to search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5036,6 +5303,10 @@ Please check the Messages browser for error messages and possibly undo the lates
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Cancel simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Adds the system, e.g. FMI or TLM</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5397,10 +5668,6 @@ Please check the Messages browser for error messages and possibly undo the lates
     </message>
     <message>
         <source>Simulation Output</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel Simulation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6131,6 +6398,40 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
 </context>
 <context>
+    <name>LibraryGallery</name>
+    <message>
+        <source>Back to the package above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to show here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>LibraryTilesView</name>
+    <message>
+        <source>Show in library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LibraryTreeModel</name>
     <message>
         <source> while deleting </source>
@@ -6153,6 +6454,14 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
     <message>
         <source>Copy the class path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the class above the library tree</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6224,6 +6533,10 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Remove from favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Version: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6274,6 +6587,30 @@ Use Download... to fetch one, or point Server Executable at a server you already
 </context>
 <context>
     <name>LibraryWidget</name>
+    <message>
+        <source>Search blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Right-click a block to add it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the blocks as pictures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No blocks match your search.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Unable to load %1. See messages above for more details.</source>
         <translation type="unfinished"></translation>
@@ -6531,23 +6868,7 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Changes to welcome perspective (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changes to modeling perspective (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changes to plotting perspective (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Debugging</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changes to debugging perspective (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6587,6 +6908,22 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Home (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Debug (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6608,6 +6945,10 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
     <message>
         <source>Documentation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6660,6 +7001,10 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
     <message>
         <source>CRML Testsuite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6787,6 +7132,26 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search Commands and Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finds a command or a block by name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes the colours, lines and ports of the blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cascade Windows</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6819,7 +7184,15 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Instantiate Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6871,6 +7244,22 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Home</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Debug</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;CRML</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6879,7 +7268,31 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Navigation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model Switcher Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Check Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop time of the simulation in seconds. Clear it to use the time that is stored in the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes how the blocks look</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6892,6 +7305,14 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
     <message>
         <source>Run the debugger</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search commands and blocks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7111,10 +7532,6 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Data Reconciliation</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;New</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7180,10 +7597,6 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
     <message>
         <source>Simulation Toolbar</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>ModelSwitcher Toolbar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7449,6 +7862,22 @@ Continue?</source>
 <context>
     <name>ModelWidget</name>
     <message>
+        <source>Icon</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Diagram</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Documentation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7491,6 +7920,11 @@ Continue?</source>
 </context>
 <context>
     <name>ModelWidgetContainer</name>
+    <message>
+        <source>No model open.
+Press New to create one, or double-click a model in the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>save as</source>
         <translation type="unfinished"></translation>
@@ -8264,6 +8698,10 @@ Set the Python executable that has omuq installed in Tools &gt; Options &gt; OMS
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cloud Storage</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8354,6 +8792,10 @@ Set the Python executable that has omuq installed in Tools &gt; Options &gt; OMS
     </message>
     <message>
         <source>Select a plot window before saving a figure in a model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run a model, then tick its variables to plot them here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8516,6 +8958,82 @@ Set the value to 0 if you don&apos;t want any delay.</source>
     </message>
 </context>
 <context>
+    <name>PropertyInspector</name>
+    <message>
+        <source>No model open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a model to see its properties.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties are only available for Modelica models.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 items selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a single block to edit its parameters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double-click the shape to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a block to edit its parameters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The parameters of this block are not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Applied changes show up after you leave this block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read-only: this model belongs to a system library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read-only view.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Initial state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From: %1
+To: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double-click the transition to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ProxyCredentialsDialog</name>
     <message>
         <source>Proxy Authentication</source>
@@ -8547,10 +9065,6 @@ Set the value to 0 if you don&apos;t want any delay.</source>
 </context>
 <context>
     <name>QObject</name>
-    <message>
-        <source>Path</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message>
         <source>FMU Kind</source>
         <translation type="unfinished"></translation>
@@ -8732,7 +9246,23 @@ Set the value to 0 if you don&apos;t want any delay.</source>
 <context>
     <name>QuickInsertWidget</name>
     <message>
-        <source>Search models...</source>
+        <source>Type to find a block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up and Down to choose, Enter to add, Esc to close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No blocks match your search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blocks you add appear here</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -9020,14 +9550,6 @@ Set the value to 0 if you don&apos;t want any delay.</source>
 <context>
     <name>SimulationDialog</name>
     <message>
-        <source>Simulation Interval</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Integration</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Method:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9044,47 +9566,7 @@ Set the value to 0 if you don&apos;t want any delay.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Root Finding</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Activates the internal root finding procedure of methods: dassl, ida and cvode.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Restart After Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Initial Step Size:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Maximum Step Size:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Maximum Integration Order:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Number of Processors:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Build Only</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Number of Intervals:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Interval:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>C/C++ Compiler Flags (Optional):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9092,15 +9574,7 @@ Set the value to 0 if you don&apos;t want any delay.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Launch Animation</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Specifies the init file (_init.bin) of the generated simulation code.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Output Format:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9109,35 +9583,11 @@ If you want to change the output path then update the working directory in Optio
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Result File (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Variable Filter (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Variable Filter help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Ignore HideResult</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Equidistant Time Grid</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Store Variables at Events</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Model Setup File (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Interactive Simulation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9162,15 +9612,7 @@ Can cause high overhead but values will not be missed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Initialization Method (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Specifies the initialization method.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Equation System Initialization File (Optional):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9178,27 +9620,7 @@ Can cause high overhead but values will not be missed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Equation System Initialization Time (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Specifies a time for the initialization of the model.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clock (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Linear Solver (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Non Linear Solver (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Output Variables (Optional):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9206,15 +9628,203 @@ Can cause high overhead but values will not be missed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Enable All Warnings</source>
+        <source>Simulation time</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Single Precision</source>
+        <source>Number of intervals:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Protected Variables if not encrypted</source>
+        <source>Interval length:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Solver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integration options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Root finding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart after event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Initial step size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum step size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum integration order:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accuracy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C/C++ compiler flags (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of processors:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Launch transformational debugger</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Launch algorithmic debugger</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Launch animation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open with the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This is all most models need. The other tabs are optional.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Basics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Solver details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interactive simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiler</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiler and flags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model setup file (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Initialization method (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Equation system initialization file (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Equation system initialization time (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clock (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear solver (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nonlinear solver (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output variables (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CPU time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable all warnings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logging (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Additional simulation flags (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation flags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output format:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Single precision</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File name prefix (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result file (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Variable filter (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Protected variables if not encrypted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Equidistant time grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Store variables at events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show generated files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Launch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what is written to the model when you press the button below.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save to model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9238,7 +9848,7 @@ Can cause high overhead but values will not be missed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Logging (Optional)</source>
+        <source>Build</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9259,34 +9869,6 @@ Can cause high overhead but values will not be missed.</source>
     </message>
     <message>
         <source>Use 1 processor if you encounter problems during compilation.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Launch Transformational Debugger</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Launch Algorithmic Debugger</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>File Name Prefix (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show Generated Files</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>CPU Time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Additional Simulation Flags (Optional):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Simulation Flags</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9328,18 +9910,6 @@ Can cause high overhead but values will not be missed.</source>
 <context>
     <name>SimulationOutputWidget</name>
     <message>
-        <source>Cancel Compilation</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open Transformational Debugger</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open Output File</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Compilation</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9353,6 +9923,10 @@ Can cause high overhead but values will not be missed.</source>
     </message>
     <message>
         <source>Times</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel simulation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9409,6 +9983,18 @@ Can cause high overhead but values will not be missed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Cancel compilation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open transformational debugger</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open output file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Running interactive simulation of %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9447,10 +10033,6 @@ Can cause high overhead but values will not be missed.</source>
     </message>
     <message>
         <source>(none)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel Simulation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10057,10 +10639,6 @@ Variability: %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Simulation Time Unit</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Rewind</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10078,6 +10656,10 @@ Variability: %4</source>
     </message>
     <message>
         <source>Time:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation time</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10149,6 +10731,14 @@ Variability: %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search variables</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time unit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 not found in result file. Protected variables are only stored with &lt;b&gt;Simulation Setup-&gt;Output-&gt;Protected Variables if not encrypted&lt;/b&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10163,27 +10753,111 @@ Variability: %4</source>
 <context>
     <name>WelcomePageWidget</name>
     <message>
-        <source>Recent Files</source>
+        <source>Build, simulate and explore Modelica models.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No recent files found.</source>
+        <source>New model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Clear Recent Files</source>
+        <source>Start with an empty model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Latest News &amp; Events</source>
+        <source>Open file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>For more details visit our website &lt;u&gt;&lt;a href=&quot;http://www.openmodelica.org&quot;&gt;www.openmodelica.org&lt;/a&gt;&lt;/u&gt;</source>
+        <source>Open a model or library</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>System Libraries</source>
+        <source>Browse libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load system libraries and their examples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Get more Modelica libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chaotic circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed control</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signals and PI controller</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double pendulum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D mechanics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DC motor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical machine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Models you open appear here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files you open appear here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the OpenModelica website</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try an example</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading news...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10191,11 +10865,7 @@ Variability: %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Recent Models</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No recent models found.</source>
+        <source>No news right now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

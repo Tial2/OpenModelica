@@ -268,6 +268,237 @@
     </message>
 </context>
 <context>
+    <name>BlockLookDialog</name>
+    <message>
+        <source>Block Look</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n blocks</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Only changes how it is drawn. The model stays the same.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose picture...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only this block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only these blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every %1 block, in all models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every block of these types, in all models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use this look for</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back to normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normal colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">无</translation>
+    </message>
+    <message>
+        <source>Choose Picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BlockStyle</name>
+    <message>
+        <source>Modern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Black and white</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear symbols with a colour for each kind of physics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every block on its own rounded card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>White lines on a blue sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plain lines for papers and prints</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exactly as the library draws them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is not a picture that can be shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folder %1 could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The picture could not be copied to %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BlockStyleDialog</name>
+    <message>
+        <source>Block Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes how blocks and wires are drawn. Your models stay the same.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As in the library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Soft, one colour for each kind of physics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Same as the window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blueprint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Squares</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flat colours instead of shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put each block on a card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shadow below the cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep names horizontal on rotated blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounded wire corners</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line thickness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Round corners</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Port size</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BreakpointDialog</name>
     <message>
         <source>Edit Breakpoint</source>
@@ -854,6 +1085,21 @@ The local copy and its synchronisation state are removed. Nothing in the cloud i
     <message>
         <source>Preview:</source>
         <translation>预览：</translation>
+    </message>
+</context>
+<context>
+    <name>CommandPalette</name>
+    <message>
+        <source>Search commands and blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matching command or block</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1634,12 +1880,8 @@ Select the models for which you want to discard the local translation flag and a
         <translation>%1 - %2 - %3</translation>
     </message>
     <message>
-        <source>Component</source>
-        <translation>组件</translation>
-    </message>
-    <message>
-        <source>Class</source>
-        <translation>类</translation>
+        <source>No parameters to edit.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3710,7 +3952,7 @@ A source-code only FMU is generated if no platform is selected.</source>
 <context>
     <name>FmuExportOutputWidget</name>
     <message>
-        <source>Cancel Compilation</source>
+        <source>Cancel compilation</source>
         <translation>取消编译</translation>
     </message>
     <message>
@@ -4440,6 +4682,22 @@ You can choose between waiting longer or abort debugging.</source>
         <translation>垂直翻转项目</translation>
     </message>
     <message>
+        <source>Change Look...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gives the block its own colours or picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the simulated variables of the block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Create Connector</source>
         <translation>创建连接器</translation>
     </message>
@@ -4480,6 +4738,10 @@ You can choose between waiting longer or abort debugging.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Zoom to fit (F)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Error in class annotation %1</source>
         <translation>类注解错误 %1</translation>
     </message>
@@ -4495,6 +4757,10 @@ Please check the Messages browser for error messages and possibly undo the lates
     </message>
     <message>
         <source>Select at least one component that is not a connector of &lt;b&gt;%1&lt;/b&gt;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag a block here, or double-click to search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5048,6 +5314,10 @@ Please check the Messages browser for error messages and possibly undo the lates
         <translation>版本：</translation>
     </message>
     <message>
+        <source>Cancel simulation</source>
+        <translation>取消仿真</translation>
+    </message>
+    <message>
         <source>Adds the system, e.g. FMI or TLM</source>
         <translation>添加系统，例如 FMI 或者 TLM</translation>
     </message>
@@ -5410,10 +5680,6 @@ Please check the Messages browser for error messages and possibly undo the lates
     <message>
         <source>Simulation Output</source>
         <translation>仿真输出</translation>
-    </message>
-    <message>
-        <source>Cancel Simulation</source>
-        <translation>取消仿真</translation>
     </message>
     <message>
         <source>Animation File</source>
@@ -6145,6 +6411,40 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
 </context>
 <context>
+    <name>LibraryGallery</name>
+    <message>
+        <source>Back to the package above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to show here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>LibraryTilesView</name>
+    <message>
+        <source>Show in library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LibraryTreeModel</name>
     <message>
         <source> while deleting </source>
@@ -6168,6 +6468,14 @@ Use Download... to fetch one, or point Server Executable at a server you already
     <message>
         <source>Copy the class path</source>
         <translation>复制类路径</translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the class above the library tree</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Moves the class one level up</source>
@@ -6238,6 +6546,10 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>更新绑定信息</translation>
     </message>
     <message>
+        <source>Remove from favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Version: %1</source>
         <translation>版本：%1</translation>
     </message>
@@ -6288,6 +6600,30 @@ Use Download... to fetch one, or point Server Executable at a server you already
 </context>
 <context>
     <name>LibraryWidget</name>
+    <message>
+        <source>Search blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Right-click a block to add it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the blocks as pictures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No blocks match your search.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Unable to load %1. See messages above for more details.</source>
         <translation>无法加载 %1。详见上方消息。</translation>
@@ -6717,24 +7053,8 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>初始化</translation>
     </message>
     <message>
-        <source>Changes to welcome perspective (%1)</source>
-        <translation>切换到欢迎界面（%1）</translation>
-    </message>
-    <message>
-        <source>Changes to modeling perspective (%1)</source>
-        <translation>切换到建模界面（%1）</translation>
-    </message>
-    <message>
-        <source>Changes to plotting perspective (%1)</source>
-        <translation>切换到绘图界面（%1）</translation>
-    </message>
-    <message>
         <source>Debugging</source>
         <translation>调式</translation>
-    </message>
-    <message>
-        <source>Changes to debugging perspective (%1)</source>
-        <translation>转到调试视图 (%1)</translation>
     </message>
     <message>
         <source>Debugger CLI</source>
@@ -6761,6 +7081,22 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>消息</translation>
     </message>
     <message>
+        <source>Home (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Results (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Debug (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>查找</translation>
     </message>
@@ -6785,6 +7121,10 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>文档</translation>
     </message>
     <message>
+        <source>Properties</source>
+        <translation type="unfinished">属性</translation>
+    </message>
+    <message>
         <source>Translating model %1 as FMU</source>
         <translation>正在将模型 %1 转换为 FMU</translation>
     </message>
@@ -6807,6 +7147,10 @@ Use Download... to fetch one, or point Server Executable at a server you already
     <message>
         <source>CRML Testsuite</source>
         <translation>CRML 测试套件</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>新建</translation>
     </message>
     <message>
         <source>Load Encrypted Library</source>
@@ -6897,6 +7241,26 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>重复</translation>
     </message>
     <message>
+        <source>Search Commands and Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finds a command or a block by name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes the colours, lines and ports of the blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cascade Windows</source>
         <translation>堆叠窗口</translation>
     </message>
@@ -6929,8 +7293,16 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>在选项卡和子窗口间切换显示模式</translation>
     </message>
     <message>
+        <source>Check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Instantiates the Modelica model</source>
         <translation>实例化Modelica模型</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished">运行</translation>
     </message>
     <message>
         <source>Shows the list of archived simulations</source>
@@ -7121,10 +7493,6 @@ Use Download... to fetch one, or point Server Executable at a server you already
         <translation>仿真(&amp;S)</translation>
     </message>
     <message>
-        <source>&amp;Data Reconciliation</source>
-        <translation>数据协调(&amp;D)</translation>
-    </message>
-    <message>
         <source>&amp;CRML</source>
         <translation>CRML(&amp;C)</translation>
     </message>
@@ -7179,10 +7547,6 @@ Use Download... to fetch one, or point Server Executable at a server you already
     <message>
         <source>Simulation Toolbar</source>
         <translation>仿真工具栏</translation>
-    </message>
-    <message>
-        <source>ModelSwitcher Toolbar</source>
-        <translation>模型切换工具栏</translation>
     </message>
     <message>
         <source>Import</source>
@@ -7306,6 +7670,54 @@ Use Download... to fetch one, or point Server Executable at a server you already
     </message>
     <message>
         <source>Recent &amp;Models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation type="unfinished">模型</translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Debug</source>
+        <translation type="unfinished">调试</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model Switcher Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop time of the simulation in seconds. Clear it to use the time that is stored in the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation type="unfinished">格式</translation>
+    </message>
+    <message>
+        <source>Changes how the blocks look</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search commands and blocks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7462,6 +7874,22 @@ Continue?</source>
 <context>
     <name>ModelWidget</name>
     <message>
+        <source>Icon</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Diagram</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">文本</translation>
+    </message>
+    <message>
+        <source>Documentation</source>
+        <translation type="unfinished">文档</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>后退</translation>
     </message>
@@ -7504,6 +7932,11 @@ Continue?</source>
 </context>
 <context>
     <name>ModelWidgetContainer</name>
+    <message>
+        <source>No model open.
+Press New to create one, or double-click a model in the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>save as</source>
         <translation>另存为</translation>
@@ -8277,6 +8710,10 @@ Set the Python executable that has omuq installed in Tools &gt; Options &gt; OMS
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cloud Storage</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8367,6 +8804,10 @@ Set the Python executable that has omuq installed in Tools &gt; Options &gt; OMS
     </message>
     <message>
         <source>Select a plot window before saving a figure in a model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run a model, then tick its variables to plot them here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8530,6 +8971,82 @@ Set the value to 0 if you don&apos;t want any delay.</source>
     </message>
 </context>
 <context>
+    <name>PropertyInspector</name>
+    <message>
+        <source>No model open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a model to see its properties.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties are only available for Modelica models.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 items selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a single block to edit its parameters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double-click the shape to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a block to edit its parameters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The parameters of this block are not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Applied changes show up after you leave this block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read-only: this model belongs to a system library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read-only view.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Initial state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From: %1
+To: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double-click the transition to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ProxyCredentialsDialog</name>
     <message>
         <source>Proxy Authentication</source>
@@ -8561,10 +9078,6 @@ Set the value to 0 if you don&apos;t want any delay.</source>
 </context>
 <context>
     <name>QObject</name>
-    <message>
-        <source>Path</source>
-        <translation>路径</translation>
-    </message>
     <message>
         <source>FMU Kind</source>
         <translation>FMU类型</translation>
@@ -8748,7 +9261,23 @@ Set the value to 0 if you don&apos;t want any delay.</source>
 <context>
     <name>QuickInsertWidget</name>
     <message>
-        <source>Search models...</source>
+        <source>Type to find a block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up and Down to choose, Enter to add, Esc to close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No blocks match your search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blocks you add appear here</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -9036,14 +9565,6 @@ Set the value to 0 if you don&apos;t want any delay.</source>
 <context>
     <name>SimulationDialog</name>
     <message>
-        <source>Simulation Interval</source>
-        <translation>仿真间隔</translation>
-    </message>
-    <message>
-        <source>Integration</source>
-        <translation>积分</translation>
-    </message>
-    <message>
         <source>Method:</source>
         <translation>方法：</translation>
     </message>
@@ -9052,61 +9573,13 @@ Set the value to 0 if you don&apos;t want any delay.</source>
         <translation>误差：</translation>
     </message>
     <message>
-        <source>Number of Processors:</source>
-        <translation>处理器数量：</translation>
-    </message>
-    <message>
-        <source>Number of Intervals:</source>
-        <translation>间隔数量：</translation>
-    </message>
-    <message>
-        <source>Interval:</source>
-        <translation>间隔：</translation>
-    </message>
-    <message>
-        <source>C/C++ Compiler Flags (Optional):</source>
-        <translation>C/C++ 编译器选项（可选）：</translation>
-    </message>
-    <message>
         <source>Space separated list of C/C++ compiler flags</source>
         <translation>使用空格分隔 C/C++ 编译器选项</translation>
-    </message>
-    <message>
-        <source>Launch Animation</source>
-        <translation>启动动画</translation>
-    </message>
-    <message>
-        <source>Output Format:</source>
-        <translation>输出格式：</translation>
     </message>
     <message>
         <source>The name is used as a prefix for the output files. This is just a name not the path.
 If you want to change the output path then update the working directory in Options/Preferences.</source>
         <translation>这个名称用在输出文件前缀。该名称只是文件名称而不是路径。如果要修改输出文件路径，请在选项/偏好中设置工作位置。</translation>
-    </message>
-    <message>
-        <source>Result File (Optional):</source>
-        <translation>结果文件（可选）：</translation>
-    </message>
-    <message>
-        <source>Variable Filter (Optional):</source>
-        <translation>变量筛选（可选）：</translation>
-    </message>
-    <message>
-        <source>Equidistant Time Grid</source>
-        <translation>时间等距网格</translation>
-    </message>
-    <message>
-        <source>Store Variables at Events</source>
-        <translation>存储变量事件</translation>
-    </message>
-    <message>
-        <source>Model Setup File (Optional):</source>
-        <translation>模型配置文件（可选）：</translation>
-    </message>
-    <message>
-        <source>Interactive Simulation</source>
-        <translation>交互式仿真</translation>
     </message>
     <message>
         <source>Simulate with steps</source>
@@ -9131,60 +9604,20 @@ Can cause high overhead but values will not be missed.</source>
         <translation>在执行事件后激活积分方法的重新启动使用：dassl、ida</translation>
     </message>
     <message>
-        <source>Initialization Method (Optional):</source>
-        <translation>初始化方法（可选）：</translation>
-    </message>
-    <message>
         <source>Specifies the initialization method.</source>
         <translation>指定初始化方法。</translation>
-    </message>
-    <message>
-        <source>Equation System Initialization File (Optional):</source>
-        <translation>方程初始化文件（可选）：</translation>
     </message>
     <message>
         <source>Specifies an external file for the initialization of the model.</source>
         <translation>指定初始化方法为一外部文件。</translation>
     </message>
     <message>
-        <source>Equation System Initialization Time (Optional):</source>
-        <translation>方程初始化时间（可选）：</translation>
-    </message>
-    <message>
         <source>Specifies a time for the initialization of the model.</source>
         <translation>指定模型的方程初始化时间。</translation>
     </message>
     <message>
-        <source>Clock (Optional):</source>
-        <translation>时钟（可选）：</translation>
-    </message>
-    <message>
-        <source>Linear Solver (Optional):</source>
-        <translation>线性求解器（可选）：</translation>
-    </message>
-    <message>
-        <source>Non Linear Solver (Optional):</source>
-        <translation>非线性求解器（可选）：</translation>
-    </message>
-    <message>
-        <source>Output Variables (Optional):</source>
-        <translation>输出变量（可选）：</translation>
-    </message>
-    <message>
         <source>Comma separated list of variables. Output the variables at the end of the simulation to the standard output.</source>
         <translation>变量列表用逗号分割。仿真结束时输出变量到标准输出。</translation>
-    </message>
-    <message>
-        <source>Enable All Warnings</source>
-        <translation>启用全部警告</translation>
-    </message>
-    <message>
-        <source>Single Precision</source>
-        <translation>单精度</translation>
-    </message>
-    <message>
-        <source>Protected Variables if not encrypted</source>
-        <translation>受保护的变量（如果未加密）</translation>
     </message>
     <message>
         <source>Simulation of model &lt;b&gt;%1&lt;/b&gt; is already running. Please wait for it to finish or cancel it before running another simulation of the same model.</source>
@@ -9207,16 +9640,68 @@ Can cause high overhead but values will not be missed.</source>
         <translation>动画仅支持 mat 结果文件。</translation>
     </message>
     <message>
-        <source>Logging (Optional)</source>
-        <translation>日志（可选）</translation>
-    </message>
-    <message>
         <source>Space separated list of simulation flags e.g., -abortSlowSimulation -alarm=0</source>
         <translation>使用空格分隔仿真选项，例如  -abortSlowSimulation -alarm=0</translation>
     </message>
     <message>
         <source>Simulation flags help</source>
         <translation>仿真选项帮助</translation>
+    </message>
+    <message>
+        <source>Simulation flags</source>
+        <translation>仿真选项</translation>
+    </message>
+    <message>
+        <source>Output format:</source>
+        <translation>输出格式：</translation>
+    </message>
+    <message>
+        <source>Single precision</source>
+        <translation>单精度</translation>
+    </message>
+    <message>
+        <source>File name prefix (optional):</source>
+        <translation>文件名前缀（可选）：</translation>
+    </message>
+    <message>
+        <source>Result file (optional):</source>
+        <translation>结果文件（可选）：</translation>
+    </message>
+    <message>
+        <source>Variable filter (optional):</source>
+        <translation>变量筛选（可选）：</translation>
+    </message>
+    <message>
+        <source>Protected variables if not encrypted</source>
+        <translation>受保护的变量（如果未加密）</translation>
+    </message>
+    <message>
+        <source>Equidistant time grid</source>
+        <translation>时间等距网格</translation>
+    </message>
+    <message>
+        <source>Store variables at events</source>
+        <translation>存储变量事件</translation>
+    </message>
+    <message>
+        <source>Show generated files</source>
+        <translation>显示生成的文件</translation>
+    </message>
+    <message>
+        <source>Launch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what is written to the model when you press the button below.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save to model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished">运行</translation>
     </message>
     <message>
         <source>Translating %1.</source>
@@ -9231,56 +9716,168 @@ Can cause high overhead but values will not be missed.</source>
         <translation>集成帮助</translation>
     </message>
     <message>
+        <source>Simulation time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of intervals:</source>
+        <translation>间隔数量：</translation>
+    </message>
+    <message>
+        <source>Interval length:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Solver</source>
+        <translation type="unfinished">求解器</translation>
+    </message>
+    <message>
         <source>Jacobian:</source>
         <translation>雅可比：</translation>
     </message>
     <message>
-        <source>Root Finding</source>
+        <source>Integration options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Root finding</source>
         <translation>根查找</translation>
+    </message>
+    <message>
+        <source>Restart after event</source>
+        <translation>结束后重启</translation>
+    </message>
+    <message>
+        <source>Initial step size:</source>
+        <translation>初始化步长：</translation>
+    </message>
+    <message>
+        <source>Maximum step size:</source>
+        <translation>最大步长：</translation>
+    </message>
+    <message>
+        <source>Maximum integration order:</source>
+        <translation>最大积分秩：</translation>
+    </message>
+    <message>
+        <source>Accuracy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C/C++ compiler flags (optional):</source>
+        <translation>C/C++ 编译器选项（可选）：</translation>
+    </message>
+    <message>
+        <source>Number of processors:</source>
+        <translation>处理器数量：</translation>
+    </message>
+    <message>
+        <source>Build only</source>
+        <translation>只建立</translation>
+    </message>
+    <message>
+        <source>Launch transformational debugger</source>
+        <translation>启动转换调试器</translation>
+    </message>
+    <message>
+        <source>Launch algorithmic debugger</source>
+        <translation>启动算法调试器</translation>
+    </message>
+    <message>
+        <source>Launch animation</source>
+        <translation>启动动画</translation>
+    </message>
+    <message>
+        <source>Open with the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This is all most models need. The other tabs are optional.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Basics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Solver details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interactive simulation</source>
+        <translation>交互式仿真</translation>
+    </message>
+    <message>
+        <source>Compiler</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiler and flags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model setup file (optional):</source>
+        <translation>模型配置文件（可选）：</translation>
+    </message>
+    <message>
+        <source>Initialization method (optional):</source>
+        <translation>初始化方法（可选）：</translation>
+    </message>
+    <message>
+        <source>Equation system initialization file (optional):</source>
+        <translation>方程初始化文件（可选）：</translation>
+    </message>
+    <message>
+        <source>Equation system initialization time (optional):</source>
+        <translation>方程初始化时间（可选）：</translation>
+    </message>
+    <message>
+        <source>Clock (optional):</source>
+        <translation>时钟（可选）：</translation>
+    </message>
+    <message>
+        <source>Linear solver (optional):</source>
+        <translation>线性求解器（可选）：</translation>
+    </message>
+    <message>
+        <source>Nonlinear solver (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output variables (optional):</source>
+        <translation>输出变量（可选）：</translation>
+    </message>
+    <message>
+        <source>CPU time</source>
+        <translation>处理器时间</translation>
+    </message>
+    <message>
+        <source>Enable all warnings</source>
+        <translation>启用全部警告</translation>
+    </message>
+    <message>
+        <source>Logging (optional)</source>
+        <translation>日志（可选）</translation>
+    </message>
+    <message>
+        <source>Additional simulation flags (optional):</source>
+        <translation>附加仿真选项（可选）：</translation>
+    </message>
+    <message>
+        <source>Build</source>
+        <translation type="unfinished">构建</translation>
     </message>
     <message>
         <source>Activates the internal root finding procedure of methods: dassl, ida and cvode.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Restart After Event</source>
-        <translation>结束后重启</translation>
-    </message>
-    <message>
-        <source>Initial Step Size:</source>
-        <translation>初始化步长：</translation>
-    </message>
-    <message>
-        <source>Maximum Step Size:</source>
-        <translation>最大步长：</translation>
-    </message>
-    <message>
-        <source>Maximum Integration Order:</source>
-        <translation>最大积分秩：</translation>
-    </message>
-    <message>
         <source>Use 1 processor if you encounter problems during compilation.</source>
         <translation>如编译时遇到问题可采用1个处理器。</translation>
     </message>
     <message>
-        <source>Build Only</source>
-        <translation>只建立</translation>
-    </message>
-    <message>
-        <source>Launch Transformational Debugger</source>
-        <translation>启动转换调试器</translation>
-    </message>
-    <message>
-        <source>Launch Algorithmic Debugger</source>
-        <translation>启动算法调试器</translation>
-    </message>
-    <message>
         <source>Specifies the init file (_init.bin) of the generated simulation code.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>File Name Prefix (Optional):</source>
-        <translation>文件名前缀（可选）：</translation>
     </message>
     <message>
         <source>Variable Filter help</source>
@@ -9289,22 +9886,6 @@ Can cause high overhead but values will not be missed.</source>
     <message>
         <source>Ignore HideResult</source>
         <translation>忽略隐藏结果</translation>
-    </message>
-    <message>
-        <source>Show Generated Files</source>
-        <translation>显示生成的文件</translation>
-    </message>
-    <message>
-        <source>CPU Time</source>
-        <translation>处理器时间</translation>
-    </message>
-    <message>
-        <source>Additional Simulation Flags (Optional):</source>
-        <translation>附加仿真选项（可选）：</translation>
-    </message>
-    <message>
-        <source>Simulation Flags</source>
-        <translation>仿真选项</translation>
     </message>
     <message>
         <source>Linearize model at time = StopTime</source>
@@ -9345,18 +9926,6 @@ Can cause high overhead but values will not be missed.</source>
 <context>
     <name>SimulationOutputWidget</name>
     <message>
-        <source>Cancel Compilation</source>
-        <translation>取消编译</translation>
-    </message>
-    <message>
-        <source>Open Transformational Debugger</source>
-        <translation>打开转换调试器</translation>
-    </message>
-    <message>
-        <source>Open Output File</source>
-        <translation>打开输出文件</translation>
-    </message>
-    <message>
         <source>Compilation</source>
         <translation>编译</translation>
     </message>
@@ -9371,6 +9940,10 @@ Can cause high overhead but values will not be missed.</source>
     <message>
         <source>Times</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel simulation</source>
+        <translation>取消仿真</translation>
     </message>
     <message>
         <source>Post compiling %1.</source>
@@ -9427,6 +10000,18 @@ Can cause high overhead but values will not be missed.</source>
         <translation>正在编译 %1，请稍候。</translation>
     </message>
     <message>
+        <source>Cancel compilation</source>
+        <translation>取消编译</translation>
+    </message>
+    <message>
+        <source>Open transformational debugger</source>
+        <translation>打开转换调试器</translation>
+    </message>
+    <message>
+        <source>Open output file</source>
+        <translation>打开输出文件</translation>
+    </message>
+    <message>
         <source>Running interactive simulation of %1.</source>
         <translation>交互式仿真运行 %1。</translation>
     </message>
@@ -9467,10 +10052,6 @@ Can cause high overhead but values will not be missed.</source>
     <message>
         <source>(none)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel Simulation</source>
-        <translation type="unfinished">取消仿真</translation>
     </message>
     <message>
         <source>Simulation of %1 cancelled.</source>
@@ -10080,10 +10661,6 @@ Variability: %4</source>
         <translation>你必须选择一个类进行重新仿真。</translation>
     </message>
     <message>
-        <source>Simulation Time Unit</source>
-        <translation>仿真时间单位</translation>
-    </message>
-    <message>
         <source>Rewind</source>
         <translation>退回</translation>
     </message>
@@ -10102,6 +10679,10 @@ Variability: %4</source>
     <message>
         <source>Time:</source>
         <translation>时间：</translation>
+    </message>
+    <message>
+        <source>Simulation time</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Loading simulation result variables</source>
@@ -10172,6 +10753,14 @@ Variability: %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search variables</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time unit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 not found in result file. Protected variables are only stored with &lt;b&gt;Simulation Setup-&gt;Output-&gt;Protected Variables if not encrypted&lt;/b&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10186,39 +10775,119 @@ Variability: %4</source>
 <context>
     <name>WelcomePageWidget</name>
     <message>
-        <source>Recent Files</source>
+        <source>Build, simulate and explore Modelica models.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start with an empty model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a model or library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load system libraries and their examples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install library</source>
+        <translation>安装库</translation>
+    </message>
+    <message>
+        <source>Get more Modelica libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chaotic circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed control</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signals and PI controller</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double pendulum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D mechanics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DC motor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical machine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Models you open appear here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files you open appear here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent files</source>
         <translation>最近打开的文件</translation>
     </message>
     <message>
-        <source>No recent files found.</source>
-        <translation>没有最近打开文件。</translation>
+        <source>News</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Clear Recent Files</source>
-        <translation>清除最近打开文件</translation>
+        <source>Open the OpenModelica website</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Latest News &amp; Events</source>
-        <translation>最新动态与活动</translation>
+        <source>Try an example</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>For more details visit our website &lt;u&gt;&lt;a href=&quot;http://www.openmodelica.org&quot;&gt;www.openmodelica.org&lt;/a&gt;&lt;/u&gt;</source>
-        <translation>更多信息请浏览我们的网站 &lt;u&gt;&lt;a href=\&quot;http://www.openmodelica.org\&quot;&gt;www.openmodelica.org&lt;/a&gt;&lt;/u&gt;</translation>
+        <source>Copy path</source>
+        <translation>复制路径</translation>
     </message>
     <message>
-        <source>System Libraries</source>
-        <translation>系统库</translation>
+        <source>Loading news...</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No news without an internet connection.</source>
         <translation>抱歉，没有网络，没有新闻项。</translation>
     </message>
     <message>
-        <source>Recent Models</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No recent models found.</source>
+        <source>No news right now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

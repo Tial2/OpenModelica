@@ -41,6 +41,7 @@
 #define VARIABLESWIDGET_H
 
 #include "Simulation/SimulationOptions.h"
+#include "Modeling/ItemDelegate.h"
 #include "PlotWindow.h"
 #include "Animation/TimeManager.h"
 #include "omc_result.h"
@@ -156,6 +157,20 @@ struct ScalarVariable {
 };
 
 class VariablesTreeView;
+
+/*!
+ * \class VariablesItemDelegate
+ * \brief Highlights the plotted variables and aligns the values to the right.
+ */
+class VariablesItemDelegate : public ItemDelegate
+{
+  Q_OBJECT
+public:
+  explicit VariablesItemDelegate(QObject *pParent = 0);
+  void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+  QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+};
+
 class VariableTreeProxyModel : public QSortFilterProxyModel
 {
   Q_OBJECT
@@ -257,6 +272,8 @@ public:
   VariablesTreeView* getVariablesTreeView() {return mpVariablesTreeView;}
   void enableVisualizationControls(bool enable);
   void insertVariablesItemsToTree(QString fileName, QString filePath, QStringList variablesList, SimulationOptions simulationOptions);
+  bool hasVariables(const QString &className) const;
+  void showElementVariables(const QString &className, const QString &elementName);
   void variablesUpdated();
   void updateVariablesTreeHelper(QMdiSubWindow *pSubWindow);
   void readChangedVariables(VariablesTreeItem *pVariablesTreeItem, const QString &outputFileName, QMap<QString, QString> *variables);

@@ -40,6 +40,26 @@
 #include "CornerItem.h"
 #include "Element.h"
 #include "Modeling/Commands.h"
+#include "Util/Style.h"
+
+#include <QApplication>
+
+/*!
+ * \brief drawHandle
+ * Draws a square handle. The size is constant since the handles ignore the transformations of the view.
+ * \param painter
+ * \param rectangle - the bounding rectangle of the handle
+ * \param color
+ */
+static void drawHandle(QPainter *painter, const QRectF &rectangle, const QColor &color)
+{
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, false);
+  painter->setPen(QPen(color, 1));
+  painter->setBrush(Style::surfaceColor());
+  painter->drawRect(rectangle.adjusted(1, 1, -1, -1));
+  painter->restore();
+}
 
 /*!
   \class CornerItem
@@ -81,7 +101,7 @@ void CornerItem::initialize(qreal x, qreal y, int connectedPointIndex)
   setToolTip(Helper::clickAndDragToResize + QString::number(mConnectedPointIndex));
   setPos(x, y);
   setFlags(QGraphicsItem::ItemIgnoresTransformations | QGraphicsItem::ItemIsSelectable);
-  mRectangle = QRectF (-3, -3, 6, 6);
+  mRectangle = QRectF (-4, -4, 8, 8);
   mIsSystemLibrary = false;
   mIsElementMode = false;
   mIsInherited = false;
@@ -110,18 +130,12 @@ void CornerItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option
   Q_UNUSED(option);
   Q_UNUSED(widget);
 
-  if ((mpShapeAnnotation && mpShapeAnnotation->getGraphicsView()->isRenderingLibraryPixmap())) {
+  // the handles are only shown on the screen
+  if (mpShapeAnnotation && !mpShapeAnnotation->getGraphicsView()->isPaintingViewport()) {
     return;
   }
-  QPen pen;
-  if (mIsSystemLibrary || mIsElementMode || mIsInherited || mIsOMSConnector) {
-    pen.setColor(Qt::darkRed);
-  } else {
-    pen.setColor(Qt::red);
-  }
-  painter->setPen(pen);
-  painter->setBrush(pen.color());
-  painter->drawRect(mRectangle);
+  const bool isReadOnly = mIsSystemLibrary || mIsElementMode || mIsInherited || mIsOMSConnector;
+  drawHandle(painter, mRectangle, isReadOnly ? Style::textMutedColor() : Style::accentColor());
 }
 
 /*!
@@ -198,7 +212,7 @@ void CornerItem::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 
 /*!
   \class ResizerItem
-  \brief Represents a red rectangle box around the Component.
+  \brief Represents a square resize handle at a corner of the Component.
   */
 /*!
   \param pComponent - pointer to Component.
@@ -211,13 +225,13 @@ ResizerItem::ResizerItem(Element *pComponent)
   setCursor(Qt::ArrowCursor);
   setToolTip(Helper::clickAndDragToResize);
   mpComponent = pComponent;
-  mActivePen = QPen(Qt::red);
+  mActivePen = QPen(Style::accentColor());
   mActivePen.setCosmetic(true);
-  mInheritedActivePen = QPen(Qt::darkRed);
+  mInheritedActivePen = QPen(Style::textMutedColor());
   mInheritedActivePen.setCosmetic(true);
   mPassivePen = QPen(Qt::transparent);
   mPassivePen.setCosmetic(true);
-  mRectangle = QRectF (-3, -3, 6, 6);
+  mRectangle = QRectF (-4, -4, 8, 8);
   mPen = mPassivePen;
 }
 
@@ -252,6 +266,14 @@ void ResizerItem::setActive()
     mPen = mInheritedActivePen;
   } else {
     mPen = mActivePen;
+  }
+  // the signals are blocked when the element can't be resized. The view is flipped vertically.
+  if (signalsBlocked()) {
+    setCursor(Qt::ArrowCursor);
+  } else if (mResizeposition == ResizerItem::BottomLeft || mResizeposition == ResizerItem::TopRight) {
+    setCursor(Qt::SizeBDiagCursor);
+  } else {
+    setCursor(Qt::SizeFDiagCursor);
   }
   setToolTip(Helper::clickAndDragToResize);
   setVisible(true);
@@ -289,12 +311,11 @@ void ResizerItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *optio
 {
   Q_UNUSED(option);
   Q_UNUSED(widget);
-  if (mpComponent->getGraphicsView()->isRenderingLibraryPixmap()) {
+  // the handles are only shown on the screen
+  if (!mpComponent->getGraphicsView()->isPaintingViewport() || mPen.color().alpha() == 0) {
     return;
   }
-  painter->setPen(mPen);
-  painter->setBrush(mPen.color());
-  painter->drawRect(mRectangle);
+  drawHandle(painter, mRectangle, mPen.color());
 }
 
 /*!
@@ -316,7 +337,8 @@ void ResizerItem::mousePressEvent(QGraphicsSceneMouseEvent *event)
   if (event->button() == Qt::LeftButton && !mpComponent->getGraphicsView()->isVisualizationView()) {
     emit resizerItemPressed(this);
     mIsPressed = true;
-    mResizerItemOldPosition = event->scenePos();
+    mPressScreenPosition = event->screenPos();
+    mIsDragged = false;
   }
   QGraphicsItem::mousePressEvent(event);
 }
@@ -330,6 +352,11 @@ void ResizerItem::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 {
   // indicates that user is dragging the resizer item
   if (mIsPressed) {
+    // a small twitch of the mouse during a click must not resize the item
+    if (!mIsDragged && (event->screenPos() - mPressScreenPosition).manhattanLength() < QApplication::startDragDistance() / 2) {
+      return;
+    }
+    mIsDragged = true;
     QPointF positionDifference = mpComponent->getGraphicsView()->movePointByGrid(event->scenePos() - scenePos());
     emit resizerItemMoved(scenePos() + positionDifference);
   }
@@ -347,7 +374,7 @@ void ResizerItem::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
   if (event->button() == Qt::LeftButton && !mpComponent->getGraphicsView()->isVisualizationView()) {
     mIsPressed = false;
     emit resizerItemReleased();
-    if (mResizerItemOldPosition != mpComponent->getGraphicsView()->snapPointToGrid(event->scenePos())) {
+    if (mIsDragged) {
       emit resizerItemPositionChanged();
     }
   }
@@ -384,9 +411,9 @@ OriginItem::OriginItem(ShapeAnnotation *pShapeAnnotation)
 void OriginItem::initialize()
 {
   setZValue(4000);
-  mActivePen = QPen(Qt::red, 2);
+  mActivePen = QPen(Style::accentColor(), 2);
   mActivePen.setCosmetic(true);
-  mInheritedActivePen = QPen(Qt::darkRed, 2);
+  mInheritedActivePen = QPen(Style::textMutedColor(), 2);
   mInheritedActivePen.setCosmetic(true);
   mPassivePen = QPen(Qt::transparent, 2);
   mPassivePen.setCosmetic(true);
@@ -434,8 +461,9 @@ void OriginItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option
 {
   Q_UNUSED(option);
   Q_UNUSED(widget);
-  if ((mpShapeAnnotation && mpShapeAnnotation->getGraphicsView() && mpShapeAnnotation->getGraphicsView()->isRenderingLibraryPixmap())
-      || (mpComponent && mpComponent->getGraphicsView() && mpComponent->getGraphicsView()->isRenderingLibraryPixmap())) {
+  // the origin is only shown on the screen
+  if ((mpShapeAnnotation && mpShapeAnnotation->getGraphicsView() && !mpShapeAnnotation->getGraphicsView()->isPaintingViewport())
+      || (mpComponent && mpComponent->getGraphicsView() && !mpComponent->getGraphicsView()->isPaintingViewport())) {
     return;
   }
   painter->setRenderHint(QPainter::Antialiasing);

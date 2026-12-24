@@ -40,6 +40,7 @@
 #include "MainWindow.h"
 #include "Plotting/PlotWindowContainer.h"
 #include "Modeling/ModelWidgetContainer.h"
+#include "Modeling/WelcomePageWidget.h"
 #include "Options/OptionsDialog.h"
 #include "Modeling/MessagesWidget.h"
 #include "Cloud/CloudTypes.h"
@@ -64,9 +65,12 @@
 #include "Modeling/ClassDiagramWidget.h"
 #include "Plotting/VariablesWidget.h"
 #include "Search/SearchWidget.h"
+#include "Util/CommandPalette.h"
 #include "Util/Helper.h"
 #include "Util/NavigationManager.h"
 #include "Util/NavigationManagerView.h"
+#include "Util/Style.h"
+#include "Element/PropertyInspector.h"
 #include "Simulation/ArchivedSimulationsWidget.h"
 #include "Simulation/SimulationOutputWidget.h"
 #include "CRML/CRMLTranslatorOutputWidget.h"
@@ -78,6 +82,7 @@
 #include "TransformationalDebugger/TransformationsWidget.h"
 #include "Options/NotificationsDialog.h"
 #include "Simulation/SimulationDialog.h"
+#include "Modeling/BlockStyleDialog.h"
 #include "FMI/FMUExportDialog.h"
 #include "FMI/ImportFMUDialog.h"
 #include "FMI/ImportFMUModelDescriptionDialog.h"
@@ -96,13 +101,20 @@
 #endif
 #include "LSP/ModelicaLSPClient.h"
 #include <QtSvg/QSvgGenerator>
+#include <QButtonGroup>
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QFrame>
+#include <QLineEdit>
+#include <QRegularExpressionValidator>
 #include <QHeaderView>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPushButton>
 #include <QStandardPaths>
+#include <QToolBar>
 #include <QUrl>
 #include <QDir>
 #include <QFileInfo>
@@ -142,6 +154,36 @@ public:
     return QObject::eventFilter(pObject, pEvent);
   }
 };
+
+/*!
+ * \brief mainWindowStateVersion
+ * Version of the layout of docks and toolbars. Raise it when the default layout changes so much
+ * that a layout saved by an older OMEdit would look broken; such a state is then ignored.
+ */
+const int mainWindowStateVersion = 1;
+
+/*!
+ * \brief runButtonIcon
+ * A play triangle that is readable on the filled Run button.
+ * \return
+ */
+QIcon runButtonIcon()
+{
+  QIcon icon;
+  const QList<QPair<QIcon::Mode, QColor> > modes = {{QIcon::Normal, Style::onAccentColor()}, {QIcon::Disabled, Style::textDisabledColor()}};
+  for (const QPair<QIcon::Mode, QColor> &mode : modes) {
+    QPixmap pixmap(64, 64);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(mode.second);
+    painter.drawPolygon(QPolygonF() << QPointF(16, 8) << QPointF(54, 32) << QPointF(16, 56));
+    painter.end();
+    icon.addPixmap(pixmap, mode.first);
+  }
+  return icon;
+}
 }
 
 namespace ToolBars {
@@ -390,7 +432,14 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   mpMessagesDockWidget->setWidget(MessagesWidget::instance());
   addDockWidget(Qt::BottomDockWidgetArea, mpMessagesDockWidget);
   mpMessagesDockWidget->hide();
-  connect(MessagesWidget::instance(), &MessagesWidget::messageAdded, this, &MainWindow::showMessageBrowser);
+  connect(MessagesWidget::instance(), &MessagesWidget::messageAdded, this, [this](StringHandler::OpenModelicaErrors errorType) {
+    // the panel only opens by itself if there is something to act on
+    if (errorType == StringHandler::Notification) {
+      markMessagesTabWidgetChangedForNewMessage(errorType);
+    } else {
+      showMessageBrowser();
+    }
+  });
   // Create the OMCProxy object.
   mpOMCProxy = new OMCProxy(threadData, this);
   if (getExitApplicationStatus()) {
@@ -430,30 +479,31 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   // Position Label
   mpPositionLabel = new Label;
   mpPositionLabel->setMinimumWidth(75);
-  // create the perspective tabs
-  mpPerspectiveTabbar = new QTabBar;
+  // create the perspective tabs. The tab bar is never shown, it holds the active perspective. The user sees the navigation rail.
+  mpPerspectiveTabbar = new QTabBar(this);
+  mpPerspectiveTabbar->hide();
   mpPerspectiveTabbar->setDocumentMode(true);
   mpPerspectiveTabbar->setShape(QTabBar::RoundedSouth);
   // welcome perspective
   mpPerspectiveTabbar->addTab(QIcon(":/Resources/icons/omedit.png"), tr("Welcome"));
   QShortcut *pWelcomeShortcut = new QShortcut(QKeySequence("Ctrl+f1"), this);
   connect(pWelcomeShortcut, &QShortcut::activated, this, &MainWindow::switchToWelcomePerspectiveSlot);
-  mpPerspectiveTabbar->setTabToolTip(0, tr("Changes to welcome perspective (%1)").arg(pWelcomeShortcut->key().toString()));
+  mpPerspectiveTabbar->setTabToolTip(0, tr("Home (%1)").arg(pWelcomeShortcut->key().toString()));
   // modeling perspective
   mpPerspectiveTabbar->addTab(QIcon(":/Resources/icons/modeling.png"), tr("Modeling"));
   QShortcut *pModelingShortcut = new QShortcut(QKeySequence("Ctrl+f2"), this);
   connect(pModelingShortcut, &QShortcut::activated, this, &MainWindow::switchToModelingPerspectiveSlot);
-  mpPerspectiveTabbar->setTabToolTip(1, tr("Changes to modeling perspective (%1)").arg(pModelingShortcut->key().toString()));
+  mpPerspectiveTabbar->setTabToolTip(1, tr("Model (%1)").arg(pModelingShortcut->key().toString()));
   // plotting perspective
   mpPerspectiveTabbar->addTab(QIcon(":/Resources/icons/omplot.png"), tr("Plotting"));
   QShortcut *pPlottingShortcut = new QShortcut(QKeySequence("Ctrl+f3"), this);
   connect(pPlottingShortcut, &QShortcut::activated, this, &MainWindow::switchToPlottingPerspectiveSlot);
-  mpPerspectiveTabbar->setTabToolTip(2, tr("Changes to plotting perspective (%1)").arg(pPlottingShortcut->key().toString()));
+  mpPerspectiveTabbar->setTabToolTip(2, tr("Results (%1)").arg(pPlottingShortcut->key().toString()));
   // algorithmic debugging perspective
   mpPerspectiveTabbar->addTab(QIcon(":/Resources/icons/debugger.svg"), tr("Debugging"));
   QShortcut *pAlgorithmicDebuggingShortcut = new QShortcut(QKeySequence("Ctrl+f5"), this);
   connect(pAlgorithmicDebuggingShortcut, &QShortcut::activated, this, &MainWindow::switchToAlgorithmicDebuggingPerspectiveSlot);
-  mpPerspectiveTabbar->setTabToolTip(3, tr("Changes to debugging perspective (%1)").arg(pAlgorithmicDebuggingShortcut->key().toString()));
+  mpPerspectiveTabbar->setTabToolTip(3, tr("Debug (%1)").arg(pAlgorithmicDebuggingShortcut->key().toString()));
   // change the perspective when perspective tab bar selection is changed
   connect(mpPerspectiveTabbar, &QTabBar::currentChanged, this, &MainWindow::perspectiveTabChanged);
   // Create an object of StatusBar
@@ -464,7 +514,6 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   mpStatusBar->addPermanentWidget(mpProgressBar);
   mpStatusBar->addPermanentWidget(mpCancelOperationButton);
   mpStatusBar->addPermanentWidget(mpPositionLabel);
-  mpStatusBar->addPermanentWidget(mpPerspectiveTabbar);
   // set status bar for MainWindow
   setStatusBar(mpStatusBar);
   // Create an object of LibraryWidget
@@ -500,6 +549,9 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   mpElementDockWidget->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
   mpElementDockWidget->setWidget(mpElementWidget);
   addDockWidget(Qt::LeftDockWidgetArea, mpElementDockWidget);
+  // Elements is a tab behind Libraries
+  tabifyDockWidget(mpLibraryDockWidget, mpElementDockWidget);
+  mpLibraryDockWidget->raise();
   // Create an object of FindUsageWidget.
   FindUsageWidget::create();
   // Create FindUsageDockWidget dock
@@ -588,6 +640,26 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   mpVariablesDockWidget->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
   addDockWidget(Qt::RightDockWidgetArea, mpVariablesDockWidget);
   mpVariablesDockWidget->setWidget(mpVariablesWidget);
+  // Create an object of PropertyInspector
+  mpPropertyInspector = new PropertyInspector(this);
+  mpPropertyInspectorTimer = new QTimer(this);
+  mpPropertyInspectorTimer->setSingleShot(true);
+  mpPropertyInspectorTimer->setInterval(0);
+  connect(mpPropertyInspectorTimer, &QTimer::timeout, this, [this]() {
+    if (mpPropertyInspector && mpModelWidgetContainer) {
+      mpPropertyInspector->setModelWidget(mpModelWidgetContainer->getCurrentModelWidget());
+    }
+  });
+  // Create the properties dock
+  mpPropertiesDockWidget = new QDockWidget(tr("Properties"), this);
+  mpPropertiesDockWidget->setObjectName("Properties");
+  mpPropertiesDockWidget->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+  mpPropertiesDockWidget->setWidget(mpPropertyInspector);
+  addDockWidget(Qt::RightDockWidgetArea, mpPropertiesDockWidget);
+  // Documentation and Variables are tabs behind Properties
+  tabifyDockWidget(mpPropertiesDockWidget, mpDocumentationDockWidget);
+  tabifyDockWidget(mpPropertiesDockWidget, mpVariablesDockWidget);
+  mpPropertiesDockWidget->raise();
   // set the corners for the dock widgets
   setCorner(Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
   setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
@@ -621,6 +693,7 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   mpCentralStackedWidget->addWidget(mpWelcomePageWidget);
   mpCentralStackedWidget->addWidget(mpModelWidgetContainer);
   mpCentralStackedWidget->addWidget(mpPlotWindowContainer);
+  connect(mpPlotWindowContainer, &PlotWindowContainer::subWindowActivated, this, &MainWindow::updatePlottingViewToolBar);
   // central widget layout
   QVBoxLayout *pCentralWidgetLayout = new QVBoxLayout;
   pCentralWidgetLayout->setSpacing(0);
@@ -650,7 +723,7 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   QTabBar::ButtonPosition closeSide = (QTabBar::ButtonPosition)style()->styleHint(QStyle::SH_TabBar_CloseButtonPosition, 0, mpMessagesTabWidget);
   MessagesTabWidget *pMessagesTabWidget = MessagesWidget::instance()->getMessagesTabWidget();
   for (int i = 0; i < pMessagesTabWidget->count(); ++i) {
-    createMessageTab(pMessagesTabWidget->tabText(i), true);
+    createMessageTab(pMessagesTabWidget->tabText(i).section(" (", 0, 0), true);
     QWidget *pTabButtonWidget = mpMessagesTabWidget->tabBar()->tabButton(i, closeSide);
     if (pTabButtonWidget) {
       pTabButtonWidget->deleteLater();
@@ -663,14 +736,26 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   // restore OMEdit widgets state
   QSettings *pSettings = Utilities::getApplicationSettings();
   if (OptionsDialog::instance()->getGeneralSettingsPage()->getPreserveUserCustomizations()) {
-    bool restoreMessagesWidget = !MessagesWidget::instance()->getAllMessageWidget()->getMessagesTextBrowser()->toPlainText().isEmpty();
+    // notifications stay in the message tabs so that the start page is free
+    bool restoreMessagesWidget = !MessagesWidget::instance()->getWarningMessageWidget()->getMessagesTextBrowser()->toPlainText().isEmpty()
+                                 || !MessagesWidget::instance()->getErrorMessageWidget()->getMessagesTextBrowser()->toPlainText().isEmpty();
     mRestoringState = true;
     /* With qt6 we need to call restoreState before restoreGeometry otherwise OMEdit crash on startup.
      * Don't know why this is happening.
      * The example in Qt docs calls restoreGeometry first.
      */
-    restoreState(pSettings->value("application/windowState").toByteArray());
+    // a state saved by an OMEdit with another default layout has a different version and is ignored.
+    if (restoreState(pSettings->value("application/windowState").toByteArray(), mainWindowStateVersion)) {
+      mUseDefaultPropertiesWidth = false;
+      mUseDefaultMessagesHeight = false;
+      mShowPropertiesInModelingPerspective = pSettings->value("application/propertiesVisible", true).toBool();
+    }
     restoreGeometry(pSettings->value("application/geometry").toByteArray());
+    // the navigation rail always stays visible at the left edge
+    if (toolBarArea(mpNavigationToolBar) != Qt::LeftToolBarArea) {
+      addToolBar(Qt::LeftToolBarArea, mpNavigationToolBar);
+    }
+    mpNavigationToolBar->show();
     mRestoringState = false;
 #if !defined(__EMSCRIPTEN__)
     pSettings->beginGroup("algorithmicDebugger");
@@ -688,7 +773,16 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
       }
     }
   }
+  if (mUseDefaultPropertiesWidth) {
+    // no saved layout. The dock widgets have their final size after the window is shown.
+    QTimer::singleShot(0, this, [this]() {
+      resizeDocks({mpLibraryDockWidget}, {280}, Qt::Horizontal);
+    });
+  }
   switchToWelcomePerspective();
+  // Documentation and Variables share the place of Properties, bring them to the front when they are shown
+  raiseDockWidgetWhenShown(mpDocumentationDockWidget);
+  raiseDockWidgetWhenShown(mpVariablesDockWidget);
   // read last Open Directory location
   if (pSettings->contains("lastOpenDirectory")) {
     StringHandler::setLastOpenDirectory(pSettings->value("lastOpenDirectory").toString());
@@ -834,6 +928,7 @@ void MainWindow::showModelingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpOMSimulatorToolbar, ToolBars::OMSimulatorToolBar, false);
   }
   pSettings->endGroup();
+  updateCommandSearchButton();
 }
 
 /*!
@@ -886,6 +981,7 @@ void MainWindow::showDebuggingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpOMSimulatorToolbar, ToolBars::OMSimulatorToolBar, false);
   }
   pSettings->endGroup();
+  updateCommandSearchButton();
 }
 
 /*!
@@ -1096,6 +1192,8 @@ int MainWindow::askForExit()
 void MainWindow::beforeClosingMainWindow()
 {
   mpAutoSaveTimer->stop();
+  // before the top level windows are closed, the Properties window can be one of them
+  rememberPropertiesVisibility();
   // Add the models currently open in the model view to the recent models list
   // so that they can be reopened from the recent models list in the next session.
   if (mpModelWidgetContainer) {
@@ -1114,6 +1212,11 @@ void MainWindow::beforeClosingMainWindow()
     }
     pWidget->close();
   }
+  // the inspector must not look at a ModelWidget while they are being deleted
+  mpPropertyInspectorTimer->stop();
+  mpPropertyInspector->setModelWidget(0);
+  delete mpPropertyInspector;
+  mpPropertyInspector = nullptr;
   mpOMCProxy->quitOMC();
   delete mpOMCProxy;
   // delete the OMSProxy object
@@ -1172,7 +1275,7 @@ void MainWindow::beforeClosingMainWindow()
 #endif
   /* save OMEdit MainWindow geometry state */
   pSettings->setValue("application/geometry", saveGeometry());
-  pSettings->setValue("application/windowState", saveState());
+  pSettings->setValue("application/windowState", saveState(mainWindowStateVersion));
   // save last Open Directory location
   pSettings->setValue("lastOpenDirectory", StringHandler::getLastOpenDirectory());
   // save the grid lines
@@ -2333,6 +2436,10 @@ void MainWindow::writeNewApiProfiling(const QString &str)
  */
 void MainWindow::markMessagesTabWidgetChangedForNewMessage(StringHandler::OpenModelicaErrors errorType)
 {
+  // messages can arrive before the tabs exist
+  if (!mpMessagesTabWidget) {
+    return;
+  }
   MessageTab *pMessageTab = 0;
   switch (errorType) {
     case StringHandler::Notification:
@@ -2417,6 +2524,10 @@ void MainWindow::switchToTabbedMode(QMdiArea *pMdiArea)
 void MainWindow::showMessageBrowser()
 {
   mpMessagesDockWidget->show();
+  if (mUseDefaultMessagesHeight) {
+    mUseDefaultMessagesHeight = false;
+    resizeDocks({mpMessagesDockWidget}, {190}, Qt::Vertical);
+  }
   // In case user has tabbed the dock widgets then make Message Browser active.
   QList<QDockWidget*> tabifiedDockWidgetsList = tabifiedDockWidgets(mpMessagesDockWidget);
   if (tabifiedDockWidgetsList.size() > 0) {
@@ -2975,6 +3086,63 @@ void MainWindow::redo()
   } else if (pModelWidget && pModelWidget->getEditor() && pModelWidget->getEditor()->isVisible()
              && pModelWidget->getEditor()->getPlainTextEdit()->document()->isRedoAvailable()) {
     pModelWidget->getEditor()->getPlainTextEdit()->document()->redo();
+  }
+}
+
+/*!
+ * \brief MainWindow::updateBlockStyleMenu
+ * Checks the preset that is used. Nothing is checked for a custom style.
+ */
+void MainWindow::updateBlockStyleMenu()
+{
+  foreach (QAction *pAction, mpBlockStyleMenu->actions()) {
+    if (pAction->actionGroup()) {
+      pAction->actionGroup()->setExclusionPolicy(QActionGroup::ExclusionPolicy::ExclusiveOptional);
+      pAction->setChecked(pAction->data().toString() == BlockStyle::instance()->settings().mPreset);
+    }
+  }
+}
+
+/*!
+ * \brief MainWindow::showBlockStyleDialog
+ */
+void MainWindow::showBlockStyleDialog()
+{
+  BlockStyleDialog blockStyleDialog(this);
+  blockStyleDialog.exec();
+}
+
+/*!
+ * \brief MainWindow::updateStopTime
+ * Shows the stop time that the current model is simulated with.
+ */
+void MainWindow::updateStopTime()
+{
+  if (!mpStopTimeLineEdit) {
+    return;
+  }
+  ModelWidget *pModelWidget = mpModelWidgetContainer->getCurrentModelWidget();
+  LibraryTreeItem *pLibraryTreeItem = pModelWidget ? pModelWidget->getLibraryTreeItem() : nullptr;
+  const bool enabled = pLibraryTreeItem && pLibraryTreeItem->isModelica() && pLibraryTreeItem->isSimulationAllowed();
+  mpStopTimeLineEdit->setEnabled(enabled);
+  if (enabled) {
+    mpStopTimeLineEdit->setText(getSimulationDialog()->getStopTime(pLibraryTreeItem));
+  } else {
+    mpStopTimeLineEdit->clear();
+  }
+}
+
+/*!
+ * \brief MainWindow::stopTimeEdited
+ * Uses the stop time for the next simulations of the current model.
+ */
+void MainWindow::stopTimeEdited()
+{
+  ModelWidget *pModelWidget = mpModelWidgetContainer->getCurrentModelWidget();
+  if (pModelWidget && mpStopTimeLineEdit->isEnabled() && mpStopTimeLineEdit->hasAcceptableInput()
+      && mpStopTimeLineEdit->text() != getSimulationDialog()->getStopTime(pModelWidget->getLibraryTreeItem())) {
+    getSimulationDialog()->setStopTime(pModelWidget->getLibraryTreeItem(), mpStopTimeLineEdit->text());
+    updateStopTime();
   }
 }
 
@@ -4133,9 +4301,15 @@ void MainWindow::openRecentModelWidget()
   }
 }
 
+/*!
+ * \brief MainWindow::updateModelSwitcherMenu
+ * Slot activated when a ModelWidget is activated or closed.\n
+ * Updates the model switcher and the Properties window.
+ * \param pActivatedWindow
+ */
 void MainWindow::updateModelSwitcherMenu(QMdiSubWindow *pActivatedWindow)
 {
-  Q_UNUSED(pActivatedWindow);
+  updatePropertyInspector(pActivatedWindow);
   // get list of opened Model Widgets
   QList<QMdiSubWindow*> subWindowsList = mpModelWidgetContainer->subWindowList(QMdiArea::ActivationHistoryOrder);
   // remove the current active ModelWidget from the list.
@@ -4166,6 +4340,176 @@ void MainWindow::updateModelSwitcherMenu(QMdiSubWindow *pActivatedWindow)
   for (j = numRecentModels ; j < MaxRecentModels ; j++) {
     mpModelSwitcherActions[j]->setVisible(false);
   }
+}
+
+/*!
+ * \brief MainWindow::updatePropertyInspector
+ * Shows the active model in the Properties window.
+ * \param pActivatedWindow - 0 when no window is active, e.g., while a window is being closed.
+ */
+void MainWindow::updatePropertyInspector(QMdiSubWindow *pActivatedWindow)
+{
+  if (!mpPropertyInspector) {
+    return;
+  }
+  ModelWidget *pModelWidget = pActivatedWindow ? qobject_cast<ModelWidget*>(pActivatedWindow->widget()) : 0;
+  if (pModelWidget || !mpModelWidgetContainer || !mpModelWidgetContainer->getCurrentModelWidget()) {
+    mpPropertyInspectorTimer->stop();
+    mpPropertyInspector->setModelWidget(pModelWidget);
+  } else {
+    // the window that is being closed can still be in the list of windows so look at the list once it is gone.
+    mpPropertyInspectorTimer->start();
+  }
+}
+
+/*!
+ * \brief MainWindow::raiseDockWidgetWhenShown
+ * Brings a tabbed dock widget to the front of its tabs each time it is shown.
+ * Restoring a minimized window does not count as showing it.
+ * \param pDockWidget
+ */
+void MainWindow::raiseDockWidgetWhenShown(QDockWidget *pDockWidget)
+{
+  const char *hiddenProperty = "omeditExplicitlyHidden";
+  pDockWidget->setProperty(hiddenProperty, pDockWidget->testAttribute(Qt::WA_WState_ExplicitShowHide) && pDockWidget->isHidden());
+  connect(pDockWidget->toggleViewAction(), &QAction::toggled, this, [pDockWidget, hiddenProperty](bool checked) {
+    if (!checked) {
+      pDockWidget->setProperty(hiddenProperty, pDockWidget->isHidden());
+    } else if (pDockWidget->property(hiddenProperty).toBool()) {
+      pDockWidget->setProperty(hiddenProperty, false);
+      QTimer::singleShot(0, pDockWidget, [pDockWidget]() {
+        if (!pDockWidget->isHidden()) {
+          pDockWidget->raise();
+        }
+      });
+    }
+  });
+}
+
+/*!
+ * \brief MainWindow::rememberPropertiesVisibility
+ * Remembers if the user wants to see the Properties window in the modeling perspective.
+ */
+void MainWindow::rememberPropertiesVisibility()
+{
+  if (mPropertiesFollowModelingPerspective) {
+    mShowPropertiesInModelingPerspective = !mpPropertiesDockWidget->isHidden();
+    Utilities::getApplicationSettings()->setValue("application/propertiesVisible", mShowPropertiesInModelingPerspective);
+  }
+}
+
+/*!
+ * \brief MainWindow::updateCommandSearchButton
+ * The command search only shows its icon when the toolbars need the space.
+ */
+void MainWindow::updateCommandSearchButton()
+{
+  if (!mpCommandSearchButton) {
+    return;
+  }
+  const QString text = QString("%1    %2").arg(tr("Search commands and blocks"), mpCommandPaletteAction->shortcut().toString(QKeySequence::NativeText));
+  int width = 0;
+  foreach (QToolBar *pToolBar, findChildren<QToolBar*>(QString(), Qt::FindDirectChildrenOnly)) {
+    if (pToolBar != mpSearchToolBar && !pToolBar->isHidden() && !pToolBar->isFloating() && toolBarArea(pToolBar) == Qt::TopToolBarArea) {
+      width += pToolBar->sizeHint().width();
+    }
+  }
+  const int textWidth = qMax(260, mpCommandSearchButton->fontMetrics().horizontalAdvance(text) + 56);
+  const bool wide = width + textWidth + 24 < this->width();
+  if (mpCommandSearchButton->text() == (wide ? text : QString()) && !mpCommandSearchButton->toolTip().isEmpty() && !mpCommandSearchButton->isHidden()) {
+    return;
+  }
+  mpCommandSearchButton->setText(wide ? text : QString());
+  mpCommandSearchButton->setMinimumWidth(wide ? textWidth : 0);
+  mpCommandSearchButton->setToolTip(wide ? mpCommandPaletteAction->statusTip() : text);
+  // the toolbar isn't told about the new size while the button is hidden in its extension
+  mpSearchToolBar->layout()->invalidate();
+  mpSearchToolBar->updateGeometry();
+}
+
+/*!
+ * \brief MainWindow::updatePlottingViewToolBar
+ * The View toolbar works on diagrams so hide it in the plotting perspective unless the diagram window is active.
+ */
+void MainWindow::updatePlottingViewToolBar()
+{
+  if (mpCentralStackedWidget->currentWidget() == mpPlotWindowContainer) {
+    QMdiSubWindow *pSubWindow = mpPlotWindowContainer->currentSubWindow();
+    const bool diagram = pSubWindow && mpPlotWindowContainer->isDiagramWindow(pSubWindow->widget());
+    const QString key = QString("%1/%2").arg(ToolBars::plottingPerspective, ToolBars::viewToolBar);
+    bool signalsState = mpViewToolBar->blockSignals(true);
+    mpViewToolBar->setVisible(diagram && Utilities::getApplicationSettings()->value(key, true).toBool());
+    mpViewToolBar->blockSignals(signalsState);
+    updateCommandSearchButton();
+  }
+}
+
+/*!
+ * \brief MainWindow::resizeEvent
+ * \param event
+ */
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+  QMainWindow::resizeEvent(event);
+  updateCommandSearchButton();
+}
+
+/*!
+ * \brief MainWindow::showPropertiesDockWidget
+ * Shows the Properties window in the modeling perspective, unless the user closed it there, and hides it in the other perspectives.
+ * \param modelingPerspective
+ */
+void MainWindow::showPropertiesDockWidget(bool modelingPerspective)
+{
+  if (!modelingPerspective) {
+    rememberPropertiesVisibility();
+    mPropertiesFollowModelingPerspective = false;
+    mpPropertiesDockWidget->hide();
+  } else if (!mPropertiesFollowModelingPerspective) {
+    mPropertiesFollowModelingPerspective = true;
+    mpPropertiesDockWidget->setVisible(mShowPropertiesInModelingPerspective);
+    if (mShowPropertiesInModelingPerspective) {
+      if (mUseDefaultPropertiesWidth) {
+        mUseDefaultPropertiesWidth = false;
+        resizeDocks({mpPropertiesDockWidget}, {380}, Qt::Horizontal);
+      }
+      // don't cover the documentation if the user has it open
+      if (mpDocumentationDockWidget->isHidden()) {
+        mpPropertiesDockWidget->raise();
+      }
+    }
+  }
+}
+
+/*!
+ * \brief MainWindow::updateNavigationRail
+ * Shows the state of the perspective tab bar in the navigation rail.
+ * Call it after a perspective tab is enabled or disabled, QTabBar has no signal for that.
+ */
+void MainWindow::updateNavigationRail()
+{
+  foreach (QAbstractButton *pButton, mpNavigationButtonGroup->buttons()) {
+    const int tabIndex = mpNavigationButtonGroup->id(pButton);
+    pButton->setEnabled(mpPerspectiveTabbar->isTabEnabled(tabIndex));
+    pButton->setChecked(tabIndex == mpPerspectiveTabbar->currentIndex());
+  }
+}
+
+/*!
+ * \brief MainWindow::showCommandPalette
+ * Slot activated when mpCommandPaletteAction triggered SIGNAL is raised.\n
+ * Shows the popup that searches the commands and the library classes.
+ */
+void MainWindow::showCommandPalette()
+{
+  // the menu bar is disabled while omc is running an operation, see MainWindow::setOmcOperationRunning
+  if (!menuBar()->isEnabled()) {
+    return;
+  }
+  if (!mpCommandPalette) {
+    mpCommandPalette = new CommandPalette(this);
+  }
+  mpCommandPalette->popup();
 }
 
 /*!
@@ -4358,6 +4702,8 @@ void MainWindow::perspectiveTabChanged(int tabIndex)
       break;
   }
   mpModelWidgetContainer->updatePositionLabel(mpModelWidgetContainer->getCurrentModelWidget());
+  // the switch can be refused, e.g., when the text of the model is invalid, so ask the tab bar for the active perspective.
+  updateNavigationRail();
 }
 
 /*!
@@ -4566,6 +4912,7 @@ void MainWindow::createActions()
   mpNewModelicaClassAction = new QAction(Helper::newModelicaClass, this);
   mpNewModelicaClassAction->setStatusTip(Helper::createNewModelicaClass);
   mpNewModelicaClassAction->setShortcut(QKeySequence("Ctrl+n"));
+  mpNewModelicaClassAction->setIconText(tr("New"));
   connect(mpNewModelicaClassAction, &QAction::triggered, this, &MainWindow::createNewModelicaClass);
   // create new MOS action
   mpNewMOSFileAction = new QAction(Helper::newMOSScript, this);
@@ -4745,6 +5092,12 @@ void MainWindow::createActions()
   mpFilterClassesAction = new QAction(Helper::filterClasses, this);
   mpFilterClassesAction->setShortcut(QKeySequence("Ctrl+Shift+f"));
   connect(mpFilterClassesAction, &QAction::triggered, this, &MainWindow::focusFilterClasses);
+  // search commands action
+  mpCommandPaletteAction = new QAction(QIcon(":/Resources/icons/command-search.svg"), tr("Search Commands and Blocks"), this);
+  mpCommandPaletteAction->setObjectName("CommandPaletteAction");
+  mpCommandPaletteAction->setStatusTip(tr("Finds a command or a block by name"));
+  mpCommandPaletteAction->setShortcut(QKeySequence("Ctrl+Shift+p"));
+  connect(mpCommandPaletteAction, &QAction::triggered, this, &MainWindow::showCommandPalette);
   // View Menu
   // show/hide gridlines action
   mpShowGridLinesAction = new QAction(QIcon(":/Resources/icons/grid.svg"), tr("Grid Lines"), this);
@@ -4753,6 +5106,28 @@ void MainWindow::createActions()
   mpShowGridLinesAction->setChecked(true);
   mpShowGridLinesAction->setEnabled(false);
   connect(mpShowGridLinesAction, &QAction::toggled, this, &MainWindow::setShowGridLines);
+  // block style
+  mpBlockStyleMenu = new QMenu(tr("Block Style"), this);
+  mpBlockStyleMenu->setIcon(QIcon(":/Resources/icons/block-style.svg"));
+  QActionGroup *pBlockStyleActionGroup = new QActionGroup(this);
+  foreach (const QString &preset, BlockStyle::presets()) {
+    QAction *pPresetAction = new QAction(BlockStyle::presetName(preset), pBlockStyleActionGroup);
+    pPresetAction->setStatusTip(BlockStyle::presetDescription(preset));
+    pPresetAction->setCheckable(true);
+    pPresetAction->setData(preset);
+    connect(pPresetAction, &QAction::triggered, this, [preset]() {
+      BlockStyle::instance()->setSettings(BlockStyle::presetSettings(preset));
+      BlockStyle::instance()->saveSettings();
+    });
+    mpBlockStyleMenu->addAction(pPresetAction);
+  }
+  mpBlockStyleMenu->addSeparator();
+  mpCustomizeBlockStyleAction = new QAction(tr("Customize..."), this);
+  mpCustomizeBlockStyleAction->setStatusTip(tr("Changes the colours, lines and ports of the blocks"));
+  connect(mpCustomizeBlockStyleAction, &QAction::triggered, this, &MainWindow::showBlockStyleDialog);
+  mpBlockStyleMenu->addAction(mpCustomizeBlockStyleAction);
+  connect(BlockStyle::instance(), &BlockStyle::changed, this, &MainWindow::updateBlockStyleMenu);
+  updateBlockStyleMenu();
   // reset zoom action
   mpResetZoomAction = new QAction(QIcon(":/Resources/icons/zoomReset.svg"), Helper::resetZoom, this);
   mpResetZoomAction->setStatusTip(Helper::resetZoom);
@@ -4816,6 +5191,7 @@ void MainWindow::createActions()
   // Simulation Menu
   // check model action
   mpCheckModelAction = new QAction(QIcon(":/Resources/icons/check.svg"), Helper::checkModel, this);
+  mpCheckModelAction->setIconText(tr("Check"));
   mpCheckModelAction->setStatusTip(Helper::checkModelTip);
   mpCheckModelAction->setEnabled(false);
   connect(mpCheckModelAction, &QAction::triggered, this, QOverload<>::of(&MainWindow::checkModel));
@@ -4836,6 +5212,7 @@ void MainWindow::createActions()
   connect(mpSimulationSetupAction, &QAction::triggered, this, &MainWindow::openSimulationDialog);
   // simulate action
   mpSimulateModelAction = new QAction(QIcon(":/Resources/icons/simulate.svg"), Helper::simulate, this);
+  mpSimulateModelAction->setIconText(tr("Run"));
   mpSimulateModelAction->setStatusTip(Helper::simulateTip);
   mpSimulateModelAction->setEnabled(false);
   connect(mpSimulateModelAction, &QAction::triggered, this, &MainWindow::simulateModel);
@@ -5033,7 +5410,7 @@ void MainWindow::createActions()
   connect(mpNewAnimationWindowAction, &QAction::triggered, mpPlotWindowContainer, &PlotWindowContainer::addAnimationWindow);
 #endif
   // Diagram window action
-  mpDiagramWindowAction = new QAction(QIcon(":/Resources/icons/modeling.png"), tr("Diagram Window"), this);
+  mpDiagramWindowAction = new QAction(QIcon(":/Resources/icons/nav-model.svg"), tr("Diagram Window"), this);
   mpDiagramWindowAction->setStatusTip(tr("Inserts a diagram window"));
   connect(mpDiagramWindowAction, &QAction::triggered, mpPlotWindowContainer, [this]() { mpPlotWindowContainer->addDiagramWindow(); });
   // export variables action
@@ -5078,16 +5455,22 @@ void MainWindow::createMenus()
   mpFileMenu->addMenu(mpNewModelMenu);
   mpFileMenu->addAction(mpOpenModelicaFileAction);
   mpFileMenu->addAction(mpOpenModelicaFileWithEncodingAction);
-  mpFileMenu->addAction(mpLoadModelicaLibraryAction);
-  mpFileMenu->addAction(mpLoadEncryptedLibraryAction);
-  mpFileMenu->addAction(mpLoadCompiledModelAction);
-  mpFileMenu->addAction(mpOpenResultFileAction);
-  mpFileMenu->addAction(mpOpenTransformationFileAction);
-  mpFileMenu->addSeparator();
-  mpFileMenu->addAction(mpUnloadAllAction);
-  mpFileMenu->addSeparator();
   mpFileMenu->addAction(mpOpenDirectoryAction);
   mpFileMenu->addAction(mpOpenFromCloudAction);
+  mpFileMenu->addAction(mpOpenResultFileAction);
+  mpFileMenu->addAction(mpOpenTransformationFileAction);
+  mpRecentFilesMenu = new QMenu(menuBar());
+  mpRecentFilesMenu->setObjectName("RecentFilesMenu");
+  mpRecentFilesMenu->setTitle(tr("Recent &Files"));
+  // we don't create the recent files actions here. It will be done when WelcomePageWidget is created and updateRecentFileActionsAndList() is called.
+  mpFileMenu->addMenu(mpRecentFilesMenu);
+  mpRecentModelsMenu = new QMenu(menuBar());
+  mpRecentModelsMenu->setObjectName("RecentModelsMenu");
+  mpRecentModelsMenu->setTitle(tr("Recent &Models"));
+  // we don't create the recent models actions here. It will be done when WelcomePageWidget is created and updateRecentModelActionsAndList() is called.
+  mpFileMenu->addMenu(mpRecentModelsMenu);
+  mpFileMenu->addAction(mpClearRecentFilesAction);
+  mpFileMenu->addAction(mpClearRecentModelsAction);
   mpFileMenu->addSeparator();
   mpFileMenu->addAction(mpSaveAction);
   mpFileMenu->addAction(mpSaveAsAction);
@@ -5124,6 +5507,9 @@ void MainWindow::createMenus()
   mpLibrariesMenu->setTitle(tr("&System Libraries"));
   addSystemLibraries();
   mpFileMenu->addMenu(mpLibrariesMenu);
+  mpFileMenu->addAction(mpLoadModelicaLibraryAction);
+  mpFileMenu->addAction(mpLoadEncryptedLibraryAction);
+  mpFileMenu->addAction(mpLoadCompiledModelAction);
   // manage libraries menu
   QMenu *pManageLibrariesMenu = new QMenu(menuBar());
   pManageLibrariesMenu->setObjectName("ManageLibrariesMenu");
@@ -5135,19 +5521,7 @@ void MainWindow::createMenus()
   pManageLibrariesMenu->addAction(mpUpgradeInstalledLibrariesAction);
   pManageLibrariesMenu->addAction(mpUpdateLibraryIndexAction);
   mpFileMenu->addMenu(pManageLibrariesMenu);
-  mpFileMenu->addSeparator();
-  mpRecentFilesMenu = new QMenu(menuBar());
-  mpRecentFilesMenu->setObjectName("RecentFilesMenu");
-  mpRecentFilesMenu->setTitle(tr("Recent &Files"));
-  // we don't create the recent files actions here. It will be done when WelcomePageWidget is created and updateRecentFileActionsAndList() is called.
-  mpFileMenu->addMenu(mpRecentFilesMenu);
-  mpFileMenu->addAction(mpClearRecentFilesAction);
-  mpRecentModelsMenu = new QMenu(menuBar());
-  mpRecentModelsMenu->setObjectName("RecentModelsMenu");
-  mpRecentModelsMenu->setTitle(tr("Recent &Models"));
-  // we don't create the recent models actions here. It will be done when WelcomePageWidget is created and updateRecentModelActionsAndList() is called.
-  mpFileMenu->addMenu(mpRecentModelsMenu);
-  mpFileMenu->addAction(mpClearRecentModelsAction);
+  mpFileMenu->addAction(mpUnloadAllAction);
   mpFileMenu->addSeparator();
   mpFileMenu->addAction(mpPrintModelAction);
   mpFileMenu->addSeparator();
@@ -5162,6 +5536,7 @@ void MainWindow::createMenus()
   pEditMenu->addAction(mpRedoAction);
   pEditMenu->addSeparator();
   pEditMenu->addAction(mpFilterClassesAction);
+  pEditMenu->addAction(mpCommandPaletteAction);
   // add Edit menu to menu bar
   menuBar()->addAction(pEditMenu->menuAction());
   // View menu
@@ -5176,6 +5551,16 @@ void MainWindow::createMenus()
   pViewWindowsMenu->setObjectName("WindowsViewMenu");
   pViewWindowsMenu->setTitle(tr("Windows"));
   // add actions to View menu
+  // The perspectives. Their shortcuts are QShortcut objects so the menu only shows the text after the tab.
+  auto addPerspectiveAction = [this, pViewMenu](const QString &iconPath, const QString &text, const QString &shortcut, int tabIndex) {
+    QAction *pAction = pViewMenu->addAction(QIcon(iconPath), QString("%1\t%2").arg(text, QKeySequence(shortcut).toString(QKeySequence::NativeText)));
+    connect(pAction, &QAction::triggered, this, [this, tabIndex]() { switchToPerspectiveTab(tabIndex); });
+  };
+  addPerspectiveAction(":/Resources/icons/nav-home.svg", tr("Home"), "Ctrl+f1", 0);
+  addPerspectiveAction(":/Resources/icons/nav-model.svg", tr("Model"), "Ctrl+f2", 1);
+  addPerspectiveAction(":/Resources/icons/nav-results.svg", tr("Results"), "Ctrl+f3", 2);
+  addPerspectiveAction(":/Resources/icons/nav-debug.svg", tr("Debug"), "Ctrl+f5", 3);
+  pViewMenu->addSeparator();
   // Add Actions to Toolbars View Sub Menu
   pViewToolbarsMenu->addAction(mpFileToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpEditToolBar->toggleViewAction());
@@ -5188,9 +5573,11 @@ void MainWindow::createMenus()
   pViewToolbarsMenu->addAction(mpPlotToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpDebuggerToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpOMSimulatorToolbar->toggleViewAction());
+  pViewToolbarsMenu->addAction(mpSearchToolBar->toggleViewAction());
   // Add Actions to Windows View Sub Menu
   pViewWindowsMenu->addAction(mpLibraryDockWidget->toggleViewAction());
   pViewWindowsMenu->addAction(mpElementDockWidget->toggleViewAction());
+  pViewWindowsMenu->addAction(mpPropertiesDockWidget->toggleViewAction());
   pViewWindowsMenu->addAction(mpDocumentationDockWidget->toggleViewAction());
   pViewWindowsMenu->addAction(mpVariablesDockWidget->toggleViewAction());
   pViewWindowsMenu->addAction(mpMessagesDockWidget->toggleViewAction());
@@ -5222,6 +5609,7 @@ void MainWindow::createMenus()
   pViewMenu->addAction(mpToggleTabOrSubWindowView);
   pViewMenu->addSeparator();
   pViewMenu->addAction(mpShowGridLinesAction);
+  pViewMenu->addMenu(mpBlockStyleMenu);
   pViewMenu->addSeparator();
   pViewMenu->addAction(mpResetZoomAction);
   pViewMenu->addAction(mpZoomInAction);
@@ -5248,11 +5636,8 @@ void MainWindow::createMenus()
   QMenu *pSimulationMenu = new QMenu(menuBar());
   pSimulationMenu->setTitle(tr("&Simulation"));
   // add actions to Simulation menu
-  pSimulationMenu->addAction(mpCheckModelAction);
-  pSimulationMenu->addAction(mpCheckAllModelsAction);
-  pSimulationMenu->addAction(mpInstantiateModelAction);
-  pSimulationMenu->addAction(mpSimulationSetupAction);
   pSimulationMenu->addAction(mpSimulateModelAction);
+  pSimulationMenu->addAction(mpSimulationSetupAction);
   pSimulationMenu->addAction(mpSimulateWithTransformationalDebuggerAction);
   pSimulationMenu->addAction(mpSimulateWithAlgorithmicDebuggerAction);
 #if !defined(WITHOUT_ANIMATION)
@@ -5260,16 +5645,18 @@ void MainWindow::createMenus()
 #endif
 //  pSimulationMenu->addAction(mpSimulateModelInteractiveAction);
   pSimulationMenu->addSeparator();
+  pSimulationMenu->addAction(mpCheckModelAction);
+  pSimulationMenu->addAction(mpCheckAllModelsAction);
+  pSimulationMenu->addAction(mpInstantiateModelAction);
+  pSimulationMenu->addSeparator();
   pSimulationMenu->addAction(mpArchivedSimulationsAction);
+  pSimulationMenu->addSeparator();
+  pSimulationMenu->addAction(mpCalculateDataReconciliationAction);
+#ifndef Q_OS_MAC
+  pSimulationMenu->addAction(mpRunOMSensAction);
+#endif
   // add Simulation menu to menu bar
   menuBar()->addAction(pSimulationMenu->menuAction());
-  // Data reconciliation Menu
-  QMenu *pDataReconciliationMenu = new QMenu(menuBar());
-  pDataReconciliationMenu->setTitle(tr("&Data Reconciliation"));
-  // add actions to data reconciliation menu
-  pDataReconciliationMenu->addAction(mpCalculateDataReconciliationAction);
-  // add data reconciliation menu to menu bar
-  menuBar()->addAction(pDataReconciliationMenu->menuAction());
   // CRML menu
   if (isCRMLEnabled()) {
     QMenu *pCRMLMenu = new QMenu(menuBar());
@@ -5279,15 +5666,6 @@ void MainWindow::createMenus()
     // add data CRML menu to menu bar
     menuBar()->addAction(pCRMLMenu->menuAction());
   }
-#ifndef Q_OS_MAC
-  // Sensitivity Optimization menu
-  QMenu *pSensitivityOptimizationMenu = new QMenu(menuBar());
-  pSensitivityOptimizationMenu->setTitle(Helper::sensitivityOptimization);
-  // add actions to Sensitivity Optimization menu
-  pSensitivityOptimizationMenu->addAction(mpRunOMSensAction);
-  // add Sensitivity Optimization menu to menu bar
-  menuBar()->addAction(pSensitivityOptimizationMenu->menuAction());
-#endif
   // Debug menu
   QMenu *pDebugMenu = new QMenu(menuBar());
   pDebugMenu->setTitle(tr("&Debug"));
@@ -5363,6 +5741,7 @@ void MainWindow::switchToWelcomePerspective()
   }
   mpLastModelingSubWindow = mpModelWidgetContainer->getCurrentMdiSubWindow();
   mpCentralStackedWidget->setCurrentWidget(mpWelcomePageWidget);
+  showPropertiesDockWidget(false);
   mpModelWidgetContainer->currentModelWidgetChanged(0);
   mpUndoAction->setEnabled(false);
   mpRedoAction->setEnabled(false);
@@ -5391,6 +5770,7 @@ void MainWindow::switchToWelcomePerspective()
   SHOW_HIDE_TOOLBAR(mpDebuggerToolBar, ToolBars::debuggerToolBar, false);
   SHOW_HIDE_TOOLBAR(mpOMSimulatorToolbar, ToolBars::OMSimulatorToolBar, false);
   pSettings->endGroup();
+  updateCommandSearchButton();
 }
 
 #define ADD_SHOW_DIAGRAMVIEW() \
@@ -5415,10 +5795,12 @@ void MainWindow::switchToModelingPerspective()
   if (OptionsDialog::instance()->getGeneralSettingsPage()->getHideVariablesBrowserCheckBox()->isChecked()) {
     mpVariablesDockWidget->hide();
   }
-  // In case user has tabbed the dock widgets then make LibraryWidget active.
-  QList<QDockWidget*> tabifiedDockWidgetsList = tabifiedDockWidgets(mpLibraryDockWidget);
-  if (tabifiedDockWidgetsList.size() > 0) {
-    tabifyDockWidget(tabifiedDockWidgetsList.at(0), mpLibraryDockWidget);
+  // Libraries and Elements are tabbed so make LibraryWidget active.
+  mpLibraryDockWidget->raise();
+  showPropertiesDockWidget(true);
+  if (!mpModelWidgetContainer->getCurrentMdiSubWindow()) {
+    // no window gets activated so show the toolbars here
+    showModelingPerspectiveToolBars(nullptr);
   }
 #if !defined(__EMSCRIPTEN__)
   mpStackFramesDockWidget->hide();
@@ -5454,6 +5836,7 @@ void MainWindow::switchToPlottingPerspective()
   if (pModelWidget) {
     mpPlotWindowContainer->showDiagramWindow(pModelWidget, true);
   }
+  showPropertiesDockWidget(false);
   mpVariablesDockWidget->show();
   // show/hide toolbars
   QSettings *pSettings = Utilities::getApplicationSettings();
@@ -5469,11 +5852,9 @@ void MainWindow::switchToPlottingPerspective()
   SHOW_HIDE_TOOLBAR(mpDebuggerToolBar, ToolBars::debuggerToolBar, false);
   SHOW_HIDE_TOOLBAR(mpOMSimulatorToolbar, ToolBars::OMSimulatorToolBar, false);
   pSettings->endGroup();
+  updatePlottingViewToolBar();
   // In case user has tabbed the dock widgets then make VariablesWidget active.
-  QList<QDockWidget*> tabifiedDockWidgetsList = tabifiedDockWidgets(mpVariablesDockWidget);
-  if (tabifiedDockWidgetsList.size() > 0) {
-    tabifyDockWidget(tabifiedDockWidgetsList.at(0), mpVariablesDockWidget);
-  }
+  mpVariablesDockWidget->raise();
 #if !defined(__EMSCRIPTEN__)
   mpStackFramesDockWidget->hide();
   mpBreakpointsDockWidget->hide();
@@ -5497,10 +5878,12 @@ void MainWindow::switchToAlgorithmicDebuggingPerspective()
     mpVariablesDockWidget->hide();
   }
   ADD_SHOW_DIAGRAMVIEW();
-  // In case user has tabbed the dock widgets then make LibraryWidget active.
-  QList<QDockWidget*> tabifiedDockWidgetsList = tabifiedDockWidgets(mpLibraryDockWidget);
-  if (tabifiedDockWidgetsList.size() > 0) {
-    tabifyDockWidget(tabifiedDockWidgetsList.at(0), mpLibraryDockWidget);
+  // Libraries and Elements are tabbed so make LibraryWidget active.
+  mpLibraryDockWidget->raise();
+  // the debugger windows need the space
+  showPropertiesDockWidget(false);
+  if (!mpModelWidgetContainer->getCurrentMdiSubWindow()) {
+    showDebuggingPerspectiveToolBars(nullptr);
   }
 #if !defined(__EMSCRIPTEN__)
   mpStackFramesDockWidget->show();
@@ -5654,18 +6037,90 @@ void MainWindow::equateSubWindowSizes(QMdiArea *pMdiArea)
   }
 }
 
+/*!
+ * \brief MainWindow::createNavigationRail
+ * Creates the rail at the left edge that switches between the perspectives.\n
+ * It is a toolbar since the toolbar areas are outside of the dock widgets. It can't be moved or closed.
+ */
+void MainWindow::createNavigationRail()
+{
+  const int railWidth = 76;
+  mpNavigationToolBar = new QToolBar(tr("Navigation"), this);
+  mpNavigationToolBar->setObjectName("Navigation Toolbar");
+  mpNavigationToolBar->setAllowedAreas(Qt::LeftToolBarArea);
+  mpNavigationToolBar->setMovable(false);
+  mpNavigationToolBar->setFloatable(false);
+  // leave it out of the context menu that shows and hides toolbars
+  mpNavigationToolBar->toggleViewAction()->setVisible(false);
+
+  QFrame *pRailFrame = new QFrame;
+  pRailFrame->setObjectName("NavigationRail");
+  pRailFrame->setProperty("role", "rail");
+  pRailFrame->setFixedWidth(railWidth);
+  pRailFrame->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+  QVBoxLayout *pRailLayout = new QVBoxLayout(pRailFrame);
+  pRailLayout->setContentsMargins(4, 8, 4, 8);
+  pRailLayout->setSpacing(4);
+
+  auto createRailButton = [pRailFrame](const QString &iconPath, const QString &text) {
+    QToolButton *pToolButton = new QToolButton(pRailFrame);
+    pToolButton->setIcon(QIcon(iconPath));
+    pToolButton->setIconSize(QSize(22, 22));
+    pToolButton->setText(text);
+    pToolButton->setAccessibleName(text);
+    pToolButton->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    pToolButton->setAutoRaise(true);
+    pToolButton->setFocusPolicy(Qt::TabFocus);
+    pToolButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    return pToolButton;
+  };
+  // the id of a button is the index of its perspective tab
+  mpNavigationButtonGroup = new QButtonGroup(this);
+  mpNavigationButtonGroup->setExclusive(true);
+  const QList<QPair<QString, QString> > railItems = {{":/Resources/icons/nav-home.svg", tr("Home")},
+                                                     {":/Resources/icons/nav-model.svg", tr("Model")},
+                                                     {":/Resources/icons/nav-results.svg", tr("Results")},
+                                                     {":/Resources/icons/nav-debug.svg", tr("Debug")}};
+  for (int i = 0; i < railItems.size(); ++i) {
+    QToolButton *pToolButton = createRailButton(railItems.at(i).first, railItems.at(i).second);
+    pToolButton->setCheckable(true);
+    pToolButton->setToolTip(mpPerspectiveTabbar->tabToolTip(i));
+    mpNavigationButtonGroup->addButton(pToolButton, i);
+    pRailLayout->addWidget(pToolButton);
+  }
+  connect(mpNavigationButtonGroup, &QButtonGroup::idClicked, this, [this](int id) {
+    mpPerspectiveTabbar->setCurrentIndex(id);
+    // the perspective stays the same if its tab is disabled
+    updateNavigationRail();
+  });
+  pRailLayout->addStretch(1);
+  QToolButton *pOptionsToolButton = createRailButton(":/Resources/icons/options.svg", tr("Options"));
+  pOptionsToolButton->setToolTip(mpOptionsAction->statusTip());
+  connect(pOptionsToolButton, &QToolButton::clicked, mpOptionsAction, &QAction::trigger);
+  pRailLayout->addWidget(pOptionsToolButton);
+
+  mpNavigationToolBar->addWidget(pRailFrame);
+  // otherwise the toolbar moves the rail to its extension menu when the window is low
+  mpNavigationToolBar->setMinimumHeight(pRailLayout->minimumSize().height() + 8);
+  addToolBar(Qt::LeftToolBarArea, mpNavigationToolBar);
+  updateNavigationRail();
+}
+
 //! Creates the toolbars
 void MainWindow::createToolbars()
 {
   int toolbarIconSize = OptionsDialog::instance()->getGeneralSettingsPage()->getToolbarIconSizeSpinBox()->value();
   setIconSize(QSize(toolbarIconSize, toolbarIconSize));
+  createNavigationRail();
+  /* The first row reads File, Edit, model switcher, Check, Simulation, View, then the toolbars of the other perspectives
+   * and the command search at the right end. The drawing tools and the SSP tools are at the right edge of the window.
+   */
   // File Toolbar
   mpFileToolBar = addToolBar(tr("File Toolbar"));
   mpFileToolBar->setObjectName("File Toolbar");
   mpFileToolBar->setAllowedAreas(Qt::TopToolBarArea);
   // add actions to File Toolbar
   // New Menu
-  mpNewModelMenu = new QMenu;
   mpNewModelMenu = new QMenu(menuBar());
   mpNewModelMenu->setObjectName("NewModelMenu");
   mpNewModelMenu->setTitle(tr("&New"));
@@ -5682,6 +6137,7 @@ void MainWindow::createToolbars()
   QToolButton *pNewToolButton = new QToolButton;
   pNewToolButton->setMenu(mpNewModelMenu);
   pNewToolButton->setPopupMode(QToolButton::MenuButtonPopup);
+  pNewToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   // Don't change the order of following two lines otherwise the icon of toolbar button is overwritten by default action.
   pNewToolButton->setDefaultAction(mpNewModelicaClassAction);
   pNewToolButton->setToolTip(Helper::newModelicaClassTip);
@@ -5699,37 +6155,8 @@ void MainWindow::createToolbars()
   mpEditToolBar->addAction(mpUndoAction);
   mpEditToolBar->addAction(mpRedoAction);
   connect(mpEditToolBar, &QToolBar::visibilityChanged, this, &MainWindow::editToolBarVisibilityChanged);
-  // View Toolbar
-  mpViewToolBar = addToolBar(tr("View Toolbar"));
-  mpViewToolBar->setObjectName("View Toolbar");
-  mpViewToolBar->setAllowedAreas(Qt::TopToolBarArea);
-  // add actions to View Toolbar
-  mpViewToolBar->addAction(mpShowGridLinesAction);
-  mpViewToolBar->addSeparator();
-  mpViewToolBar->addAction(mpResetZoomAction);
-  mpViewToolBar->addAction(mpZoomInAction);
-  mpViewToolBar->addAction(mpZoomOutAction);
-  mpViewToolBar->addSeparator();
-  mpViewToolBar->addAction(mpFitToDiagramAction);
-  connect(mpViewToolBar, &QToolBar::visibilityChanged, this, &MainWindow::viewToolBarVisibilityChanged);
-  // Shapes Toolbar
-  mpShapesToolBar = addToolBar(tr("Shapes Toolbar"));
-  mpShapesToolBar->setObjectName("Shapes Toolbar");
-  mpShapesToolBar->setAllowedAreas(Qt::TopToolBarArea);
-  // add actions to Shapes Toolbar
-  mpShapesToolBar->addAction(mpLineShapeAction);
-  mpShapesToolBar->addAction(mpPolygonShapeAction);
-  mpShapesToolBar->addAction(mpRectangleShapeAction);
-  mpShapesToolBar->addAction(mpEllipseShapeAction);
-  mpShapesToolBar->addAction(mpTextShapeAction);
-  mpShapesToolBar->addAction(mpBitmapShapeAction);
-  mpShapesToolBar->addSeparator();
-  mpShapesToolBar->addAction(mpConnectModeAction);
-  mpShapesToolBar->addSeparator();
-  mpShapesToolBar->addAction(mpTransitionModeAction);
-  connect(mpShapesToolBar, &QToolBar::visibilityChanged, this, &MainWindow::shapesToolBarVisibilityChanged);
   // Model Swithcer Toolbar
-  mpModelSwitcherToolBar = addToolBar(tr("ModelSwitcher Toolbar"));
+  mpModelSwitcherToolBar = addToolBar(tr("Model Switcher Toolbar"));
   mpModelSwitcherToolBar->setObjectName("ModelSwitcher Toolbar");
   mpModelSwitcherToolBar->setAllowedAreas(Qt::TopToolBarArea);
   // Model Switcher Menu
@@ -5755,21 +6182,77 @@ void MainWindow::createToolbars()
   mpCheckToolBar->addAction(mpCheckModelAction);
   mpCheckToolBar->addAction(mpCheckAllModelsAction);
   mpCheckToolBar->addAction(mpInstantiateModelAction);
+  if (QToolButton *pCheckToolButton = qobject_cast<QToolButton*>(mpCheckToolBar->widgetForAction(mpCheckModelAction))) {
+    pCheckToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  }
   connect(mpCheckToolBar, &QToolBar::visibilityChanged, this, &MainWindow::checkToolBarVisibilityChanged);
   // Simulation Toolbar
   mpSimulationToolBar = addToolBar(tr("Simulation Toolbar"));
   mpSimulationToolBar->setObjectName("Simulation Toolbar");
   mpSimulationToolBar->setAllowedAreas(Qt::TopToolBarArea);
   // add actions to Simulation Toolbar
-  mpSimulationToolBar->addAction(mpSimulationSetupAction);
-  mpSimulationToolBar->addAction(mpSimulateModelAction);
-  mpSimulationToolBar->addAction(mpSimulateWithTransformationalDebuggerAction);
-  mpSimulationToolBar->addAction(mpSimulateWithAlgorithmicDebuggerAction);
+  // the Run button simulates the model, its menu has the setup and the other ways to simulate
+  QMenu *pSimulateMenu = new QMenu(this);
+  pSimulateMenu->addAction(mpSimulationSetupAction);
+  pSimulateMenu->addSeparator();
+  pSimulateMenu->addAction(mpSimulateWithTransformationalDebuggerAction);
+  pSimulateMenu->addAction(mpSimulateWithAlgorithmicDebuggerAction);
 #if !defined(WITHOUT_ANIMATION)
-  mpSimulationToolBar->addAction(mpSimulateWithAnimationAction);
+  pSimulateMenu->addAction(mpSimulateWithAnimationAction);
 #endif
-//  mpSimulationToolBar->addAction(mpSimulateModelInteractiveAction);
+//  pSimulateMenu->addAction(mpSimulateModelInteractiveAction);
+  QToolButton *pRunToolButton = new QToolButton;
+  pRunToolButton->setObjectName("RunButton");
+  pRunToolButton->setProperty("kind", "run");
+  pRunToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  pRunToolButton->setDefaultAction(mpSimulateModelAction);
+  pRunToolButton->setMenu(pSimulateMenu);
+  pRunToolButton->setPopupMode(QToolButton::MenuButtonPopup);
+  // the button takes the icon of the action each time the action changes, so set ours again.
+  const QIcon runIcon = runButtonIcon();
+  pRunToolButton->setIcon(runIcon);
+  connect(mpSimulateModelAction, &QAction::changed, pRunToolButton, [pRunToolButton, runIcon]() { pRunToolButton->setIcon(runIcon); });
+  mpSimulationToolBar->addWidget(pRunToolButton);
+  // the stop time of the current model, the other settings are in the simulation setup
+  mpStopTimeLineEdit = new QLineEdit;
+  mpStopTimeLineEdit->setObjectName("StopTime");
+  mpStopTimeLineEdit->setToolTip(tr("Stop time of the simulation in seconds. Clear it to use the time that is stored in the model."));
+  mpStopTimeLineEdit->setAccessibleName(tr("Stop time"));
+  mpStopTimeLineEdit->setAlignment(Qt::AlignRight);
+  mpStopTimeLineEdit->setFixedWidth(72);
+  // QDoubleValidator doesn't accept an empty text
+  const QRegularExpression stopTimeRegularExpression("((\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?)?");
+  mpStopTimeLineEdit->setValidator(new QRegularExpressionValidator(stopTimeRegularExpression, mpStopTimeLineEdit));
+  mpStopTimeLineEdit->setEnabled(false);
+  connect(mpStopTimeLineEdit, &QLineEdit::editingFinished, this, &MainWindow::stopTimeEdited);
+  QLabel *pStopTimeLabel = new QLabel(tr("Stop time"));
+  pStopTimeLabel->setProperty("role", "caption");
+  QLabel *pStopTimeUnitLabel = new QLabel("s");
+  pStopTimeUnitLabel->setProperty("role", "caption");
+  QWidget *pStopTimeWidget = new QWidget;
+  QHBoxLayout *pStopTimeLayout = new QHBoxLayout(pStopTimeWidget);
+  pStopTimeLayout->setContentsMargins(10, 0, 10, 0);
+  pStopTimeLayout->setSpacing(6);
+  pStopTimeLayout->addWidget(pStopTimeLabel);
+  pStopTimeLayout->addWidget(mpStopTimeLineEdit);
+  pStopTimeLayout->addWidget(pStopTimeUnitLabel);
+  mpSimulationToolBar->addWidget(pStopTimeWidget);
   connect(mpSimulationToolBar, &QToolBar::visibilityChanged, this, &MainWindow::simulationToolBarVisibilityChanged);
+  // View Toolbar
+  mpViewToolBar = addToolBar(tr("View Toolbar"));
+  mpViewToolBar->setObjectName("View Toolbar");
+  mpViewToolBar->setAllowedAreas(Qt::TopToolBarArea);
+  // add actions to View Toolbar
+  mpViewToolBar->addAction(mpShowGridLinesAction);
+  QToolButton *pBlockStyleToolButton = new QToolButton;
+  pBlockStyleToolButton->setIcon(mpBlockStyleMenu->icon());
+  pBlockStyleToolButton->setText(tr("Style"));
+  pBlockStyleToolButton->setToolTip(tr("Changes how the blocks look"));
+  pBlockStyleToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  pBlockStyleToolButton->setMenu(mpBlockStyleMenu);
+  pBlockStyleToolButton->setPopupMode(QToolButton::InstantPopup);
+  mpViewToolBar->addWidget(pBlockStyleToolButton);
+  connect(mpViewToolBar, &QToolBar::visibilityChanged, this, &MainWindow::viewToolBarVisibilityChanged);
   // Re-simulation Toolbar
   mpReSimulationToolBar = addToolBar(tr("Re-simulation Toolbar"));
   mpReSimulationToolBar->setObjectName("Re-simulation Toolbar");
@@ -5814,10 +6297,45 @@ void MainWindow::createToolbars()
   mpDebugConfigurationToolButton->setIcon(QIcon(":/Resources/icons/debugger.svg"));
   connect(mpDebugConfigurationToolButton, &QToolButton::clicked, this, &MainWindow::runDebugConfiguration);
   mpDebuggerToolBar->addWidget(mpDebugConfigurationToolButton);
+  // Search Toolbar. Keep it the last one of the first row so that it is stretched to the right end.
+  mpSearchToolBar = addToolBar(tr("Search Toolbar"));
+  mpSearchToolBar->setObjectName("Search Toolbar");
+  mpSearchToolBar->setAllowedAreas(Qt::TopToolBarArea);
+  mpSearchToolBar->setMovable(false);
+  QWidget *pSpacerWidget = new QWidget;
+  pSpacerWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+  mpSearchToolBar->addWidget(pSpacerWidget);
+  // looks like a search field but opens the command palette
+  mpCommandSearchButton = new QPushButton(mpCommandPaletteAction->icon(), "");
+  mpCommandSearchButton->setObjectName("CommandSearchButton");
+  mpCommandSearchButton->setStyleSheet(Style::resolveTokens("QPushButton#CommandSearchButton {text-align: left; color: @textMuted@; background-color: @surface@;"
+                                                           " border: 1px solid @border@; border-radius: 6px; padding: 4px 8px;}"
+                                                           "QPushButton#CommandSearchButton:hover, QPushButton#CommandSearchButton:focus {border-color: @accent@;}"));
+  connect(mpCommandSearchButton, &QPushButton::clicked, mpCommandPaletteAction, &QAction::trigger);
+  mpSearchToolBar->addWidget(mpCommandSearchButton);
+  updateCommandSearchButton();
+  // Shapes Toolbar. At the right edge so that the rest of the window doesn't move when it is shown or hidden.
+  mpShapesToolBar = new QToolBar(tr("Shapes Toolbar"), this);
+  addToolBar(Qt::RightToolBarArea, mpShapesToolBar);
+  mpShapesToolBar->setObjectName("Shapes Toolbar");
+  mpShapesToolBar->setAllowedAreas(Qt::TopToolBarArea | Qt::RightToolBarArea);
+  // add actions to Shapes Toolbar
+  mpShapesToolBar->addAction(mpLineShapeAction);
+  mpShapesToolBar->addAction(mpPolygonShapeAction);
+  mpShapesToolBar->addAction(mpRectangleShapeAction);
+  mpShapesToolBar->addAction(mpEllipseShapeAction);
+  mpShapesToolBar->addAction(mpTextShapeAction);
+  mpShapesToolBar->addAction(mpBitmapShapeAction);
+  mpShapesToolBar->addSeparator();
+  mpShapesToolBar->addAction(mpConnectModeAction);
+  mpShapesToolBar->addSeparator();
+  mpShapesToolBar->addAction(mpTransitionModeAction);
+  connect(mpShapesToolBar, &QToolBar::visibilityChanged, this, &MainWindow::shapesToolBarVisibilityChanged);
   // SSP Toolbar
-  mpOMSimulatorToolbar = addToolBar(tr("SSP Toolbar"));
+  mpOMSimulatorToolbar = new QToolBar(tr("SSP Toolbar"), this);
+  addToolBar(Qt::RightToolBarArea, mpOMSimulatorToolbar);
   mpOMSimulatorToolbar->setObjectName("SSP Toolbar");
-  mpOMSimulatorToolbar->setAllowedAreas(Qt::TopToolBarArea);
+  mpOMSimulatorToolbar->setAllowedAreas(Qt::TopToolBarArea | Qt::RightToolBarArea);
   // add actions to SSP Toolbar
   mpOMSimulatorToolbar->addAction(mpAddSystemAction);
   mpOMSimulatorToolbar->addSeparator();

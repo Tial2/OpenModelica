@@ -51,6 +51,7 @@
 #include "Annotations/TextAnnotation.h"
 #include "Annotations/BitmapAnnotation.h"
 #include "OMS/OMSProxy.h"
+#include "Util/BlockStyle.h"
 
 class OMCProxy;
 class GraphicsScene;
@@ -137,6 +138,10 @@ public:
   Element *getReferenceElement() {return mpReferenceElement;}
   Element* getParentElement() const {return mpParentElement;}
   Element* getRootParentElement();
+  Element* getPortOrRootElement();
+  QList<ShapeAnnotation*> getAllShapes() const;
+  const BlockStyle::Look *getLook();
+  bool isShapeReplacedByStyle(const ShapeAnnotation *pShapeAnnotation);
   QString getTransformationString() {return mTransformationString;}
   ModelInstance::CoordinateSystem getCoordinateSystem() const;
   ResizerItem* getBottomLeftResizerItem() {return mpBottomLeftResizerItem;}
@@ -153,6 +158,7 @@ public:
   QList<ShapeAnnotation*> getShapesList() {return mShapesList;}
   QList<Element*> getInheritedElementsList() {return mInheritedElementsList;}
   QList<Element*> getElementsList() {return mElementsList;}
+  QList<Element*> getVisiblePorts() const;
   void setOldScenePosition(QPointF oldScenePosition) {mOldScenePosition = oldScenePosition;}
   QPointF getOldScenePosition() {return mOldScenePosition;}
   void setOldPosition(QPointF oldPosition) {mOldPosition = oldPosition;}
@@ -260,6 +266,12 @@ private:
   void updateConnections();
   void updateToolTip();
   bool canUseDiagramAnnotation() const;
+  bool hasCard() const;
+  RectangleAnnotation* getBodyRectangle() const;
+  ShapeAnnotation* getStyledPortShape() const;
+  void drawStyledPort(QPainter *painter, ShapeAnnotation *pShapeAnnotation);
+  void drawStyledBody(QPainter *painter);
+  void moveOriginToCenter();
 signals:
   void transformChange(bool positionChanged);
   void transformHasChanged();

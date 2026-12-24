@@ -38,12 +38,16 @@
  */
 
 #include "QuickInsertWidget.h"
+#include "MainWindow.h"
 #include "Modeling/LibraryTreeWidget.h" // For LibraryTreeModel and LibraryTreeItem
 #include "Options/OptionsDialog.h"
+#include "Util/ResourceCache.h"
 #include "Util/StringHandler.h"
+#include "Util/Style.h"
 #include <QApplication>
-#include <QHBoxLayout>
+#include <QGuiApplication>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QScreen>
@@ -187,79 +191,60 @@ int rankingScore(const QString &pattern, const QString &className, const QString
 
 ModelItemDelegate::ModelItemDelegate(QObject *parent) : QStyledItemDelegate(parent) {}
 
+/*!
+ * \brief ModelItemDelegate::paint
+ * Draws the icon, the class name and a muted line with the path and the description.
+ */
 void ModelItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
                               const QModelIndex &index) const
 {
+  const int margin = 8;
+  const int iconSize = 28;
+  const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
+  const QString className = index.data(Qt::DisplayRole).toString();
+  const QString path = index.data(Qt::UserRole).toString();
+  const QString description = index.data(DescriptionRole).toString();
+  QString details = path;
+  if (!description.isEmpty()) {
+    details = path.isEmpty() ? description : QString("%1 - %2").arg(path, description);
+  }
+
   painter->save();
   painter->setRenderHint(QPainter::Antialiasing, true);
 
-  QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
-  QString className = index.data(Qt::DisplayRole).toString();
-  QString path = index.data(Qt::UserRole).toString();
-
-  // Draw background (selection / hover)
-  QStyle::State state = option.state;
-  if (state & QStyle::State_Selected) {
-    painter->fillRect(option.rect, option.palette.brush(QPalette::Highlight));
-  } else if (state & QStyle::State_MouseOver) {
-    painter->fillRect(option.rect, option.palette.brush(QPalette::Midlight));
+  // selection and hover
+  const QRect rowRect = option.rect.adjusted(4, 1, -4, -1);
+  if (option.state & (QStyle::State_Selected | QStyle::State_MouseOver)) {
+    const bool selected = option.state.testFlag(QStyle::State_Selected);
+    painter->setPen(selected ? QPen(Style::accentColor()) : QPen(Qt::NoPen));
+    painter->setBrush(selected ? Style::accentSoftColor() : Style::hoverColor());
+    painter->drawRoundedRect(QRectF(rowRect).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
   }
 
-  // Set text color
-  QPalette::ColorGroup cg =
-      option.state & QStyle::State_Enabled ? QPalette::Normal : QPalette::Disabled;
-  QColor textColor = (state & QStyle::State_Selected)
-                         ? option.palette.color(cg, QPalette::HighlightedText)
-                         : option.palette.color(cg, QPalette::Text);
-  painter->setPen(textColor);
-
-  // Geometry
-  QRect contentRect = option.rect;
-  int padding = 5;
-  int iconSize = 24;
-
-  // 1. Draw Icon
-  QRect iconRect = QRect(contentRect.left() + padding, contentRect.center().y() - (iconSize / 2),
-                         iconSize, iconSize);
+  const QRect iconRect(rowRect.left() + margin, rowRect.center().y() - iconSize / 2, iconSize, iconSize);
   if (!icon.isNull()) {
     icon.paint(painter, iconRect, Qt::AlignCenter);
   }
 
-  // 2. Define text layout area
-  int textLeft = iconRect.right() + padding;
-  QRect textRect(textLeft, contentRect.top(), contentRect.width() - textLeft - padding,
-                 contentRect.height());
+  QFont nameFont = option.font;
+  nameFont.setWeight(QFont::DemiBold);
+  const QFontMetrics nameMetrics(nameFont);
+  const QFontMetrics detailsMetrics(option.font);
+  const int textLeft = iconRect.right() + 1 + margin;
+  const int textWidth = rowRect.right() - margin - textLeft;
+  const int textTop = rowRect.top() + (rowRect.height() - nameMetrics.height() - detailsMetrics.height()) / 2;
 
-  // 3. Draw Class Name (Bold)
-  QFont classNameFont = option.font;
-  classNameFont.setBold(true);
-  painter->setFont(classNameFont);
+  const QRect nameRect(textLeft, textTop, textWidth, nameMetrics.height());
+  painter->setFont(nameFont);
+  painter->setPen(Style::textColor());
+  painter->drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft,
+                    nameMetrics.elidedText(className, Qt::ElideRight, textWidth));
 
-  QFontMetrics fm(classNameFont);
-  int classNameHeight = fm.height();
-
-  // 4. Draw Path (Normal / Faded)
-  QFont pathFont = option.font;
-  QFontMetrics fmPath(pathFont);
-  int pathHeight = fmPath.height();
-
-  // Vertical positioning for two lines
-  int totalTextHeight = classNameHeight + pathHeight;
-  int yOffset = (contentRect.height() - totalTextHeight) / 2; // Center vertically
-
-  QRect classNameRect(textLeft, contentRect.top() + yOffset, textRect.width(), classNameHeight);
-  painter->drawText(classNameRect, Qt::AlignVCenter | Qt::AlignLeft,
-                    fm.elidedText(className, Qt::ElideRight, classNameRect.width()));
-
-  QRect pathRect(textLeft, classNameRect.bottom(), textRect.width(), pathHeight);
-
-  // Use faded color for path if not selected
-  if (!(state & QStyle::State_Selected)) {
-    painter->setPen(option.palette.color(QPalette::Disabled, QPalette::Text));
-  }
-  painter->setFont(pathFont);
-  painter->drawText(pathRect, Qt::AlignVCenter | Qt::AlignLeft,
-                    fmPath.elidedText(path, Qt::ElideRight, pathRect.width()));
+  const QRect detailsRect(textLeft, textTop + nameMetrics.height(), textWidth, detailsMetrics.height());
+  painter->setFont(option.font);
+  painter->setPen(option.palette.color(QPalette::PlaceholderText));
+  painter->drawText(detailsRect, Qt::AlignVCenter | Qt::AlignLeft,
+                    detailsMetrics.elidedText(details, Qt::ElideRight, textWidth));
 
   painter->restore();
 }
@@ -268,13 +253,9 @@ QSize ModelItemDelegate::sizeHint(const QStyleOptionViewItem &option,
                                   const QModelIndex &index) const
 {
   Q_UNUSED(index);
-  QFontMetrics fm(option.font);
-  int textHeight = fm.height();
-
-  // Height for 2 lines of text + padding, or min icon size + padding
-  int desiredHeight = (textHeight * 2) + 8;    // 8px padding
-  desiredHeight = qMax(desiredHeight, 24 + 8); // Min height 32 (for 24px icon)
-  return QSize(option.rect.width(), desiredHeight);
+  const QFontMetrics fontMetrics(option.font);
+  // two lines of text or the icon
+  return QSize(option.rect.width(), qMax(2 * fontMetrics.height(), 28) + 12);
 }
 
 ClassNameFilterProxyModel::ClassNameFilterProxyModel(QObject *parent)
@@ -284,54 +265,61 @@ ClassNameFilterProxyModel::ClassNameFilterProxyModel(QObject *parent)
   sort(0, Qt::DescendingOrder);
 }
 
+/*!
+ * \brief ClassNameFilterProxyModel::setRecentClasses
+ * Sets the classes that are shown when the filter is empty.
+ * \param recentClasses - the latest first.
+ */
+void ClassNameFilterProxyModel::setRecentClasses(const QStringList &recentClasses)
+{
+  mRecentScores.clear();
+  for (int i = 0; i < recentClasses.size(); ++i) {
+    mRecentScores.insert(recentClasses.at(i), recentClasses.size() - i);
+  }
+  mScores.clear();
+  invalidate();
+}
+
+/*!
+ * \brief ClassNameFilterProxyModel::setFilterString
+ * Filters and sorts the classes. The score of a row depends on the pattern so the remaining rows must be sorted again.
+ * \param pattern
+ */
 void ClassNameFilterProxyModel::setFilterString(const QString &pattern)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-  beginFilterChange();
-#endif // QT_VERSION_CHECK
-
   mFuzzyPattern = pattern;
+  mScores.clear();
+  invalidate();
+}
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-  endFilterChange(QSortFilterProxyModel::Direction::Rows);
-#else // QT_VERSION_CHECK
-  invalidateFilter(); // Retriggers filtering and sorting
-#endif // QT_VERSION_CHECK
+/*!
+ * \brief ClassNameFilterProxyModel::score
+ * Returns the score of the class, 0 if it should not be shown.
+ * \param sourceIndex
+ * \return
+ */
+int ClassNameFilterProxyModel::score(const QModelIndex &sourceIndex) const
+{
+  auto iterator = mScores.constFind(sourceIndex.row());
+  if (iterator != mScores.constEnd()) {
+    return iterator.value();
+  }
+  const QString fullPath = sourceIndex.data(Qt::DisplayRole).toString();
+  const int newScore = mFuzzyPattern.isEmpty() ? mRecentScores.value(fullPath, 0)
+                                               : rankingScore(mFuzzyPattern, getClassName(fullPath), fullPath);
+  mScores.insert(sourceIndex.row(), newScore);
+  return newScore;
 }
 
 bool ClassNameFilterProxyModel::filterAcceptsRow(int source_row,
                                                  const QModelIndex &source_parent) const
 {
-  Q_UNUSED(source_parent);
-  if (mFuzzyPattern.isEmpty()) {
-    return false;
-  }
-
-  QModelIndex index = sourceModel()->index(source_row, 0, source_parent);
-  QString fullPath = sourceModel()->data(index).toString();
-  QString className = getClassName(fullPath);
-
-  // Score will always be > 0
-  bool scoreMatch = rankingScore(mFuzzyPattern, className, fullPath) > 0;
-  if (!scoreMatch) {
-    return false;
-  }
-
-  return true;
+  return score(sourceModel()->index(source_row, 0, source_parent)) > 0;
 }
 
 bool ClassNameFilterProxyModel::lessThan(const QModelIndex &left, const QModelIndex &right) const
 {
-  QString leftFullPath = sourceModel()->data(left, Qt::DisplayRole).toString();
-  QString rightFullPath = sourceModel()->data(right, Qt::DisplayRole).toString();
-
-  QString leftClassName = getClassName(leftFullPath);
-  QString rightClassName = getClassName(rightFullPath);
-
-  int leftScore = rankingScore(mFuzzyPattern, leftClassName, leftFullPath);
-  int rightScore = rankingScore(mFuzzyPattern, rightClassName, rightFullPath);
-
-  return leftScore < rightScore;
+  return score(left) < score(right);
 }
 
 QVariant ClassNameFilterProxyModel::data(const QModelIndex &index, int role) const
@@ -367,46 +355,74 @@ Qt::ItemFlags ClassNameFilterProxyModel::flags(const QModelIndex &index) const
   return QSortFilterProxyModel::flags(index) & ~Qt::ItemIsEditable;
 }
 
+/*!
+ * \brief QuickInsertWidget::QuickInsertWidget
+ * A popup to search a block and add it to the diagram.
+ * The search field keeps the focus, the arrow keys move the selection in the list.
+ */
 QuickInsertWidget::QuickInsertWidget(LibraryTreeModel *model, QWidget *parent)
     : QWidget(parent, Qt::Popup), mpLibraryTreeModel(model)
 {
   setWindowFlags(Qt::Popup | Qt::FramelessWindowHint);
   setAttribute(Qt::WA_DeleteOnClose);
 
-  mpSearchLineEdit = new QLineEdit(this);
-  mpSearchLineEdit->setPlaceholderText(tr("Search models..."));
+  mpSearchLineEdit = new QLineEdit;
+  mpSearchLineEdit->setPlaceholderText(tr("Type to find a block"));
+  mpSearchLineEdit->setClearButtonEnabled(true);
+  mpSearchLineEdit->setMinimumHeight(30);
+  mpSearchLineEdit->addAction(ResourceCache::getIcon(":/Resources/icons/search.svg"), QLineEdit::LeadingPosition);
 
-  mpResultsListView = new QListView(this);
+  mpMessageLabel = new QLabel;
+  mpMessageLabel->setProperty("role", "caption");
+
+  mpResultsListView = new QListView;
+  mpResultsListView->setFrameShape(QFrame::NoFrame);
+  mpResultsListView->setFocusPolicy(Qt::NoFocus);
+  mpResultsListView->setUniformItemSizes(true);
+  mpResultsListView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  mpResultsListView->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+  mpResultsListView->setMouseTracking(true);
+  mpResultsListView->viewport()->setAttribute(Qt::WA_Hover);
+
+  QLabel *pHintLabel = new QLabel(tr("Up and Down to choose, Enter to add, Esc to close"));
+  pHintLabel->setProperty("role", "caption");
+
+  // fill the source model before the proxy model listens to it
   mpSourceModel = new QStandardItemModel(this);
+  populateModel();
   mpProxyModel = new ClassNameFilterProxyModel(this);
-
+  mpProxyModel->setRecentClasses(MainWindow::instance()->getLibraryWidget()->getRecentClasses());
   mpProxyModel->setSourceModel(mpSourceModel);
   mpResultsListView->setModel(mpProxyModel);
   mpResultsListView->setItemDelegate(new ModelItemDelegate(this));
 
-  // Setup Layout
-  QHBoxLayout *topLayout = new QHBoxLayout();
-  topLayout->setContentsMargins(0, 0, 0, 0);
-  topLayout->addWidget(mpSearchLineEdit);
-
+  // the frame draws the border of the popup
+  QFrame *pFrame = new QFrame;
+  pFrame->setProperty("role", "card");
+  QVBoxLayout *pFrameLayout = new QVBoxLayout(pFrame);
+  pFrameLayout->setContentsMargins(8, 8, 8, 8);
+  pFrameLayout->setSpacing(8);
+  pFrameLayout->addWidget(mpSearchLineEdit);
+  pFrameLayout->addWidget(mpMessageLabel);
+  pFrameLayout->addWidget(mpResultsListView, 1);
+  pFrameLayout->addWidget(pHintLabel);
   QVBoxLayout *layout = new QVBoxLayout(this);
-  layout->setContentsMargins(1, 1, 1, 1);
-  layout->setSpacing(0);
-  layout->addLayout(topLayout);
-  layout->addWidget(mpResultsListView);
-  setLayout(layout);
-
-  populateModel();
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->addWidget(pFrame);
 
   connect(mpSearchLineEdit, &QLineEdit::textChanged, this, &QuickInsertWidget::onSearchTextChanged);
-  connect(mpResultsListView, &QListView::activated, this, &QuickInsertWidget::onListItemActivated);
+  connect(mpResultsListView, &QListView::clicked, this, &QuickInsertWidget::onListItemActivated);
 
   mpSearchLineEdit->installEventFilter(this);
-  mpResultsListView->installEventFilter(this);
 
-  resize(400, 300);
+  resize(460, 400);
+  updateResults();
 }
 
+/*!
+ * \brief QuickInsertWidget::populateModel
+ * Adds the loaded classes that can be used as a component.
+ */
 void QuickInsertWidget::populateModel()
 {
   std::function<void(const QModelIndex &)> recursive_populate =
@@ -437,6 +453,7 @@ void QuickInsertWidget::populateModel()
                 // Store icon in DecorationRole (used by delegate)
                 modelItem->setData(mpLibraryTreeModel->data(index, Qt::DecorationRole),
                                    Qt::DecorationRole);
+                modelItem->setData(item->mClassInformation.comment, ModelItemDelegate::DescriptionRole);
                 mpSourceModel->appendRow(modelItem);
               }
             }
@@ -449,9 +466,25 @@ void QuickInsertWidget::populateModel()
   recursive_populate(QModelIndex());
 }
 
+/*!
+ * \brief QuickInsertWidget::showAt
+ * Shows the popup at the global position, moved so that all of it is on the screen.
+ * \param pos
+ */
 void QuickInsertWidget::showAt(const QPoint &pos)
 {
-  move(pos);
+  QScreen *pScreen = QGuiApplication::screenAt(pos);
+  if (!pScreen) {
+    pScreen = QGuiApplication::primaryScreen();
+  }
+  QPoint position = pos;
+  if (pScreen) {
+    const QRect available = pScreen->availableGeometry();
+    resize(size().boundedTo(available.size()));
+    position.setX(qMax(available.left(), qMin(pos.x(), available.right() + 1 - width())));
+    position.setY(qMax(available.top(), qMin(pos.y(), available.bottom() + 1 - height())));
+  }
+  move(position);
   show();
   mpSearchLineEdit->setFocus();
   mpSearchLineEdit->selectAll();
@@ -470,59 +503,88 @@ void QuickInsertWidget::keyPressEvent(QKeyEvent *event)
   }
 }
 
+/*!
+ * \brief QuickInsertWidget::eventFilter
+ * Handles the keys that move the selection and add the selected class while the search field has the focus.
+ * \param watched
+ * \param event
+ * \return
+ */
 bool QuickInsertWidget::eventFilter(QObject *watched, QEvent *event)
 {
-  if (event->type() != QEvent::KeyPress) {
+  if (watched != mpSearchLineEdit || event->type() != QEvent::KeyPress) {
     return QWidget::eventFilter(watched, event);
   }
 
-  QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
-  int key = keyEvent->key();
-
-  if (watched == mpSearchLineEdit) {
-    if (key == Qt::Key_Down) {
-      // Focus list view if not empty
-      if (mpProxyModel->rowCount() > 0) {
-        mpResultsListView->setFocus();
-        mpResultsListView->setCurrentIndex(mpProxyModel->index(0, 0));
-      }
-      return true; // Event handled
-    }
-    if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-      // Activate first item on Enter
-      if (mpProxyModel->rowCount() > 0) {
-        onListItemActivated(mpProxyModel->index(0, 0));
-      }
+  switch (static_cast<QKeyEvent *>(event)->key()) {
+    case Qt::Key_Down:
+      moveSelection(1);
       return true;
-    }
-  } else if (watched == mpResultsListView) {
-    if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+    case Qt::Key_Up:
+      moveSelection(-1);
+      return true;
+    case Qt::Key_PageDown:
+      moveSelection(5);
+      return true;
+    case Qt::Key_PageUp:
+      moveSelection(-5);
+      return true;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
       onListItemActivated(mpResultsListView->currentIndex());
       return true;
-    }
-    // Return focus to search bar when pressing Up at the top of the list
-    if (key == Qt::Key_Up && mpResultsListView->currentIndex().row() == 0) {
-      mpSearchLineEdit->setFocus();
-      return true;
-    }
+    default:
+      return QWidget::eventFilter(watched, event);
   }
-  return QWidget::eventFilter(watched, event);
+}
+
+/*!
+ * \brief QuickInsertWidget::moveSelection
+ * \param rows - the number of rows to move down, negative to move up.
+ */
+void QuickInsertWidget::moveSelection(int rows)
+{
+  const int rowCount = mpProxyModel->rowCount();
+  if (rowCount > 0) {
+    const int row = qBound(0, mpResultsListView->currentIndex().row() + rows, rowCount - 1);
+    mpResultsListView->setCurrentIndex(mpProxyModel->index(row, 0));
+  }
+}
+
+/*!
+ * \brief QuickInsertWidget::updateResults
+ * Selects the best result and updates the message above the list.
+ */
+void QuickInsertWidget::updateResults()
+{
+  const bool hasResults = mpProxyModel->rowCount() > 0;
+  const bool hasQuery = !mpSearchLineEdit->text().trimmed().isEmpty();
+  if (hasResults) {
+    mpResultsListView->setCurrentIndex(mpProxyModel->index(0, 0));
+    mpResultsListView->scrollToTop();
+  }
+  if (hasQuery) {
+    mpMessageLabel->setText(tr("No blocks match your search"));
+  } else {
+    mpMessageLabel->setText(hasResults ? tr("Recent") : tr("Blocks you add appear here"));
+  }
+  mpMessageLabel->setVisible(!hasQuery || !hasResults);
 }
 
 void QuickInsertWidget::onSearchTextChanged(const QString &text)
 {
-  mpProxyModel->setFilterString(text);
-  if (mpProxyModel->rowCount() > 0) {
-    mpResultsListView->setCurrentIndex(mpProxyModel->index(0, 0));
-  }
+  mpProxyModel->setFilterString(text.trimmed());
+  updateResults();
 }
 
 void QuickInsertWidget::onListItemActivated(const QModelIndex &index)
 {
-  if (index.isValid()) {
+  // the second click of a double click must not add the class again
+  if (index.isValid() && mSelectedClass.isEmpty()) {
     QModelIndex sourceIndex = mpProxyModel->mapToSource(index);
     // Get the original full path from the source model
     mSelectedClass = mpProxyModel->sourceModel()->data(sourceIndex).toString();
+    MainWindow::instance()->getLibraryWidget()->addRecentClass(mSelectedClass);
     emit classSelected(mSelectedClass);
     close();
   }

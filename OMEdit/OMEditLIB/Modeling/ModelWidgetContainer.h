@@ -63,6 +63,9 @@
 #include <QSplitter>
 #include <QUndoStack>
 #include <QUndoView>
+#include <QPointer>
+#include <QToolButton>
+#include <QFrame>
 
 class ModelWidget;
 class ElementInfo;
@@ -174,6 +177,20 @@ private:
   QAction *mpCreateModelFromSelectionAction;
   // scene->items().contains(...) involves sorting on each items() call, avoid it
   QSet<QGraphicsItem*> mAllItems;
+  QFrame *mpZoomBar = nullptr;
+  QFrame *mpQuickBar = nullptr;
+  bool mQuickBarUpdateScheduled = false;
+  QPoint mMousePressPosition;
+  bool mDragStarted = false;
+  QAction *mpShowResultsAction;
+  QAction *mpBlockLookAction;
+  QToolButton *mpZoomPercentageToolButton = nullptr;
+  bool mIsPaintingViewport = false;
+  bool mIsSpacePressed = false;
+  QPointer<Element> mpHoveredElement;
+  QPointer<LineAnnotation> mpHoveredConnection;
+  // scene rectangles of the connectors that can end the connection being created
+  QVector<QRectF> mConnectionTargetRects;
 public:
   GraphicsView(StringHandler::ViewType viewType, ModelWidget *pModelWidget);
   ~GraphicsView();
@@ -367,6 +384,12 @@ public:
   void addItem(QGraphicsItem *pGraphicsItem);
   void removeItem(QGraphicsItem *pGraphicsItem);
   void fitInViewInternal();
+  void updateZoomBar();
+  void updateBlockStyle();
+  void updateQuickBar();
+  void scheduleQuickBarUpdate();
+  /* true only while the view paints itself on the screen. False for image export, printing and thumbnails. */
+  bool isPaintingViewport() const {return mIsPaintingViewport;}
   void emitResetDynamicSelect();
   void showReplaceSubModelDialog(QString name);
   void addErrorTextShape();
@@ -376,7 +399,23 @@ public:
                                 bool replaceSelection);
 private:
   void createActions();
+  void createZoomBar();
+  void createQuickBar();
+  QList<Element*> getSelectedBlocks() const;
+  qreal getFitScale() const;
+  void zoomBy(qreal factor, bool underMouse);
   void scaleUnderMouse(qreal factor);
+  void panBy(const QPoint &delta);
+  bool canInsertElements();
+  void showQuickInsert(const QPoint &viewportPosition, const QString &searchText = QString());
+  void setHoveredItems(Element *pElement, LineAnnotation *pConnection);
+  void clearHover();
+  void updateConnectionTargets(Element *pStartElement);
+  bool isConnectionTarget(Element *pStartElement, Element *pEndElement);
+  void drawPlainBackground(QPainter *painter, const QRectF &rect);
+  void drawGrid(QPainter *painter, const QRectF &rect);
+  void drawConnectorHighlight(QPainter *painter, const QRectF &sceneRect, bool strong);
+  void drawSelectionOutline(QPainter *painter, Element *pElement);
   QList<Element*> getElementsToMoveToNewModel() const;
   bool isClassDroppedOnItself(LibraryTreeItem *pLibraryTreeItem);
   bool isAnyItemSelectedAndEditable(int key);
@@ -444,8 +483,11 @@ public slots:
   void deleteTransition(LineAnnotation *pTransitionLineAnnotation);
   void deleteInitialState(LineAnnotation *pInitialLineAnnotation);
   void resetZoom();
+  void showBlockLookDialog();
+  void showBlockResults();
   void zoomIn();
   void zoomOut();
+  void zoomToFit();
   void selectAll();
   void cutItems();
   void copyItems();
@@ -471,6 +513,10 @@ protected:
   virtual void dragMoveEvent(QDragMoveEvent *event) override;
   virtual void dropEvent(QDropEvent *event) override;
   virtual void drawBackground(QPainter *painter, const QRectF &rect) override;
+  virtual void drawForeground(QPainter *painter, const QRectF &rect) override;
+  virtual void paintEvent(QPaintEvent *event) override;
+  virtual void showEvent(QShowEvent *event) override;
+  virtual bool viewportEvent(QEvent *event) override;
   virtual void mousePressEvent(QMouseEvent *event) override;
   virtual void mouseMoveEvent(QMouseEvent *event) override;
   virtual void mouseReleaseEvent(QMouseEvent *event) override;
@@ -481,44 +527,6 @@ protected:
   virtual void contextMenuEvent(QContextMenuEvent *event) override;
   virtual void resizeEvent(QResizeEvent *event) override;
   virtual void wheelEvent(QWheelEvent *event) override;
-};
-
-class WelcomePageWidget : public QWidget
-{
-  Q_OBJECT
-public:
-  WelcomePageWidget(QWidget *pParent = 0);
-  void addRecentFilesListItems();
-  void addRecentModelsListItems();
-  QFrame* getLatestNewsFrame();
-  QSplitter* getSplitter();
-  QSplitter* getRecentSplitter();
-
-  // QWidget interface
-  /* This tells QMainWindow: "I'm happy with very little height",
-   * so when state is restored the messages dock gets the height you saved rather than being squeezed by the central widget.
-   * The widget itself will still expand to fill whatever space QMainWindow actually gives it.
-   * minimumSizeHint() only affects the negotiation during layout/restore, not the final rendered size.
-   */
-  virtual QSize minimumSizeHint() const override { return QSize(200, 50); }
-private:
-  Label *mpNoRecentFileLabel;
-  QListWidget *mpRecentItemsListWidget;
-  Label *mpNoRecentModelLabel;
-  QListWidget *mpRecentModelItemsListWidget;
-  QFrame *mpLatestNewsFrame;
-  Label *mpNoLatestNewsLabel;
-  QListWidget *mpLatestNewsListWidget;
-  NetworkAccessManager *mpLatestNewsNetworkAccessManager;
-  QSplitter *mpSplitter;
-  QSplitter *mpRecentSplitter;
-public slots:
-  void addLatestNewsListItems();
-private slots:
-  void readLatestNewsXML(QNetworkReply *pNetworkReply);
-  void openRecentFileItem(QListWidgetItem *pItem);
-  void openRecentModelItem(QListWidgetItem *pItem);
-  void openLatestNewsItem(QListWidgetItem *pItem);
 };
 
 class UndoCommand;
@@ -616,6 +624,8 @@ public:
 
   QPair<QString, bool> getParameterDisplayString(QString parameterName);
   QPair<QString, bool> getParameterModifierValue(const QString &parameterName, const QString &modifier);
+protected:
+  virtual void resizeEvent(QResizeEvent *event) override;
 private:
   ModelWidgetContainer *mpModelWidgetContainer;
   ModelInstance::Model *mpModelInstance;
@@ -624,7 +634,7 @@ private:
   QToolButton *mpDiagramViewToolButton;
   QToolButton *mpTextViewToolButton;
   QToolButton *mpDocumentationViewToolButton;
-  QButtonGroup *mpViewsButtonGroup;
+  QButtonGroup *mpViewsButtonGroup = nullptr;
   QToolButton *mpBackToolButton;
   QToolButton *mpForwardToolButton;
   QToolButton *mpExitToolButton;
@@ -644,6 +654,7 @@ private:
   BaseEditor *mpEditor;
   QStatusBar *mpModelStatusBar;
   bool mDiagramViewLoaded;
+  void updateViewButtonsStyle();
   bool mCreateModelWidgetComponents;
   QVBoxLayout *mpMainLayout;
   QList<LibraryTreeItem*> mInheritedClassesList;
@@ -722,6 +733,8 @@ private:
   QListWidget *mpRecentModelsList;
   QMdiSubWindow *mpLastActiveSubWindow;
   void loadPreviousViewType(ModelWidget *pModelWidget);
+protected:
+  virtual void paintEvent(QPaintEvent *event) override;
 public slots:
   bool openRecentModelWidget(QListWidgetItem *pListWidgetItem);
   void currentModelWidgetChanged(QMdiSubWindow *pSubWindow);

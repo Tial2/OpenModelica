@@ -24,6 +24,7 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       Util/Utilities.cpp
                       Util/RecursiveFileWatcher.cpp
                       Util/Style.cpp
+                      Util/BlockStyle.cpp
                       Util/PersistentStorage.cpp
                       Cloud/CloudTypes.cpp
                       Cloud/CloudConfig.cpp
@@ -55,10 +56,14 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       Modeling/ElementTreeWidget.cpp
                       Modeling/Commands.cpp
                       Modeling/ModelWidgetContainer.cpp
+                      Modeling/WelcomePageWidget.cpp
+                      Util/CommandPalette.cpp
+                      Element/PropertyInspector.cpp
                       Modeling/ModelicaClassDialog.cpp
                       Modeling/FunctionArgumentDialog.cpp
                       Modeling/InstallLibraryDialog.cpp
                       Modeling/QuickInsertWidget.cpp
+                      Modeling/BlockStyleDialog.cpp
                       Search/SearchWidget.cpp
                       Options/OptionsDialog.cpp
                       Editors/BaseEditor.cpp
@@ -200,6 +205,7 @@ set(OMEDITLIB_HEADERS LSP/LSPClient.h
                       Util/Utilities.h
                       Util/RecursiveFileWatcher.h
                       Util/Style.h
+                      Util/BlockStyle.h
                       Util/StringHandler.h
                       Util/OutputPlainTextEdit.h
                       Util/DirectoryOrFileSelector.h
@@ -216,10 +222,14 @@ set(OMEDITLIB_HEADERS LSP/LSPClient.h
                       Modeling/ElementTreeWidget.h
                       Modeling/Commands.h
                       Modeling/ModelWidgetContainer.h
+                      Modeling/WelcomePageWidget.h
+                      Util/CommandPalette.h
+                      Element/PropertyInspector.h
                       Modeling/ModelicaClassDialog.h
                       Modeling/FunctionArgumentDialog.h
                       Modeling/InstallLibraryDialog.h
                       Modeling/QuickInsertWidget.h
+                      Modeling/BlockStyleDialog.h
                       Search/SearchWidget.h
                       Options/OptionsDefaults.h
                       Options/OptionsDialog.h

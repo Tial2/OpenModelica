@@ -92,6 +92,7 @@ public:
   QRectF boundingRect() const override;
   void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget = 0) override;
   bool isPressed();
+  Element* getElement() const {return mpComponent;}
 private:
   Element *mpComponent;
   QRectF mRectangle;
@@ -100,7 +101,8 @@ private:
   QPen mInheritedActivePen;
   QPen mPassivePen;
   bool mIsPressed;
-  QPointF mResizerItemOldPosition;
+  QPoint mPressScreenPosition;
+  bool mIsDragged = false;
   ResizePositions mResizeposition;
 signals:
   void resizerItemPressed(ResizerItem *pResizerItem);

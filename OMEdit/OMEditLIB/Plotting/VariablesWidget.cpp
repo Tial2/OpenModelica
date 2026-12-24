@@ -52,6 +52,7 @@
 #include "TransformationalDebugger/TransformationsWidget.h"
 #include "PlotCurve.h"
 #include "Util/NavigationManager.h"
+#include "Util/Style.h"
 
 #include <QObject>
 #include <QDockWidget>
@@ -60,6 +61,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QFrame>
+#include <QVBoxLayout>
+#include <QPainter>
 #include <QToolBar>
 #include <algorithm>
 
@@ -1567,11 +1571,62 @@ bool VariableTreeProxyModel::lessThan(const QModelIndex &left, const QModelIndex
   return StringHandler::naturalSort(l.toString(), r.toString());
 }
 
+/*!
+ * \brief VariablesItemDelegate::VariablesItemDelegate
+ * \param pParent
+ */
+VariablesItemDelegate::VariablesItemDelegate(QObject *pParent)
+  : ItemDelegate(pParent)
+{
+}
+
+/*!
+ * \brief VariablesItemDelegate::paint
+ * Reimplementation of ItemDelegate::paint()\n
+ * Draws the rows of checked variables bold on a soft accent background.
+ * \param painter
+ * \param option
+ * \param index
+ */
+void VariablesItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+  QStyleOptionViewItem opt(option);
+  const QVariant checkState = index.sibling(index.row(), 0).data(Qt::CheckStateRole);
+  if (checkState.isValid() && checkState.toInt() == Qt::Checked) {
+    if (!(opt.state & QStyle::State_Selected)) {
+      painter->fillRect(opt.rect, Style::accentSoftColor());
+    }
+    if (index.column() == 0) {
+      opt.font.setBold(true);
+      opt.fontMetrics = QFontMetrics(opt.font);
+    }
+  }
+  if (index.column() == 1) {
+    opt.displayAlignment = Qt::AlignRight | Qt::AlignVCenter;
+  }
+  ItemDelegate::paint(painter, opt, index);
+}
+
+/*!
+ * \brief VariablesItemDelegate::sizeHint
+ * Reimplementation of ItemDelegate::sizeHint()\n
+ * Gives the rows some room.
+ * \param option
+ * \param index
+ * \return
+ */
+QSize VariablesItemDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+  QSize size = ItemDelegate::sizeHint(option, index);
+  size.setHeight(qMax(size.height(), option.fontMetrics.height() + 8));
+  return size;
+}
+
 VariablesTreeView::VariablesTreeView(VariablesWidget *pVariablesWidget)
   : QTreeView(pVariablesWidget)
 {
   mpVariablesWidget = pVariablesWidget;
-  setItemDelegate(new ItemDelegate(this));
+  setItemDelegate(new VariablesItemDelegate(this));
   setTextElideMode(Qt::ElideMiddle);
   setIndentation(Helper::treeIndentation);
   setIconSize(Helper::iconSize);
@@ -1579,6 +1634,7 @@ VariablesTreeView::VariablesTreeView(VariablesWidget *pVariablesWidget)
   setExpandsOnDoubleClick(false);
   setEditTriggers(QAbstractItemView::AllEditTriggers);
   setUniformRowHeights(true);
+  setFrameShape(QFrame::NoFrame);
 }
 
 /*!
@@ -1637,7 +1693,7 @@ VariablesWidget::VariablesWidget(QWidget *pParent)
 {
   // tree search filters
   mpTreeSearchFilters = new TreeSearchFilters(this);
-  mpTreeSearchFilters->getFilterTextBox()->setPlaceholderText(Helper::filterVariables);
+  mpTreeSearchFilters->getFilterTextBox()->setPlaceholderText(tr("Search variables"));
   mpTreeSearchFilters->getFilterTimer()->setInterval(OptionsDialog::instance()->getPlottingPage()->getFilterIntervalSpinBox()->value() * 1000);
   connect(mpTreeSearchFilters->getFilterTextBox(), &LineEdit::returnPressed, this, &VariablesWidget::findVariables);
   connect(mpTreeSearchFilters->getFilterTextBox(), &LineEdit::textEdited, mpTreeSearchFilters->getFilterTimer(), QOverload<>::of(&QTimer::start));
@@ -1645,7 +1701,7 @@ VariablesWidget::VariablesWidget(QWidget *pParent)
   connect(mpTreeSearchFilters->getCaseSensitiveCheckBox(), &QCheckBox::toggled, this, &VariablesWidget::findVariables);
   connect(mpTreeSearchFilters->getSyntaxComboBox(), QOverload<int>::of(&QComboBox::currentIndexChanged), this, &VariablesWidget::findVariables);
   // simulation time label and combobox
-  mpSimulationTimeLabel = new Label(tr("Simulation Time Unit"));
+  mpSimulationTimeLabel = new Label(tr("Time unit:"));
   mpSimulationTimeComboBox = new QComboBox;
   mpSimulationTimeComboBox->addItem("s");
   mpSimulationTimeComboBox->addItems(Helper::timeDisplayUnits);
@@ -1654,6 +1710,7 @@ VariablesWidget::VariablesWidget(QWidget *pParent)
   mSliderRange = 1000;
   mpTimeControlsDescriptionLabel = new Label;
   mpTimeControlsDescriptionLabel->setElideMode(Qt::ElideMiddle);
+  mpTimeControlsDescriptionLabel->setProperty("role", "caption");
   mpSimulationTimeSlider = new QSlider(Qt::Horizontal);
   mpSimulationTimeSlider->setRange(0, mSliderRange);
   mpSimulationTimeSlider->setSliderPosition(0);
@@ -1680,7 +1737,6 @@ VariablesWidget::VariablesWidget(QWidget *pParent)
   mpTimeLabel = new Label;
   mpTimeLabel->setText(tr("Time:"));
   mpTimeTextBox = new QLineEdit("0.0");
-  mpTimeTextBox->setMaximumHeight(toolbarIconSize);
   mpTimeTextBox->setValidator(pDoubleValidator);
   connect(mpTimeTextBox, &QLineEdit::returnPressed, this, &VariablesWidget::visualizationTimeChanged);
   // speed
@@ -1690,7 +1746,6 @@ VariablesWidget::VariablesWidget(QWidget *pParent)
   mpSpeedComboBox->setEditable(true);
   mpSpeedComboBox->addItems(Helper::speedOptions.split(","));
   mpSpeedComboBox->setCurrentIndex(3);
-  mpSpeedComboBox->setMaximumHeight(toolbarIconSize);
   mpSpeedComboBox->setValidator(pDoubleValidator);
   mpSpeedComboBox->setCompleter(0);
   connect(mpSpeedComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &VariablesWidget::visualizationSpeedChanged);
@@ -1720,23 +1775,35 @@ VariablesWidget::VariablesWidget(QWidget *pParent)
   mpVariableTreeProxyModel->setDynamicSortFilter(true);
   mpVariableTreeProxyModel->setSourceModel(mpVariablesTreeModel);
   mpVariablesTreeView->setModel(mpVariableTreeProxyModel);
-  mpVariablesTreeView->setColumnWidth(0, 150);
-  mpVariablesTreeView->setColumnWidth(1, 70);
+  mpVariablesTreeView->setColumnWidth(0, 180);
+  mpVariablesTreeView->setColumnWidth(1, 90);
   mpVariablesTreeView->setColumnWidth(2, 50);
-  mpVariablesTreeView->setColumnWidth(3, 70);
+  mpVariablesTreeView->setColumnWidth(3, 90);
   mpVariablesTreeView->setColumnHidden(2, true); // hide Unit column
   mpLastActiveSubWindow = 0;
+  // group the simulation time controls
+  QFrame *pTimeControlsFrame = new QFrame;
+  pTimeControlsFrame->setProperty("role", "card");
+  Label *pTimeControlsLabel = new Label(tr("Simulation time"));
+  pTimeControlsLabel->setProperty("role", "section");
+  QGridLayout *pTimeControlsLayout = new QGridLayout;
+  pTimeControlsLayout->setContentsMargins(8, 8, 8, 8);
+  pTimeControlsLayout->setSpacing(4);
+  pTimeControlsLayout->setColumnStretch(0, 1);
+  pTimeControlsLayout->addWidget(pTimeControlsLabel, 0, 0);
+  pTimeControlsLayout->addWidget(mpSimulationTimeLabel, 0, 1);
+  pTimeControlsLayout->addWidget(mpSimulationTimeComboBox, 0, 2);
+  pTimeControlsLayout->addWidget(mpTimeControlsDescriptionLabel, 1, 0, 1, 3);
+  pTimeControlsLayout->addWidget(mpSimulationTimeSlider, 2, 0, 1, 3);
+  pTimeControlsLayout->addWidget(mpToolBar, 3, 0, 1, 3);
+  pTimeControlsFrame->setLayout(pTimeControlsLayout);
   // create the layout
-  QGridLayout *pMainLayout = new QGridLayout;
-  pMainLayout->setContentsMargins(0, 0, 0, 0);
-  pMainLayout->setAlignment(Qt::AlignTop);
-  pMainLayout->addWidget(mpTreeSearchFilters, 0, 0, 1, 2);
-  pMainLayout->addWidget(mpSimulationTimeLabel, 1, 0);
-  pMainLayout->addWidget(mpSimulationTimeComboBox, 1, 1);
-  pMainLayout->addWidget(mpTimeControlsDescriptionLabel, 2, 0, 1, 2);
-  pMainLayout->addWidget(mpSimulationTimeSlider, 3, 0, 1, 2);
-  pMainLayout->addWidget(mpToolBar, 4, 0, 1, 2);
-  pMainLayout->addWidget(mpVariablesTreeView, 5, 0, 1, 2);
+  QVBoxLayout *pMainLayout = new QVBoxLayout;
+  pMainLayout->setContentsMargins(4, 4, 4, 4);
+  pMainLayout->setSpacing(8);
+  pMainLayout->addWidget(mpTreeSearchFilters);
+  pMainLayout->addWidget(mpVariablesTreeView, 1);
+  pMainLayout->addWidget(pTimeControlsFrame);
   setLayout(pMainLayout);
   connect(mpTreeSearchFilters->getExpandAllButton(), &QToolButton::clicked, mpVariablesTreeView, &VariablesTreeView::expandAll);
   connect(mpTreeSearchFilters->getCollapseAllButton(), &QToolButton::clicked, mpVariablesTreeView, &VariablesTreeView::collapseAll);
@@ -3102,6 +3169,48 @@ void VariablesWidget::showContextMenu(QPoint point)
 
     menu.exec(mpVariablesTreeView->viewport()->mapToGlobal(point));
   }
+}
+
+/*!
+ * \brief VariablesWidget::hasVariables
+ * Returns true if there is a simulation result of the class.
+ * \param className
+ * \return
+ */
+bool VariablesWidget::hasVariables(const QString &className) const
+{
+  return mpVariablesTreeModel->findVariablesTreeItemFromClassNameTopLevel(className) != nullptr;
+}
+
+/*!
+ * \brief VariablesWidget::showElementVariables
+ * Opens the variables of one element of a simulated class in the Variable Browser.
+ * \param className
+ * \param elementName
+ */
+void VariablesWidget::showElementVariables(const QString &className, const QString &elementName)
+{
+  VariablesTreeItem *pClassVariablesTreeItem = mpVariablesTreeModel->findVariablesTreeItemFromClassNameTopLevel(className);
+  if (!pClassVariablesTreeItem) {
+    return;
+  }
+  // a filter could hide the element
+  if (!mpTreeSearchFilters->getFilterTextBox()->text().isEmpty()) {
+    mpTreeSearchFilters->getFilterTextBox()->clear();
+    findVariables();
+  }
+  VariablesTreeItem *pVariablesTreeItem = mpVariablesTreeModel->findVariablesTreeItemOneLevel(
+        QString("%1.%2").arg(pClassVariablesTreeItem->getVariableName(), elementName), pClassVariablesTreeItem);
+  if (!pVariablesTreeItem) {
+    pVariablesTreeItem = pClassVariablesTreeItem;
+  }
+  const QModelIndex classIndex = mpVariableTreeProxyModel->mapFromSource(mpVariablesTreeModel->variablesTreeItemIndex(pClassVariablesTreeItem));
+  const QModelIndex index = mpVariableTreeProxyModel->mapFromSource(mpVariablesTreeModel->variablesTreeItemIndex(pVariablesTreeItem));
+  mpVariablesTreeView->collapseAll();
+  mpVariablesTreeView->expand(classIndex);
+  mpVariablesTreeView->expand(index);
+  mpVariablesTreeView->setCurrentIndex(index);
+  mpVariablesTreeView->scrollTo(index, QAbstractItemView::PositionAtTop);
 }
 
 /*!

@@ -77,7 +77,8 @@ static bool isSinglePrecisionFormat(const QString &outputFormat)
 SimulationDialog::SimulationDialog(QWidget *pParent)
   : QDialog(pParent)
 {
-  resize(550, 550);
+  mIsReSimulate = false;
+  resize(720, 560);
   setUpForm();
 }
 
@@ -122,6 +123,8 @@ void SimulationDialog::show(LibraryTreeItem *pLibraryTreeItem, bool isReSimulate
 void SimulationDialog::directSimulate(LibraryTreeItem *pLibraryTreeItem, bool launchTransformationalDebugger, bool launchAlgorithmicDebugger, bool launchAnimation, bool enableDataReconciliation, bool buildOnly)
 {
   mpLibraryTreeItem = pLibraryTreeItem;
+  // the stop time field still has the focus if the simulation is started with a shortcut or the toolbar
+  MainWindow::instance()->stopTimeEdited();
   initializeFields(false, SimulationOptions());
   mpBuildOnlyCheckBox->setChecked(buildOnly);
   mpLaunchTransformationalDebuggerCheckBox->setChecked(launchTransformationalDebugger);
@@ -147,6 +150,39 @@ void SimulationDialog::directSimulate(LibraryTreeItem *pLibraryTreeItem, bool la
 }
 
 /*!
+ * \brief SimulationDialog::getStopTime
+ * Returns the stop time that directSimulate() uses for the class.
+ * \param pLibraryTreeItem
+ * \return
+ */
+QString SimulationDialog::getStopTime(LibraryTreeItem *pLibraryTreeItem) const
+{
+  if (pLibraryTreeItem->mSimulationOptions.isValid()) {
+    return pLibraryTreeItem->mSimulationOptions.getStopTime();
+  } else if (!pLibraryTreeItem->mStopTime.isEmpty()) {
+    return pLibraryTreeItem->mStopTime;
+  } else {
+    return QString::number(MainWindow::instance()->getOMCProxy()->getSimulationOptions(pLibraryTreeItem->getNameStructure()).stopTime);
+  }
+}
+
+/*!
+ * \brief SimulationDialog::setStopTime
+ * Sets the stop time for the next simulations of the class. The class is not changed.
+ * \param pLibraryTreeItem
+ * \param stopTime - the stop time of the class is used again if this is empty.
+ */
+void SimulationDialog::setStopTime(LibraryTreeItem *pLibraryTreeItem, const QString &stopTime)
+{
+  pLibraryTreeItem->mStopTime = stopTime;
+  if (pLibraryTreeItem->mSimulationOptions.isValid()) {
+    pLibraryTreeItem->mSimulationOptions.setStopTime(
+          stopTime.isEmpty() ? QString::number(MainWindow::instance()->getOMCProxy()->getSimulationOptions(pLibraryTreeItem->getNameStructure()).stopTime)
+                             : stopTime);
+  }
+}
+
+/*!
   Creates all the controls and set their layout.
   */
 void SimulationDialog::setUpForm()
@@ -158,7 +194,7 @@ void SimulationDialog::setUpForm()
   mpHorizontalLine = Utilities::getHeadingLine();
   // simulation tab widget
   mpSimulationTabWidget = new QTabWidget;
-  // General Tab
+  // General Tab. Only what is needed for a first simulation.
   mpGeneralTab = new QWidget;
   // General Tab scroll area
   mpGeneralTabScrollArea = new VerticalScrollArea;
@@ -166,20 +202,20 @@ void SimulationDialog::setUpForm()
   mpGeneralTabScrollArea->setBackgroundRole(QPalette::Base);
   mpGeneralTabScrollArea->setWidget(mpGeneralTab);
   // Simulation Interval
-  mpSimulationIntervalGroupBox = new QGroupBox(tr("Simulation Interval"));
+  mpSimulationIntervalGroupBox = new QGroupBox(tr("Simulation time"));
   mpStartTimeLabel = new Label(QString("%1:").arg(Helper::startTime));
   mpStartTimeTextBox = new QLineEdit;
   mpStopTimeLabel = new Label(QString("%1:").arg(Helper::stopTime));
   mpStopTimeTextBox = new QLineEdit;
   // Output Interval
-  mpNumberofIntervalsRadioButton = new QRadioButton(tr("Number of Intervals:"));
+  mpNumberofIntervalsRadioButton = new QRadioButton(tr("Number of intervals:"));
   mpNumberofIntervalsRadioButton->setChecked(true);
   connect(mpNumberofIntervalsRadioButton, &QRadioButton::toggled, this, &SimulationDialog::numberOfIntervalsRadioToggled);
   mpNumberofIntervalsSpinBox = new SpinBox;
   mpNumberofIntervalsSpinBox->setRange(0, std::numeric_limits<int>::max());
   mpNumberofIntervalsSpinBox->setSingleStep(100);
   // Interval
-  mpIntervalRadioButton = new QRadioButton(tr("Interval:"));
+  mpIntervalRadioButton = new QRadioButton(tr("Interval length:"));
   connect(mpIntervalRadioButton, &QRadioButton::toggled, this, &SimulationDialog::intervalRadioToggled);
   mpIntervalTextBox = new QLineEdit;
   mpIntervalTextBox->setEnabled(false);
@@ -199,7 +235,7 @@ void SimulationDialog::setUpForm()
   pSimulationIntervalGridLayout->addWidget(new Label(Helper::secs), 3, 2);
   mpSimulationIntervalGroupBox->setLayout(pSimulationIntervalGridLayout);
   // Integration
-  mpIntegrationGroupBox = new QGroupBox(tr("Integration"));
+  mpIntegrationGroupBox = new QGroupBox(tr("Solver"));
   mpMethodLabel = new Label(tr("Method:"));
   // get the solver methods
   QStringList solverMethods, solverMethodsDesc;
@@ -226,21 +262,21 @@ void SimulationDialog::setUpForm()
   mpJacobianComboBox->addItems(jacobianMethods);
   Utilities::setToolTip(mpJacobianComboBox, "Jacobians", jacobianMethodsDesc);
   // options
-  mpOptionsGroupBox = new QGroupBox(Helper::options);
+  mpOptionsGroupBox = new QGroupBox(tr("Integration options"));
   // no root finding
-  mpRootFindingCheckBox = new QCheckBox(tr("Root Finding"));
+  mpRootFindingCheckBox = new QCheckBox(tr("Root finding"));
   mpRootFindingCheckBox->setToolTip(tr("Activates the internal root finding procedure of methods: dassl, ida and cvode."));
   // no restart
-  mpRestartAfterEventCheckBox = new QCheckBox(tr("Restart After Event"));
+  mpRestartAfterEventCheckBox = new QCheckBox(tr("Restart after event"));
   mpRestartAfterEventCheckBox->setToolTip(tr("Activates the restart of the integration method after an event is performed, used by the methods: dassl, ida"));
   // initial step size
-  mpInitialStepSizeLabel = new Label(tr("Initial Step Size:"));
+  mpInitialStepSizeLabel = new Label(tr("Initial step size:"));
   mpInitialStepSizeTextBox = new QLineEdit;
   // max step size
-  mpMaxStepSizeLabel = new Label(tr("Maximum Step Size:"));
+  mpMaxStepSizeLabel = new Label(tr("Maximum step size:"));
   mpMaxStepSizeTextBox = new QLineEdit;
   // max integration order
-  mpMaxIntegrationOrderLabel = new Label(tr("Maximum Integration Order:"));
+  mpMaxIntegrationOrderLabel = new Label(tr("Maximum integration order:"));
   mpMaxIntegrationOrderSpinBox = new SpinBox;
   // set the layout for options groupbox
   QGridLayout *pOptionsGridLayout = new QGridLayout;
@@ -260,60 +296,75 @@ void SimulationDialog::setUpForm()
   pIntegrationGridLayout->addWidget(mpMethodLabel, 0, 0);
   pIntegrationGridLayout->addWidget(mpMethodComboBox, 0, 1);
   pIntegrationGridLayout->addWidget(mpMehtodHelpButton, 0, 2);
-  pIntegrationGridLayout->addWidget(mpToleranceLabel, 1, 0);
-  pIntegrationGridLayout->addWidget(mpToleranceTextBox, 1, 1, 1, 2);
-  pIntegrationGridLayout->addWidget(mpJacobianLabel, 2, 0);
-  pIntegrationGridLayout->addWidget(mpJacobianComboBox, 2, 1, 1, 2);
-  pIntegrationGridLayout->addWidget(mpOptionsGroupBox, 3, 0, 1, 3);
   mpIntegrationGroupBox->setLayout(pIntegrationGridLayout);
+  // Solver Tab
+  mpSolverTab = new QWidget;
+  QGroupBox *pAccuracyGroupBox = new QGroupBox(tr("Accuracy"));
+  QGridLayout *pAccuracyGridLayout = new QGridLayout;
+  pAccuracyGridLayout->setColumnStretch(1, 1);
+  pAccuracyGridLayout->addWidget(mpToleranceLabel, 0, 0);
+  pAccuracyGridLayout->addWidget(mpToleranceTextBox, 0, 1);
+  pAccuracyGridLayout->addWidget(mpJacobianLabel, 1, 0);
+  pAccuracyGridLayout->addWidget(mpJacobianComboBox, 1, 1);
+  pAccuracyGroupBox->setLayout(pAccuracyGridLayout);
+  QVBoxLayout *pSolverTabLayout = new QVBoxLayout;
+  pSolverTabLayout->setAlignment(Qt::AlignTop);
+  pSolverTabLayout->setSpacing(12);
+  pSolverTabLayout->addWidget(pAccuracyGroupBox);
+  pSolverTabLayout->addWidget(mpOptionsGroupBox);
+  mpSolverTab->setLayout(pSolverTabLayout);
   // Compiler Flags
-  mpCflagsLabel = new Label(tr("C/C++ Compiler Flags (Optional):"));
+  mpCflagsLabel = new Label(tr("C/C++ compiler flags (optional):"));
   mpCflagsLabel->setToolTip(tr("Space separated list of C/C++ compiler flags"));
   mpCflagsTextBox = new QLineEdit;
   // Number of Processors
-  mpNumberOfProcessorsLabel = new Label(tr("Number of Processors:"));
+  mpNumberOfProcessorsLabel = new Label(tr("Number of processors:"));
   mpNumberOfProcessorsSpinBox = new SpinBox;
   mpNumberOfProcessorsSpinBox->setMinimum(1);
   mpNumberOfProcessorsNoteLabel = new Label(tr("Use 1 processor if you encounter problems during compilation."));
+  mpNumberOfProcessorsNoteLabel->setProperty("role", "caption");
   // build only
-  mpBuildOnlyCheckBox = new QCheckBox(tr("Build Only"));
+  mpBuildOnlyCheckBox = new QCheckBox(tr("Build only"));
   connect(mpBuildOnlyCheckBox, &QCheckBox::toggled, this, &SimulationDialog::buildOnly);
   // Launch Transformational Debugger checkbox
-  mpLaunchTransformationalDebuggerCheckBox = new QCheckBox(tr("Launch Transformational Debugger"));
+  mpLaunchTransformationalDebuggerCheckBox = new QCheckBox(tr("Launch transformational debugger"));
   // Launch Algorithmic Debugger checkbox
-  mpLaunchAlgorithmicDebuggerCheckBox = new QCheckBox(tr("Launch Algorithmic Debugger"));
+  mpLaunchAlgorithmicDebuggerCheckBox = new QCheckBox(tr("Launch algorithmic debugger"));
 #if !defined(WITHOUT_ANIMATION)
   // Launch Animation
-  mpLaunchAnimationCheckBox = new QCheckBox(tr("Launch Animation"));
+  mpLaunchAnimationCheckBox = new QCheckBox(tr("Launch animation"));
 #endif
-  QGridLayout *pLaunchOptionsLayout = new QGridLayout;
-  pLaunchOptionsLayout->setAlignment(Qt::AlignTop);
-  pLaunchOptionsLayout->addWidget(mpBuildOnlyCheckBox, 0, 0);
-  pLaunchOptionsLayout->addWidget(mpLaunchTransformationalDebuggerCheckBox, 0, 1);
+  // launch options, shown on the launch tab
+  QGroupBox *pLaunchOptionsGroupBox = new QGroupBox(tr("Open with the run"));
+  QVBoxLayout *pLaunchOptionsLayout = new QVBoxLayout;
+  pLaunchOptionsLayout->addWidget(mpLaunchTransformationalDebuggerCheckBox);
+  pLaunchOptionsLayout->addWidget(mpLaunchAlgorithmicDebuggerCheckBox);
 #if !defined(WITHOUT_ANIMATION)
-  pLaunchOptionsLayout->addWidget(mpLaunchAlgorithmicDebuggerCheckBox, 1, 0);
-  pLaunchOptionsLayout->addWidget(mpLaunchAnimationCheckBox, 1, 1);
-#else
-  pLaunchOptionsLayout->addWidget(mpLaunchAlgorithmicDebuggerCheckBox, 1, 0, 1, 2);
+  pLaunchOptionsLayout->addWidget(mpLaunchAnimationCheckBox);
 #endif
+  pLaunchOptionsGroupBox->setLayout(pLaunchOptionsLayout);
   // set General Tab Layout
-  QGridLayout *pGeneralTabLayout = new QGridLayout;
+  Label *pGeneralTabNoteLabel = new Label(tr("This is all most models need. The other tabs are optional."));
+  pGeneralTabNoteLabel->setProperty("role", "caption");
+  QVBoxLayout *pGeneralTabLayout = new QVBoxLayout;
   pGeneralTabLayout->setAlignment(Qt::AlignTop);
-  pGeneralTabLayout->addWidget(mpSimulationIntervalGroupBox, 0, 0, 1, 3);
-  pGeneralTabLayout->addWidget(mpIntegrationGroupBox, 1, 0, 1, 3);
-  pGeneralTabLayout->addWidget(mpCflagsLabel, 2, 0);
-  pGeneralTabLayout->addWidget(mpCflagsTextBox, 2, 1, 1, 2);
-  pGeneralTabLayout->addWidget(mpNumberOfProcessorsLabel, 3, 0);
-  pGeneralTabLayout->addWidget(mpNumberOfProcessorsSpinBox, 3, 1);
-  pGeneralTabLayout->addWidget(mpNumberOfProcessorsNoteLabel, 3, 2);
-  pGeneralTabLayout->addLayout(pLaunchOptionsLayout, 4, 0, 1, 3);
+  pGeneralTabLayout->setSpacing(12);
+  pGeneralTabLayout->addWidget(mpSimulationIntervalGroupBox);
+  pGeneralTabLayout->addWidget(mpIntegrationGroupBox);
+  pGeneralTabLayout->addWidget(pGeneralTabNoteLabel);
   mpGeneralTab->setLayout(pGeneralTabLayout);
   // add General Tab to Simulation TabWidget
-  mpSimulationTabWidget->addTab(mpGeneralTabScrollArea, Helper::general);
+  mpSimulationTabWidget->addTab(mpGeneralTabScrollArea, tr("Basics"));
+  // add Solver Tab to Simulation TabWidget
+  mpSolverTabScrollArea = new VerticalScrollArea;
+  mpSolverTabScrollArea->setFrameShape(QFrame::NoFrame);
+  mpSolverTabScrollArea->setBackgroundRole(QPalette::Base);
+  mpSolverTabScrollArea->setWidget(mpSolverTab);
+  mpSimulationTabWidget->addTab(mpSolverTabScrollArea, tr("Solver details"));
   // interactive simulation tab
   mpInteractiveSimulationTab = new QWidget;
   // interactive simulation
-  QString interactiveSimulationText = tr("Interactive Simulation");
+  QString interactiveSimulationText = tr("Interactive simulation");
   mpInteractiveSimulationGroupBox = new QGroupBox(interactiveSimulationText);
   mpInteractiveSimulationGroupBox->setCheckable(true);
   mpInteractiveSimulationStepCheckBox = new QCheckBox(tr("Simulate with steps"));
@@ -333,20 +384,48 @@ void SimulationDialog::setUpForm()
   // set interactive simulation Tab Layout
   QGridLayout *pInteractiveSimulationTabLayout = new QGridLayout;
   pInteractiveSimulationTabLayout->setAlignment(Qt::AlignTop);
-  pInteractiveSimulationTabLayout->addWidget(mpInteractiveSimulationGroupBox, 0, 0);
+  pInteractiveSimulationTabLayout->setVerticalSpacing(12);
+  pInteractiveSimulationTabLayout->addWidget(pLaunchOptionsGroupBox, 0, 0);
+  pInteractiveSimulationTabLayout->addWidget(mpInteractiveSimulationGroupBox, 1, 0);
   mpInteractiveSimulationTab->setLayout(pInteractiveSimulationTabLayout);
-  // add interactive simulation Tab to Simulation TabWidget
-  mpSimulationTabWidget->addTab(mpInteractiveSimulationTab, interactiveSimulationText);
   // Translation Tab
   mpTranslationTab = new QWidget;
   mpTranslationFlagsWidget = new TranslationFlagsWidget(this);
   // set Translation Tab Layout
   QGridLayout *pTranslationTabLayout = new QGridLayout;
+  pTranslationTabLayout->setContentsMargins(0, 0, 0, 0);
   pTranslationTabLayout->setAlignment(Qt::AlignTop);
   pTranslationTabLayout->addWidget(mpTranslationFlagsWidget, 0, 0);
   mpTranslationTab->setLayout(pTranslationTabLayout);
-  // add Translation Tab to Simulation TabWidget
-  mpSimulationTabWidget->addTab(mpTranslationTab, Helper::translationFlags);
+  // Compiler Tab
+  mpCompilerTab = new QWidget;
+  QGroupBox *pCompilerGroupBox = new QGroupBox(tr("Compiler"));
+  QGridLayout *pCompilerGridLayout = new QGridLayout;
+  pCompilerGridLayout->setColumnStretch(2, 1);
+  pCompilerGridLayout->addWidget(mpCflagsLabel, 0, 0);
+  pCompilerGridLayout->addWidget(mpCflagsTextBox, 0, 1, 1, 2);
+  pCompilerGridLayout->addWidget(mpNumberOfProcessorsLabel, 1, 0);
+  pCompilerGridLayout->addWidget(mpNumberOfProcessorsSpinBox, 1, 1);
+  pCompilerGridLayout->addWidget(mpNumberOfProcessorsNoteLabel, 1, 2);
+  pCompilerGridLayout->addWidget(mpBuildOnlyCheckBox, 2, 0, 1, 3);
+  pCompilerGroupBox->setLayout(pCompilerGridLayout);
+  QGroupBox *pTranslationFlagsGroupBox = new QGroupBox(Helper::translationFlags);
+  QVBoxLayout *pTranslationFlagsGroupBoxLayout = new QVBoxLayout;
+  pTranslationFlagsGroupBoxLayout->addWidget(mpTranslationTab);
+  pTranslationFlagsGroupBox->setLayout(pTranslationFlagsGroupBoxLayout);
+  QVBoxLayout *pCompilerTabLayout = new QVBoxLayout;
+  pCompilerTabLayout->setAlignment(Qt::AlignTop);
+  pCompilerTabLayout->setSpacing(12);
+  pCompilerTabLayout->addWidget(pCompilerGroupBox);
+  pCompilerTabLayout->addWidget(pTranslationFlagsGroupBox);
+  mpCompilerTab->setLayout(pCompilerTabLayout);
+  mpCompilerTabScrollArea = new QScrollArea;
+  mpCompilerTabScrollArea->setFrameShape(QFrame::NoFrame);
+  mpCompilerTabScrollArea->setBackgroundRole(QPalette::Base);
+  mpCompilerTabScrollArea->setWidgetResizable(true);
+  mpCompilerTabScrollArea->setWidget(mpCompilerTab);
+  // add Compiler Tab to Simulation TabWidget
+  mpSimulationTabWidget->addTab(mpCompilerTabScrollArea, tr("Compiler and flags"));
   // Simulation Flags Tab
   mpSimulationFlagsTab = new QWidget;
   // Simulation Flags Tab scroll area
@@ -356,14 +435,14 @@ void SimulationDialog::setUpForm()
   mpSimulationFlagsTabScrollArea->setWidgetResizable(true);
   mpSimulationFlagsTabScrollArea->setWidget(mpSimulationFlagsTab);
   // Model Setup File
-  mpModelSetupFileLabel = new Label(tr("Model Setup File (Optional):"));
+  mpModelSetupFileLabel = new Label(tr("Model setup file (optional):"));
   mpModelSetupFileLabel->setToolTip(tr("Specifies the init file (_init.bin) of the generated simulation code."));
   mpModelSetupFileTextBox = new QLineEdit;
   mpModelSetupFileBrowseButton = new QPushButton(Helper::browse);
   connect(mpModelSetupFileBrowseButton, &QPushButton::clicked, this, &SimulationDialog::browseModelSetupFile);
   mpModelSetupFileBrowseButton->setAutoDefault(false);
   // Initialization Methods
-  mpInitializationMethodLabel = new Label(tr("Initialization Method (Optional):"));
+  mpInitializationMethodLabel = new Label(tr("Initialization method (optional):"));
   mpInitializationMethodLabel->setToolTip(tr("Specifies the initialization method."));
   // get the initialization methods
   QStringList initializationMethods, initializationMethodsDesc;
@@ -374,22 +453,22 @@ void SimulationDialog::setUpForm()
   mpInitializationMethodComboBox->addItems(initializationMethods);
   Utilities::setToolTip(mpInitializationMethodComboBox, "Initialization Methods", initializationMethodsDesc);
   // Equation System Initialization File
-  mpEquationSystemInitializationFileLabel = new Label(tr("Equation System Initialization File (Optional):"));
+  mpEquationSystemInitializationFileLabel = new Label(tr("Equation system initialization file (optional):"));
   mpEquationSystemInitializationFileLabel->setToolTip(tr("Specifies an external file for the initialization of the model."));
   mpEquationSystemInitializationFileTextBox = new QLineEdit;
   mpEquationSystemInitializationFileBrowseButton = new QPushButton(Helper::browse);
   connect(mpEquationSystemInitializationFileBrowseButton, &QPushButton::clicked, this, &SimulationDialog::browseEquationSystemInitializationFile);
   mpEquationSystemInitializationFileBrowseButton->setAutoDefault(false);
   // Equation System time
-  mpEquationSystemInitializationTimeLabel = new Label(tr("Equation System Initialization Time (Optional):"));
+  mpEquationSystemInitializationTimeLabel = new Label(tr("Equation system initialization time (optional):"));
   mpEquationSystemInitializationTimeLabel->setToolTip(tr("Specifies a time for the initialization of the model."));
   mpEquationSystemInitializationTimeTextBox = new QLineEdit;
   // clock
-  mpClockLabel = new Label(tr("Clock (Optional):"));
+  mpClockLabel = new Label(tr("Clock (optional):"));
   mpClockComboBox = new ComboBox;
   mpClockComboBox->addItems(Helper::clockOptions.split(","));
   // Linear Solvers
-  mpLinearSolverLabel = new Label(tr("Linear Solver (Optional):"));
+  mpLinearSolverLabel = new Label(tr("Linear solver (optional):"));
   // get the linear solvers
   QStringList linearSolverMethods, linearSolverMethodsDesc;
   MainWindow::instance()->getOMCProxy()->getLinearSolvers(&linearSolverMethods, &linearSolverMethodsDesc);
@@ -399,7 +478,7 @@ void SimulationDialog::setUpForm()
   mpLinearSolverComboBox->addItems(linearSolverMethods);
   Utilities::setToolTip(mpLinearSolverComboBox, "Linear Solvers", linearSolverMethodsDesc);
   // Non Linear Solvers
-  mpNonLinearSolverLabel = new Label(tr("Non Linear Solver (Optional):"));
+  mpNonLinearSolverLabel = new Label(tr("Nonlinear solver (optional):"));
   // get the non-linear solvers
   QStringList nonLinearSolverMethods, nonLinearSolverMethodsDesc;
   MainWindow::instance()->getOMCProxy()->getNonLinearSolvers(&nonLinearSolverMethods, &nonLinearSolverMethodsDesc);
@@ -409,15 +488,15 @@ void SimulationDialog::setUpForm()
   mpNonLinearSolverComboBox->addItems(nonLinearSolverMethods);
   Utilities::setToolTip(mpNonLinearSolverComboBox, "Non Linear Solvers", nonLinearSolverMethodsDesc);
   // output variables
-  mpOutputVariablesLabel = new Label(tr("Output Variables (Optional):"));
+  mpOutputVariablesLabel = new Label(tr("Output variables (optional):"));
   mpOutputVariablesLabel->setToolTip(tr("Comma separated list of variables. Output the variables at the end of the simulation to the standard output."));
   mpOutputVariablesTextBox = new QLineEdit;
   // cpu-time checkbox
-  mpCPUTimeCheckBox = new QCheckBox(tr("CPU Time"));
+  mpCPUTimeCheckBox = new QCheckBox(tr("CPU time"));
   // enable all warnings
-  mpEnableAllWarningsCheckBox = new QCheckBox(tr("Enable All Warnings"));
+  mpEnableAllWarningsCheckBox = new QCheckBox(tr("Enable all warnings"));
   // Logging
-  mpLoggingGroupBox = new QGroupBox(tr("Logging (Optional)"));
+  mpLoggingGroupBox = new QGroupBox(tr("Logging (optional)"));
   // fetch the logging flags information
   QStringList logStreamNames, logSteamDescriptions;
   MainWindow::instance()->getOMCProxy()->getLogStreams(&logStreamNames, &logSteamDescriptions);
@@ -439,7 +518,7 @@ void SimulationDialog::setUpForm()
   }
   mpLoggingGroupBox->setLayout(mpLoggingGroupLayout);
   // additional simulation flags
-  mpAdditionalSimulationFlagsLabel = new Label(tr("Additional Simulation Flags (Optional):"));
+  mpAdditionalSimulationFlagsLabel = new Label(tr("Additional simulation flags (optional):"));
   mpAdditionalSimulationFlagsLabel->setToolTip(tr("Space separated list of simulation flags e.g., -abortSlowSimulation -alarm=0"));
   mpAdditionalSimulationFlagsTextBox = new QLineEdit;
   mpSimulationFlagsHelpButton = new QToolButton;
@@ -478,40 +557,40 @@ void SimulationDialog::setUpForm()
   pSimulationFlagsTabLayout->addLayout(pAdditionalSimulationFlagsTabLayout, 11, 1, 1, 2);
   mpSimulationFlagsTab->setLayout(pSimulationFlagsTabLayout);
   // add SimulationFlags Tab to Simulation TabWidget
-  mpSimulationTabWidget->addTab(mpSimulationFlagsTabScrollArea, tr("Simulation Flags"));
+  mpSimulationTabWidget->addTab(mpSimulationFlagsTabScrollArea, tr("Simulation flags"));
   // Output Tab
   mpOutputTab = new QWidget;
   // Output Format
-  mpOutputFormatLabel = new Label(tr("Output Format:"));
+  mpOutputFormatLabel = new Label(tr("Output format:"));
   mpOutputFormatComboBox = new ComboBox;
   mpOutputFormatComboBox->addItems(Helper::ModelicaSimulationOutputFormats.toLower().split(","));
   // single precision
-  mpSinglePrecisionCheckBox = new QCheckBox(tr("Single Precision"));
+  mpSinglePrecisionCheckBox = new QCheckBox(tr("Single precision"));
   // Output filename
-  mpFileNameLabel = new Label(tr("File Name Prefix (Optional):"));
+  mpFileNameLabel = new Label(tr("File name prefix (optional):"));
   mpFileNameTextBox = new QLineEdit;
   mpFileNameTextBox->setToolTip(tr("The name is used as a prefix for the output files. This is just a name not the path.\n"
                                    "If you want to change the output path then update the working directory in Options/Preferences."));
-  mpResultFileNameLabel = new Label(tr("Result File (Optional):"));
+  mpResultFileNameLabel = new Label(tr("Result file (optional):"));
   mpResultFileNameTextBox = new QLineEdit;
   connect(mpOutputFormatComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SimulationDialog::resultFileNameChanged);
   // Variable filter
-  mpVariableFilterLabel = new Label(tr("Variable Filter (Optional):"));
+  mpVariableFilterLabel = new Label(tr("Variable filter (optional):"));
   mpVariableFilterTextBox = new QLineEdit(".*");
   mpVariableFilterHelpButton = new QToolButton;
   mpVariableFilterHelpButton->setIcon(QIcon(":/Resources/icons/link-external.svg"));
   mpVariableFilterHelpButton->setToolTip(tr("Variable Filter help"));
   connect(mpVariableFilterHelpButton, &QToolButton::clicked, this, &SimulationDialog::showVariableFilterHelp);
   // Protected Variabels
-  mpProtectedVariablesCheckBox = new QCheckBox(tr("Protected Variables if not encrypted"));
+  mpProtectedVariablesCheckBox = new QCheckBox(tr("Protected variables if not encrypted"));
   // ignore hide result
   mpIgnoreHideResultCheckBox = new QCheckBox(tr("Ignore HideResult"));
   // Equidistant time grid
-  mpEquidistantTimeGridCheckBox = new QCheckBox(tr("Equidistant Time Grid"));
+  mpEquidistantTimeGridCheckBox = new QCheckBox(tr("Equidistant time grid"));
   // store variables at events
-  mpStoreVariablesAtEventsCheckBox = new QCheckBox(tr("Store Variables at Events"));
+  mpStoreVariablesAtEventsCheckBox = new QCheckBox(tr("Store variables at events"));
   // show generated files checkbox
-  mpShowGeneratedFilesCheckBox = new QCheckBox(tr("Show Generated Files"));
+  mpShowGeneratedFilesCheckBox = new QCheckBox(tr("Show generated files"));
   // set Output Tab Layout
   QGridLayout *pOutputTabLayout = new QGridLayout;
   pOutputTabLayout->setAlignment(Qt::AlignTop);
@@ -533,6 +612,8 @@ void SimulationDialog::setUpForm()
   mpOutputTab->setLayout(pOutputTabLayout);
   // add Output Tab to Simulation TabWidget
   mpSimulationTabWidget->addTab(mpOutputTab, Helper::output);
+  // add interactive simulation Tab to Simulation TabWidget
+  mpSimulationTabWidget->addTab(mpInteractiveSimulationTab, tr("Launch"));
   // Linearize Tab
   mpLinearizeTab = new QWidget;
   // Linearization dump language combo box
@@ -565,9 +646,28 @@ void SimulationDialog::setUpForm()
   mpSaveTranslationFlagsAnnotationCheckBox = new QCheckBox(Helper::saveOpenModelicaCommandLineOptionsAnnotation);
   mpSimulateCheckBox = new QCheckBox(Helper::simulate);
   mpSimulateCheckBox->setChecked(true);
+  // Save Tab
+  mpSaveTab = new QWidget;
+  Label *pSaveTabNoteLabel = new Label(tr("Choose what is written to the model when you press the button below."));
+  pSaveTabNoteLabel->setProperty("role", "caption");
+  QVBoxLayout *pSaveTabLayout = new QVBoxLayout;
+  pSaveTabLayout->setAlignment(Qt::AlignTop);
+  pSaveTabLayout->addWidget(pSaveTabNoteLabel);
+  pSaveTabLayout->addWidget(mpSaveExperimentAnnotationCheckBox);
+  pSaveTabLayout->addWidget(mpSaveTranslationFlagsAnnotationCheckBox);
+  pSaveTabLayout->addWidget(mpSaveSimulationFlagsAnnotationCheckBox);
+  pSaveTabLayout->addSpacing(8);
+  pSaveTabLayout->addWidget(mpSimulateCheckBox);
+  mpSaveTab->setLayout(pSaveTabLayout);
+  // add Save Tab to Simulation TabWidget
+  mpSimulationTabWidget->addTab(mpSaveTab, tr("Save to model"));
   // Create the buttons
-  mpOkButton = new QPushButton(Helper::ok);
+  mpOkButton = new QPushButton(tr("Run"));
+  mpOkButton->setProperty("kind", "run");
   mpOkButton->setAutoDefault(true);
+  connect(mpSimulateCheckBox, &QCheckBox::toggled, this, &SimulationDialog::updateRunButton);
+  connect(mpBuildOnlyCheckBox, &QCheckBox::toggled, this, &SimulationDialog::updateRunButton);
+  connect(mpInteractiveSimulationGroupBox, &QGroupBox::toggled, this, &SimulationDialog::updateRunButton);
   connect(mpOkButton, &QPushButton::clicked, this, &SimulationDialog::simulate);
   mpCancelButton = new QPushButton(Helper::cancel);
   mpCancelButton->setAutoDefault(false);
@@ -578,14 +678,12 @@ void SimulationDialog::setUpForm()
   mpButtonBox->addButton(mpCancelButton, QDialogButtonBox::ActionRole);
   // Create a layout
   QGridLayout *pMainLayout = new QGridLayout;
+  pMainLayout->setContentsMargins(16, 16, 16, 16);
+  pMainLayout->setVerticalSpacing(12);
   pMainLayout->addWidget(mpSimulationHeading, 0, 0);
   pMainLayout->addWidget(mpHorizontalLine, 1, 0);
   pMainLayout->addWidget(mpSimulationTabWidget, 2, 0);
-  pMainLayout->addWidget(mpSaveExperimentAnnotationCheckBox, 3, 0);
-  pMainLayout->addWidget(mpSaveTranslationFlagsAnnotationCheckBox, 4, 0);
-  pMainLayout->addWidget(mpSaveSimulationFlagsAnnotationCheckBox, 5, 0);
-  pMainLayout->addWidget(mpSimulateCheckBox, 6, 0);
-  pMainLayout->addWidget(mpButtonBox, 7, 0);
+  pMainLayout->addWidget(mpButtonBox, 3, 0);
   setLayout(pMainLayout);
 }
 
@@ -655,7 +753,7 @@ void SimulationDialog::initializeFields(bool isReSimulate, SimulationOptions sim
       OMCInterface::getSimulationOptions_res simulationOptions_res = MainWindow::instance()->getOMCProxy()->getSimulationOptions(mClassName);
       // since we always get simulationOptions so just get the values from array
       mpStartTimeTextBox->setText(QString::number(simulationOptions_res.startTime));
-      mpStopTimeTextBox->setText(QString::number(simulationOptions_res.stopTime));
+      mpStopTimeTextBox->setText(mpLibraryTreeItem->mStopTime.isEmpty() ? QString::number(simulationOptions_res.stopTime) : mpLibraryTreeItem->mStopTime);
       mpToleranceTextBox->setText(QString::number(simulationOptions_res.tolerance));
       mpNumberofIntervalsSpinBox->setValue(simulationOptions_res.numberOfIntervals);
       mpIntervalTextBox->setText(QString::number(simulationOptions_res.interval));
@@ -913,6 +1011,9 @@ void SimulationDialog::initializeFields(bool isReSimulate, SimulationOptions sim
     mpSaveTranslationFlagsAnnotationCheckBox->setVisible(false);
     mpSimulateCheckBox->setVisible(false);
   }
+  // nothing can be saved to the model when re-simulating
+  mpSimulationTabWidget->setTabVisible(mpSimulationTabWidget->indexOf(mpSaveTab), !isReSimulate);
+  updateRunButton();
 }
 
 /*!
@@ -2485,6 +2586,10 @@ void SimulationDialog::simulate()
       // If we are not doing a re-simulation then save the new SimulationOptions in the class.
       if (!mIsReSimulate) {
         mpLibraryTreeItem->mSimulationOptions = simulationOptions;
+        if (!mpLibraryTreeItem->mStopTime.isEmpty()) {
+          mpLibraryTreeItem->mStopTime = simulationOptions.getStopTime();
+        }
+        MainWindow::instance()->updateStopTime();
       }
       // interactive simulation
       if (mpInteractiveSimulationGroupBox->isChecked() || mIsReSimulate) {
@@ -2542,6 +2647,21 @@ void SimulationDialog::reject()
     saveDialogGeometry();
   }
   QDialog::reject();
+}
+
+/*!
+ * \brief SimulationDialog::updateRunButton
+ * Names the button after what it is going to do.
+ */
+void SimulationDialog::updateRunButton()
+{
+  if (!mIsReSimulate && !mpInteractiveSimulationGroupBox->isChecked() && !mpSimulateCheckBox->isChecked()) {
+    mpOkButton->setText(Helper::save);
+  } else if (mpBuildOnlyCheckBox->isChecked()) {
+    mpOkButton->setText(tr("Build"));
+  } else {
+    mpOkButton->setText(tr("Run"));
+  }
 }
 
 /*!
@@ -2619,6 +2739,7 @@ DataReconciliationDialog::DataReconciliationDialog(LibraryTreeItem *pLibraryTree
   // Create the buttons
   mpCalculateButton = new QPushButton(tr("Calculate"));
   mpCalculateButton->setAutoDefault(true);
+  mpCalculateButton->setProperty("kind", "primary");
   connect(mpCalculateButton, &QPushButton::clicked, this, &DataReconciliationDialog::calculateDataReconciliation);
   mpCancelButton = new QPushButton(Helper::cancel);
   mpCancelButton->setAutoDefault(false);

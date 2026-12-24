@@ -39,6 +39,7 @@
 
 #include "RectangleAnnotation.h"
 #include "Modeling/Commands.h"
+#include "Util/BlockStyle.h"
 
 RectangleAnnotation::RectangleAnnotation(QString annotation, GraphicsView *pGraphicsView)
   : ShapeAnnotation(false, pGraphicsView, 0)
@@ -190,7 +191,7 @@ void RectangleAnnotation::paint(QPainter *painter, const QStyleOptionGraphicsIte
 {
   Q_UNUSED(option);
   Q_UNUSED(widget);
-  if (mVisible) {
+  if (mVisible && !isReplacedByStyle()) {
     // state machine visualization
     if (mpParentComponent && mpParentComponent->getGraphicsView()->isVisualizationView()
         && (mpParentComponent->getModel() && mpParentComponent->getModel()->getAnnotation()->isState())) {
@@ -213,7 +214,12 @@ void RectangleAnnotation::drawAnnotation(QPainter *painter)
 {
   applyLinePattern(painter);
   applyFillPattern(painter);
-  painter->drawRoundedRect(getBoundingRect().normalized(), mRadius, mRadius);
+  const QRectF rect = getBoundingRect().normalized();
+  qreal radius = mRadius;
+  if (qFuzzyIsNull(radius) && mpParentComponent && !mpParentComponent->isPort() && isStyled()) {
+    radius = qMin(qreal(BlockStyle::instance()->settings().mCornerRadius), 0.25 * qMin(rect.width(), rect.height()));
+  }
+  painter->drawRoundedRect(rect, radius, radius);
 }
 
 /*!

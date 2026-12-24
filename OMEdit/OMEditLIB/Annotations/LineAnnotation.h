@@ -86,6 +86,7 @@ public:
   void parseShapeAnnotation(QString annotation) override;
   void parseShapeAnnotation() override;
   QPainterPath getShape() const;
+  QPainterPath getRoundedShape(qreal radius) const;
   QRectF boundingRect() const override;
   QPainterPath shape() const override;
   void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget = 0) override;

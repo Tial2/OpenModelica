@@ -58,6 +58,26 @@ class Style
 public:
   static bool isDarkMode();
   static QColor pick(const QColor &lightColor, const QColor &darkColor);
+  // design tokens; every new color in the user interface comes from here
+  static QColor windowColor();
+  static QColor surfaceColor();
+  static QColor surfaceRaisedColor();
+  static QColor hoverColor();
+  static QColor pressedColor();
+  static QColor borderColor();
+  static QColor borderStrongColor();
+  static QColor textColor();
+  static QColor textMutedColor();
+  static QColor textDisabledColor();
+  static QColor accentColor();
+  static QColor accentHoverColor();
+  static QColor accentSoftColor();
+  static QColor onAccentColor();
+  static QColor successColor();
+  static QColor warningColor();
+  static QColor dangerColor();
+  static QString resolveTokens(const QString &styleSheet);
+  static QPalette lightPalette();
   static QPalette darkPalette();
   // editors
   static QColor completerToolTipPenColor();

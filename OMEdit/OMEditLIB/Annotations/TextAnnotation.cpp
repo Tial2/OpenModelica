@@ -41,6 +41,7 @@
 #include "TextAnnotation.h"
 #include "Modeling/Commands.h"
 #include "Options/OptionsDialog.h"
+#include "Util/BlockStyle.h"
 #include "OMPlot.h"
 
 /*!
@@ -351,6 +352,111 @@ void TextAnnotation::paint(QPainter *painter, const QStyleOptionGraphicsItem *op
 }
 
 /*!
+ * \brief TextAnnotation::isTooSmall
+ * Returns true if the label of a block should not be drawn at the current zoom. The names stay longer than the parameters.
+ * \param fontSize - the size that fits the height of the text extent
+ * \return
+ */
+bool TextAnnotation::isTooSmall(qreal fontSize) const
+{
+  return fontSize < (mOriginalTextString.contains("%name") ? 2.0 : 3.5);
+}
+
+/*!
+ * \brief TextAnnotation::drawHorizontally
+ * Draws the text of a block that is rotated by 90 degrees so that it can be read without turning the head.\n
+ * The text stays on its side of the block and grows away from it. Several texts on one side are stacked.
+ * \param painter
+ * \param painterTransform
+ * \return false if the text is drawn as usual.
+ */
+bool TextAnnotation::drawHorizontally(QPainter *painter, const QTransform &painterTransform)
+{
+  if (!mpElement || !BlockStyle::instance()->settings().mHorizontalLabels || !isStyled()) {
+    return false;
+  }
+  const qreal epsilon = 0.001 * (qAbs(painterTransform.m12()) + qAbs(painterTransform.m21()));
+  if (qAbs(painterTransform.m11()) >= epsilon || qAbs(painterTransform.m22()) >= epsilon) {
+    return false;
+  }
+  Element *pRootElement = mpElement->getRootParentElement();
+  if (!pRootElement || pRootElement->isConnector() || pRootElement != mpElement->getPortOrRootElement()) {
+    return false;
+  }
+  const QString text = StringHandler::unparse(QString("\"").append(mTextString).append("\""));
+  if (text.isEmpty() || Utilities::isMultiline(text)) {
+    return false;
+  }
+  auto deviceRectOf = [&](const TextAnnotation *pTextAnnotation) {
+    return painterTransform.mapRect(mapRectFromItem(pTextAnnotation, pTextAnnotation->boundingRect()));
+  };
+  const QRectF deviceRect = deviceRectOf(this);
+  const qreal centerX = painterTransform.map(mapFromItem(pRootElement, pRootElement->boundingRect().center())).x();
+  const qreal offset = deviceRect.center().x() - centerX;
+  if (qAbs(offset) < deviceRect.width() / 2.0) {
+    return false;
+  }
+  // the texts on the same side, the closest one is on top
+  int position = 0;
+  int count = 1;
+  QRectF closestRect = deviceRect;
+  foreach (ShapeAnnotation *pShapeAnnotation, pRootElement->getAllShapes()) {
+    TextAnnotation *pTextAnnotation = dynamic_cast<TextAnnotation*>(pShapeAnnotation);
+    if (!pTextAnnotation || pTextAnnotation == this || !pTextAnnotation->isShapeVisible() || pTextAnnotation->getTextString().isEmpty()) {
+      continue;
+    }
+    const QRectF otherRect = deviceRectOf(pTextAnnotation);
+    const qreal otherOffset = otherRect.center().x() - centerX;
+    if (qAbs(otherOffset) < otherRect.width() / 2.0 || (otherOffset > 0) != (offset > 0)) {
+      continue;
+    }
+    ++count;
+    if (qAbs(otherOffset) < qAbs(offset)) {
+      ++position;
+      if (qAbs(otherOffset) < qAbs(closestRect.center().x() - centerX)) {
+        closestRect = otherRect;
+      }
+    }
+  }
+  QFont font = painter->font();
+  font.setFamily(mFontName);
+  font.setWeight(mTextStyles.getWeight());
+  font.setItalic(mTextStyles.isItalic());
+  font.setUnderline(mTextStyles.isUnderLine());
+  if (mFontSize > 0) {
+    font.setPointSizeF(mFontSize);
+  } else {
+    const QRect textRect = QFontMetrics(font).boundingRect(text);
+    const qreal factor = qMin(deviceRect.height() / qMax(1, textRect.width()), deviceRect.width() / qMax(1, textRect.height()));
+    if (isTooSmall(font.pointSizeF() * deviceRect.width() / qMax(1, textRect.height()))) {
+      return true;
+    }
+    font.setPointSizeF(qMax(font.pointSizeF() * factor, Helper::minimumTextFontSize));
+  }
+  const QFontMetricsF fontMetrics(font);
+  const QString textToDraw = fontMetrics.elidedText(text, Qt::ElideRight, qMax(deviceRect.height(), 20.0 * fontMetrics.averageCharWidth()));
+  const qreal lineHeight = fontMetrics.height();
+  const qreal width = fontMetrics.horizontalAdvance(textToDraw) + 2.0;
+  const qreal top = deviceRect.center().y() + (position - count / 2.0) * lineHeight;
+  const qreal left = offset > 0 ? closestRect.left() : closestRect.right() - width;
+  QRectF textRect(left, top, width, lineHeight);
+  // don't write over a port on this side
+  foreach (Element *pPort, pRootElement->getVisiblePorts()) {
+    const QRectF portRect = painterTransform.mapRect(mapRectFromItem(pPort, pPort->boundingRect()));
+    if (portRect.intersects(textRect)) {
+      textRect.moveTop(portRect.top() - (count - position) * lineHeight);
+    }
+  }
+  painter->save();
+  painter->setFont(font);
+  painter->setWorldTransform(QTransform());
+  painter->drawText(textRect, Qt::AlignVCenter | (offset > 0 ? Qt::AlignLeft : Qt::AlignRight) | Qt::TextDontClip,
+                    textToDraw);
+  painter->restore();
+  return true;
+}
+
+/*!
  * \brief TextAnnotation::drawAnnotation
  * Draws the text.
  * \param painter
@@ -365,6 +471,10 @@ void TextAnnotation::drawAnnotation(QPainter *painter)
   /*applyFillPattern(painter);*/
   // store the existing transformations
   const QTransform painterTransform = painter->transform();
+  if (drawHorizontally(painter, painterTransform)) {
+    return;
+  }
+  const bool blockLabel = mpElement && isStyled();
   const qreal m11 = painterTransform.m11();
   const qreal m22 = painterTransform.m22();
   const qreal m12 = painterTransform.m12();
@@ -424,6 +534,9 @@ void TextAnnotation::drawAnnotation(QPainter *painter)
      */
     const qreal factor = (mappedBoundingRect.width() != 0 && xFactor < yFactor) ? xFactor : yFactor;
     qreal fontSizeFactor = font.pointSizeF() * factor;
+    if (blockLabel && isTooSmall(font.pointSizeF() * yFactor)) {
+      return;
+    }
     // Yes we don't go below Helper::minimumTextFontSize font pt.
     font.setPointSizeF(qMax(fontSizeFactor, Helper::minimumTextFontSize));
     painter->setFont(font);
@@ -434,7 +547,9 @@ void TextAnnotation::drawAnnotation(QPainter *painter)
   QString textToDraw = textString;
   if (mappedBoundingRect.width() > 1 && ((mFontSize <= 0 && painter->font().pointSizeF() <= Helper::minimumTextFontSize) || (mFontSize > 0)) && !Utilities::isMultiline(textString)) {
     QFontMetrics fontMetrics(painter->font());
-    textToDraw = fontMetrics.elidedText(textString, Qt::ElideRight, mappedBoundingRect.width());
+    // a label that is a bit longer than its place is more useful than one that is cut off
+    const qreal maximumWidth = blockLabel ? qMax(2.0 * mappedBoundingRect.width(), 12.0 * fontMetrics.averageCharWidth()) : mappedBoundingRect.width();
+    textToDraw = fontMetrics.elidedText(textString, Qt::ElideRight, maximumWidth);
     // if we get "..." i.e., QChar(0x2026) as textToDraw then don't draw anything
     if (textToDraw.compare(QChar(0x2026)) == 0) {
       textToDraw = "";

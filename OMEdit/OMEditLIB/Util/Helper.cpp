@@ -681,7 +681,7 @@ void Helper::initHelperVariables()
   Helper::version = tr("Version");
   Helper::unlimited = tr("unlimited");
   Helper::simulationOutput = tr("Simulation Output");
-  Helper::cancelSimulation = tr("Cancel Simulation");
+  Helper::cancelSimulation = tr("Cancel simulation");
   Helper::animationChooseFile = tr("Animation File");
   Helper::animationChooseFileTip = tr("Open an animation.");
   Helper::animationInitialize = tr("Initialize");
