@@ -1,0 +1,13 @@
+OSMC-PL usage mode of this distribution: AGPL
+
+This distribution is a modified version of OpenModelica. It is used and
+redistributed under the terms of the GNU Affero General Public License,
+version 3 (GNU AGPL version 3). This is the usage mode "AGPL" of the OSMC
+Public License (OSMC-PL) version 1.8.
+
+  OSMC-License.txt    the full text of the OSMC-PL
+  AGPL-3.0.txt        the full text of the GNU AGPL version 3
+  MODIFICATIONS.md    what was changed, and when
+
+Parts of third parties keep their own licenses. See the license files in
+their directories.
