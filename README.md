@@ -40,16 +40,43 @@ Show the variables of a block directly from the diagram.
 | --- | --- |
 | ![A model in light mode](doc/images/modern-ui/light-mode.png) | ![The Modelica library shown as large icons](doc/images/modern-ui/library-gallery.png) |
 
-### Try it
+### Get it running
 
-There is no ready-made download of this version. Get the source code of this fork and follow
-the [build instructions](#build-openmodelica):
+There is no ready-made download of this version. On Windows, you build only the editor and
+use it with an OpenModelica nightly build. You need Git, Visual Studio 2022, Rust, Qt 6.12.1
+and the nightly build. The
+[full instructions](OMEdit/EditorOnlyBuild/README.md) tell you where to get them.
 
-```bash
-git clone --recurse-submodules https://github.com/Tial2/OpenModelica.git
-```
+1. Get the source code:
 
-The new interface was built and tested on Windows only.
+   ```powershell
+   git clone -c core.longpaths=true https://github.com/Tial2/OpenModelica.git C:\OpenModelica-src
+   cd C:\OpenModelica-src
+   git submodule update --init OMCompiler/3rdParty OMEdit/OMEditLIB/Resources/crml-diagram
+   git -C OMCompiler/3rdParty submodule update --init fmi-library
+   ```
+
+2. Build the editor. Set the two paths to your directories:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File OMEdit\EditorOnlyBuild\build.ps1 -OpenModelica "C:\om-nightly\OpenModelica2.0.0-dev-353-gea6b1f098b" -Qt C:\Qt\6.12.1\msvc2022_64
+   ```
+
+3. Start it:
+
+   ```powershell
+   C:\omedit-build\OpenModelica\bin\OMEdit.exe
+   ```
+
+The new interface was built and tested on Windows only. For Linux and macOS, use the general
+[build instructions](#build-openmodelica); they are not tested with the new interface.
+
+### License of this version
+
+This is a modified version of OpenModelica. It is distributed under the
+[GNU AGPL version 3](AGPL-3.0.txt), one of the usage modes of the
+[OSMC Public License](OSMC-License.txt); see [OSMC-USAGE-MODE.txt](OSMC-USAGE-MODE.txt).
+[MODIFICATIONS.md](MODIFICATIONS.md) lists what was changed, and when.
 
 ## OpenModelica User's Guide
 
@@ -75,7 +102,7 @@ update, and clean the repository and its submodules.
 TL;DR:
 
 ```bash
-git clone --recurse-submodules https://github.com/OpenModelica/OpenModelica.git
+git clone --recurse-submodules https://github.com/Tial2/OpenModelica.git
 ```
 
 ## Build OpenModelica
