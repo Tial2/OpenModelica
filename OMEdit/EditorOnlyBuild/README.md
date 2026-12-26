@@ -4,6 +4,20 @@
 and the libraries of an OpenModelica nightly build that is already on your computer.
 Thus you do not have to build the full OpenModelica.
 
+## Local Windows shortcuts
+
+Close the local OMEdit window before rebuilding. Run one build at a time.
+
+| Double-click | When to use it |
+| --- | --- |
+| [Build-OMEdit.bat](Build-OMEdit.bat) | First build, after changing Qt or the nightly installation, or to restore missing build files. This reuses existing objects when possible. |
+| [QuickBuild-OMEdit.bat](QuickBuild-OMEdit.bat) | After routine OMEdit or OMPlot changes, including C++ files, headers and embedded icons. Ninja rebuilds affected targets and the script updates the editor and plot library. |
+| [Run-OMEdit.bat](Run-OMEdit.bat) | Launch the last successful build without compiling. |
+
+These shortcuts share `%TEMP%\OMEdit-UI3\OpenModelica\bin\OMEdit.exe`. If Windows clears the build folder, run `Build-OMEdit.bat` again. The Qt and nightly paths are in `Build-OMEdit.bat`. After compiler interface changes, run `.\Build-OMEdit.bat -Regenerate` from PowerShell in this folder.
+
+The manual PowerShell commands below use the default output directory instead.
+
 ## 1 Install the tools
 
 - 64-bit Windows, and approximately 20 GB of free disk space.

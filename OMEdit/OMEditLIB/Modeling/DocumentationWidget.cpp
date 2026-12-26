@@ -427,8 +427,7 @@ DocumentationWidget::~DocumentationWidget()
  */
 void DocumentationWidget::showDocumentation(LibraryTreeItem *pLibraryTreeItem)
 {
-  // We only support documentation of Modelica classes.
-  if (!pLibraryTreeItem->isModelica()) {
+  if (!pLibraryTreeItem || !pLibraryTreeItem->isModelica()) {
     return;
   }
   // if documentation is proctected then do not show it.
@@ -743,10 +742,13 @@ void DocumentationWidget::updateHTMLSourceEditor()
   QEventLoop eventLoop;
   QTimer timer;
   connect(&timer, &QTimer::timeout, &eventLoop, &QEventLoop::quit);
-  PlainTextEdit *textEdit = mpHTMLSourceEditor->getPlainTextEdit();
-  mpHTMLEditor->page()->toHtml([&](const QString &result){
-    textEdit->setPlainText(result);
-    eventLoop.quit();
+  QPointer<PlainTextEdit> textEdit = mpHTMLSourceEditor->getPlainTextEdit();
+  QPointer<QEventLoop> loop(&eventLoop);
+  mpHTMLEditor->page()->toHtml([textEdit, loop](const QString &result) {
+    if (loop && textEdit) {
+      textEdit->setPlainText(result);
+      if (loop) loop->quit();
+    }
   });
   /* Just in case toHtml response doesn't arrive for some reason we don't want to stay in blocked state.
    * So we start a timer which will quit the event loop after 5 secs.
@@ -754,6 +756,7 @@ void DocumentationWidget::updateHTMLSourceEditor()
   timer.start(5000);
   eventLoop.exec();
   // Remove contenteditable="true".
+  if (!textEdit) return;
   QString contents = textEdit->toPlainText();
   contents.remove(" contenteditable=\"true\"");
   textEdit->setPlainText(contents);

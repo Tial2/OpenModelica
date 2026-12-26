@@ -57,6 +57,7 @@ private slots:
    * Browses to Modelica.Electrical.Analog.Examples.ChuaCircuit and loads its diagram view.
    */
   void chuaCircuit();
+  void canvasTools();
   void cleanupTestCase();
 };
 

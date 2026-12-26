@@ -121,6 +121,7 @@ private:
 
   QLineEdit *mpSearchLineEdit;
   QLabel *mpMessageLabel;
+  class QTreeView *mpLibraries;
   QListView *mpResultsListView;
   QStandardItemModel *mpSourceModel;
   ClassNameFilterProxyModel *mpProxyModel;

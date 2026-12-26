@@ -54,6 +54,7 @@
 #include <QSettings>
 
 static const char *ClassicPreset = "classic";
+static const char *SchematicPreset = "schematic";
 static const char *ModernPreset = "modern";
 static const char *CardPreset = "card";
 static const char *BlueprintPreset = "blueprint";
@@ -93,7 +94,7 @@ BlockStyle* BlockStyle::instance()
  */
 QStringList BlockStyle::presets()
 {
-  return QStringList() << ModernPreset << CardPreset << BlueprintPreset << PrintPreset << ClassicPreset;
+  return QStringList() << ModernPreset << CardPreset << SchematicPreset << BlueprintPreset << PrintPreset << ClassicPreset;
 }
 
 QString BlockStyle::presetName(const QString &preset)
@@ -102,6 +103,8 @@ QString BlockStyle::presetName(const QString &preset)
     return tr("Modern");
   } else if (preset == CardPreset) {
     return tr("Cards");
+  } else if (preset == SchematicPreset) {
+    return tr("KiCad schematic");
   } else if (preset == BlueprintPreset) {
     return tr("Blueprint");
   } else if (preset == PrintPreset) {
@@ -118,6 +121,8 @@ QString BlockStyle::presetDescription(const QString &preset)
     return tr("Clear symbols with a colour for each kind of physics");
   } else if (preset == CardPreset) {
     return tr("Every block on its own rounded card");
+  } else if (preset == SchematicPreset) {
+    return tr("Green wires, red symbols and teal labels on warm paper");
   } else if (preset == BlueprintPreset) {
     return tr("White lines on a blue sheet");
   } else if (preset == PrintPreset) {
@@ -150,6 +155,12 @@ BlockStyle::Settings BlockStyle::presetSettings(const QString &preset)
     settings.mCornerRadius = 14;
     settings.mPortShape = CirclePort;
     settings.mPortSize = 0.8;
+  } else if (preset == SchematicPreset) {
+    settings.mSheet = LightSheet;
+    settings.mCornerRadius = 0;
+    settings.mRoundedWires = false;
+    settings.mPortShape = CirclePort;
+    settings.mLineWidth = 1.4;
   } else if (preset == BlueprintPreset) {
     settings.mPalette = MonoPalette;
     settings.mLineWidth = 1.3;
@@ -361,7 +372,7 @@ bool BlockStyle::isStyled(GraphicsView *pGraphicsView) const
   if (!pGraphicsView || mSettings.mPreset == ClassicPreset) {
     return false;
   }
-  return pGraphicsView->isDiagramView() || pGraphicsView->isRenderingLibraryPixmap();
+  return pGraphicsView->isDiagramView() || pGraphicsView->isIconView() || pGraphicsView->isRenderingLibraryPixmap();
 }
 
 /*!
@@ -397,6 +408,7 @@ bool BlockStyle::isDarkSheet(const Settings &settings)
 
 QColor BlockStyle::sheetColor(const Settings &settings)
 {
+  if (settings.mPreset == SchematicPreset) return QColor("#f5f4ef");
   if (settings.mSheet == BlueprintSheet) {
     return QColor("#163a5f");
   } else if (isDarkSheet(settings)) {
@@ -423,6 +435,7 @@ QColor BlockStyle::surroundColor(const Settings &settings)
 
 QColor BlockStyle::gridColor(const Settings &settings)
 {
+  if (settings.mPreset == SchematicPreset) return QColor("#a19d93");
   if (settings.mSheet == BlueprintSheet) {
     return QColor("#5f8ab5");
   } else if (isDarkSheet(settings)) {
@@ -466,6 +479,7 @@ static bool isNeutral(const QColor &color)
  */
 QColor BlockStyle::lineColor(const QColor &color, const Settings &settings, bool dark)
 {
+  if (settings.mPreset == SchematicPreset) return QColor("#840000");
   const qreal lightness = color.lightnessF();
   if (settings.mPalette == MonoPalette) {
     if (lightness > 0.9) {
@@ -510,6 +524,7 @@ QColor BlockStyle::lineColor(const QColor &color, const Settings &settings, bool
  */
 QColor BlockStyle::fillColor(const QColor &color, const Settings &settings, bool dark)
 {
+  if (settings.mPreset == SchematicPreset) return color.lightnessF() > 0.4 ? QColor("#ffffc2") : QColor("#840000");
   const qreal lightness = color.lightnessF();
   if (settings.mPalette == MonoPalette) {
     return lightness > 0.45 ? cardColor(settings, dark) : lineColor(color, settings, dark);
@@ -540,6 +555,7 @@ QColor BlockStyle::fillColor(const QColor &color, const Settings &settings, bool
  */
 QColor BlockStyle::textColor(const QColor &color, const Settings &settings, bool dark)
 {
+  if (settings.mPreset == SchematicPreset) return QColor("#006464");
   if (settings.mPalette == SoftPalette) {
     if (color.rgb() == qRgb(0, 0, 255)) {
       return dark ? QColor("#e6eaf0") : QColor("#1c2430");

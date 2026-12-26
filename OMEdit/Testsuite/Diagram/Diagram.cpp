@@ -38,6 +38,12 @@
  */
 
 #include "Diagram.h"
+#include "Modeling/CanvasTools.h"
+#include "Modeling/ModelWidgetContainer.h"
+#include "Modeling/Commands.h"
+#include "Annotations/LineAnnotation.h"
+#include <QToolButton>
+#include <QTemporaryDir>
 #include "Util.h"
 #include "MainWindow.h"
 #include "Modeling/LibraryTreeWidget.h"
@@ -67,7 +73,67 @@ void Diagram::chuaCircuit()
   MainWindow::instance()->getLibraryWidget()->getLibraryTreeView()->libraryTreeItemDoubleClicked(proxyIndex);
 }
 
+void Diagram::canvasTools()
+{
+  QTemporaryDir directory;
+  QVERIFY(directory.isValid());
+  QFile file(directory.filePath("CanvasExample.mo"));
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  file.write(R"(model CanvasExample
+    annotation(Diagram(graphics={Line(points={{-70,0},{70,0}}),
+      Line(points={{-20,-60},{-20,60}}),Line(points={{30,-60},{30,60}}),
+      Text(extent={{-80,80},{80,60}},textString="Test label")}),
+      Documentation(info="<html>Canvas example</html>"));
+  end CanvasExample;)");
+  file.close();
+  auto library = MainWindow::instance()->getLibraryWidget();
+  library->openFile(file.fileName());
+  auto tree = library->getLibraryTreeModel();
+  auto item = tree->findLibraryTreeItem("CanvasExample");
+  QVERIFY(item);
+  tree->showModelWidget(item);
+  auto model = item->getModelWidget();
+  QVERIFY(model);
+  auto view = model->getDiagramGraphicsView();
+  QVERIFY(view);
+  model->getDiagramViewToolButton()->setChecked(true);
+  QCoreApplication::processEvents();
+  QCOMPARE(model->getTextViewToolButton()->text(), QString("Code"));
+  QCOMPARE(view->getShapesList().size(), 4);
+  auto line = dynamic_cast<LineAnnotation*>(view->getShapesList().first());
+  QVERIFY(line);
+  const auto left = view->mapFromScene(QPointF(-55, 0));
+  const auto top = view->mapFromScene(QPointF(-20, 40));
+  QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, left);
+  QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::ControlModifier, top);
+  QCOMPARE(view->scene()->selectedItems().size(), 2);
+  QTest::mousePress(view->viewport(), Qt::LeftButton, Qt::ShiftModifier, top);
+  QVERIFY(view->isPanning());
+  QTest::mouseRelease(view->viewport(), Qt::LeftButton, Qt::ShiftModifier, top);
+  QVERIFY(!view->isPanning());
+  QCOMPARE(view->scene()->selectedItems().size(), 2);
+  view->clearSelection();
+  const auto before = line->getOMCShapeAnnotation();
+  CanvasTools::trimLine(view, left);
+  QCOMPARE(line->mapToScene(line->getPoints().at(0)), QPointF(-20, 0));
+  model->getUndoStack()->undo();
+  QCOMPARE(line->getOMCShapeAnnotation(), before);
+  MainWindow::instance()->getLineShapeAction()->trigger();
+  const auto count = model->getUndoStack()->count();
+  QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, top);
+  QVERIFY(view->isCreatingLineShape());
+  QTest::keyClick(view, Qt::Key_Escape);
+  QVERIFY(!view->isCreatingLineShape());
+  QCOMPARE(model->getUndoStack()->count(), count);
+  QCOMPARE(view->getShapesList().size(), 4);
+  model->showDocumentationView();
+  QCoreApplication::processEvents();
+  tree->unloadClass(item, false);
+}
+
 void Diagram::cleanupTestCase()
 {
+  auto tree = MainWindow::instance()->getLibraryWidget()->getLibraryTreeModel();
+  if (auto item = tree->findLibraryTreeItem("CanvasExample")) tree->unloadClass(item, false);
   MainWindow::instance()->close();
 }

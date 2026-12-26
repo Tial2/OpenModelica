@@ -62,6 +62,9 @@
 #include "Util/NetworkAccessManager.h"
 #include "QuickInsertWidget.h"
 #include "BlockStyleDialog.h"
+#include "CanvasTools.h"
+#include <QSettings>
+#include "Util/Utilities.h"
 
 #include <QApplication>
 #include <QNetworkReply>
@@ -723,11 +726,7 @@ bool GraphicsView::isCreatingShape()
  */
 void GraphicsView::setExtentRectangle(const QRectF rectangle, bool openingModel)
 {
-  /* Use a very large scene rect so the user can pan/scroll freely beyond the model extent.
-   * The scrollbars are hidden but their values are still used for panning and mouse wheel scrolling.
-   * A large scene rect ensures the scrollbar range is large enough for infinite-feel navigation.
-   */
-  const qreal sceneSize = 100000.0;
+  const qreal sceneSize = 10000000.0;
   QPointF center = rectangle.center();
   QRectF sceneRectangle(center.x() - sceneSize, center.y() - sceneSize, sceneSize * 2, sceneSize * 2);
   if (openingModel) {
@@ -2571,7 +2570,7 @@ void GraphicsView::createLineShape(QPointF point)
 
   if (!isCreatingLineShape()) {
     mpLineShapeAnnotation = new LineAnnotation("", this);
-    mpModelWidget->getUndoStack()->push(new AddShapeCommand(mpLineShapeAnnotation));
+    addItem(mpLineShapeAnnotation);
     setIsCreatingLineShape(true);
     mpLineShapeAnnotation->addPoint(point);
     mpLineShapeAnnotation->addPoint(point);
@@ -2623,11 +2622,18 @@ void GraphicsView::createEllipseShape(QPointF point)
 
   if (!isCreatingEllipseShape()) {
     mpEllipseShapeAnnotation = new EllipseAnnotation("", this);
+    if (CanvasTools::active("drawArc")) {
+      mpEllipseShapeAnnotation->setStartAngle(0);
+      mpEllipseShapeAnnotation->setEndAngle(180);
+      mpEllipseShapeAnnotation->setClosure(StringHandler::ClosureNone);
+      mpEllipseShapeAnnotation->setFillPattern(StringHandler::FillNone);
+    }
     mpModelWidget->getUndoStack()->push(new AddShapeCommand(mpEllipseShapeAnnotation));
     setIsCreatingEllipseShape(true);
     mpEllipseShapeAnnotation->replaceExtent(0, point);
     mpEllipseShapeAnnotation->replaceExtent(1, point);
   } else { // if we are already creating an ellipse then finish creating it.
+    mpEllipseShapeAnnotation->updateExtent(1, CanvasTools::ellipsePoint(mpEllipseShapeAnnotation, point));
     finishDrawingEllipseShape();
   }
 }
@@ -2700,6 +2706,7 @@ void GraphicsView::finishDrawingLineShape(bool removeLastAddedPoint)
   if (removeLastAddedPoint) {
     mpLineShapeAnnotation->removePoint(mpLineShapeAnnotation->getPoints().size() - 1);
   }
+  mpModelWidget->getUndoStack()->push(new AddShapeCommand(mpLineShapeAnnotation));
   setOriginAdjustAndInitialize(mpLineShapeAnnotation);
   mpLineShapeAnnotation->setSelected(true);
   uncheckAllShapeDrawingActions();
@@ -3080,13 +3087,13 @@ void GraphicsView::createActions()
   // Rotate ClockWise Action
   mpRotateClockwiseAction = new QAction(ResourceCache::getIcon(":/Resources/icons/rotateclockwise.svg"), tr("Rotate Clockwise"), this);
   mpRotateClockwiseAction->setStatusTip(tr("Rotates the item clockwise"));
-  mpRotateClockwiseAction->setShortcut(QKeySequence("Ctrl+r"));
+  mpRotateClockwiseAction->setShortcut(CanvasTools::binding("rotate", "R"));
   mpRotateClockwiseAction->setDisabled(isSystemLibrary);
   connect(mpRotateClockwiseAction, &QAction::triggered, this, &GraphicsView::rotateClockwise);
   // Rotate Anti-ClockWise Action
   mpRotateAntiClockwiseAction = new QAction(ResourceCache::getIcon(":/Resources/icons/rotateanticlockwise.svg"), tr("Rotate Anticlockwise"), this);
   mpRotateAntiClockwiseAction->setStatusTip(tr("Rotates the item anticlockwise"));
-  mpRotateAntiClockwiseAction->setShortcut(QKeySequence("Ctrl+Shift+r"));
+  mpRotateAntiClockwiseAction->setShortcut(CanvasTools::binding("reverse", "Shift+R"));
   mpRotateAntiClockwiseAction->setDisabled(isSystemLibrary);
   connect(mpRotateAntiClockwiseAction, &QAction::triggered, this, &GraphicsView::rotateAntiClockwise);
   // Flip Horizontal Action
@@ -3183,9 +3190,6 @@ void GraphicsView::createZoomBar()
  */
 void GraphicsView::createQuickBar()
 {
-  if (!isDiagramView()) {
-    return;
-  }
   mpQuickBar = new QFrame(this);
   mpQuickBar->setObjectName("GraphicsViewQuickBar");
   mpQuickBar->setProperty("role", "floating");
@@ -3202,6 +3206,7 @@ void GraphicsView::createQuickBar()
     pToolButton->setProperty("kind", "quiet");
     pLayout->addWidget(pToolButton);
   }
+  CanvasTools::addFormatButtons(this, pLayout);
   mpQuickBar->setLayout(pLayout);
   mpQuickBar->hide();
 }
@@ -3240,7 +3245,10 @@ void GraphicsView::updateQuickBar()
   foreach (Element *pElement, blocks) {
     blocksRect |= mapFromScene(pElement->sceneBoundingRect()).boundingRect();
   }
-  if (blocks.isEmpty() || !viewport()->rect().intersects(blocksRect)) {
+  const auto shapes = CanvasTools::formatSelection(this, mpQuickBar, editable && QApplication::mouseButtons() == Qt::NoButton
+                                                   && !isCreatingShape() && !isCreatingConnection() && !isCreatingTransition() && blocks.isEmpty());
+  for (auto shape : shapes) blocksRect |= mapFromScene(shape->sceneBoundingRect()).boundingRect();
+  if ((blocks.isEmpty() && shapes.isEmpty()) || !viewport()->rect().intersects(blocksRect)) {
     mpQuickBar->hide();
     return;
   }
@@ -3518,6 +3526,9 @@ Element* GraphicsView::connectorElementAtPosition(QPoint position)
    * Use items() to get all items at position and then return the first connector element from the list.
    */
   QList<QGraphicsItem*> graphicsItems = items(position);
+  if (isCreatingConnection()) {
+    graphicsItems.append(items(QRect(position - QPoint(5, 5), QSize(11, 11))));
+  }
   foreach (QGraphicsItem *pGraphicsItem, graphicsItems) {
     Element *pElement = getElementFromQGraphicsItem(pGraphicsItem);
     if (pElement) {
@@ -4309,8 +4320,6 @@ void GraphicsView::modelicaOneComponentContextMenu(Element *pComponent, QMenu *p
   pMenu->addAction(pComponent->getParametersAction());
   pMenu->addAction(pComponent->getAttributesAction());
   pMenu->addSeparator();
-  pMenu->addAction(pComponent->getShowElementAction());
-  pMenu->addSeparator();
   pMenu->addAction(pComponent->getOpenClassAction());
   pMenu->addSeparator();
   pMenu->addAction(mpDeleteAction);
@@ -4327,7 +4336,6 @@ void GraphicsView::modelicaOneComponentContextMenu(Element *pComponent, QMenu *p
     pMenu->addSeparator();
     if (!pComponent->isConnector()) {
       pMenu->addAction(mpShowResultsAction);
-      pMenu->addAction(mpBlockLookAction);
       pMenu->addSeparator();
     }
     pMenu->addAction(mpCreateModelFromSelectionAction);
@@ -4351,10 +4359,6 @@ void GraphicsView::modelicaMultipleItemsContextMenu(QMenu *pMenu)
   pMenu->addAction(mpRotateAntiClockwiseAction);
   if (isDiagramView()) {
     pMenu->addSeparator();
-    if (!getSelectedBlocks().isEmpty()) {
-      pMenu->addAction(mpBlockLookAction);
-      pMenu->addSeparator();
-    }
     pMenu->addAction(mpCreateModelFromSelectionAction);
   }
 }
@@ -5452,35 +5456,13 @@ void GraphicsView::drawBackground(QPainter *painter, const QRectF &rect)
     drawPlainBackground(painter, rect);
     return;
   }
-  const bool isReadOnly = mpModelWidget->getLibraryTreeItem()->isSystemLibrary() || mpModelWidget->isElementMode() || isVisualizationView();
-  QColor backgroundColor = Style::diagramViewBackgroundColor();
-  if (isReadOnly) {
-    backgroundColor = Style::readOnlyViewBackgroundColor();
-  } else if (isIconView()) {
-    backgroundColor = Style::iconViewBackgroundColor();
-  }
-  QColor sheetColor = Qt::white;
   const bool styled = BlockStyle::instance()->isStyled(this);
-  if (styled) {
-    sheetColor = BlockStyle::sheetColor(BlockStyle::instance()->settings());
-    backgroundColor = BlockStyle::surroundColor(BlockStyle::instance()->settings());
-  }
-  const QRectF extentRectangle = mMergedCoordinateSystem.getExtentRectangle();
   painter->save();
   painter->setRenderHint(QPainter::Antialiasing, false);
-  painter->fillRect(rect, backgroundColor);
-  painter->fillRect(extentRectangle, sheetColor);
-  if (mpModelWidget->getModelWidgetContainer()->isShowGridLines() && !isReadOnly) {
+  painter->fillRect(rect, styled ? BlockStyle::sheetColor(BlockStyle::instance()->settings()) : QColor(Qt::white));
+  if (mpModelWidget->getModelWidgetContainer()->isShowGridLines()) {
     drawGrid(painter, rect);
-    // the lines through the origin
-    painter->setPen(QPen(canvasLineColor(styled ? 0.35 : 0.5, styled), 0));
-    painter->drawLine(QPointF(rect.left(), 0), QPointF(rect.right(), 0));
-    painter->drawLine(QPointF(0, rect.top()), QPointF(0, rect.bottom()));
   }
-  // the border of the sheet
-  painter->setPen(QPen(canvasLineColor(styled ? 0.5 : 0.8, styled), 0));
-  painter->setBrush(Qt::NoBrush);
-  painter->drawRect(extentRectangle);
   painter->restore();
 }
 
@@ -5830,21 +5812,14 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   if (event->button() == Qt::RightButton) {
     return;
   }
-  /* if user is starting panning with Space+left click.
-   * Neither pass the event nor call setIsPanning(true) since both would clear the selection.
-   */
-  if (event->button() == Qt::LeftButton && mIsSpacePressed) {
+  const int panKey = Utilities::getApplicationSettings()->value("canvas/pan", 0).toInt();
+  const bool panModifier = (panKey == 0 && event->modifiers() == Qt::ShiftModifier)
+                           || (panKey == 1 && event->modifiers() == Qt::AltModifier);
+  if (event->button() == Qt::MiddleButton || (event->button() == Qt::LeftButton && (mIsSpacePressed || panModifier))) {
     mIsPanning = true;
     setDragModeInternal(true, true);
     mLastMouseEventPos = event->pos();
     event->accept();
-    return;
-  }
-  // if user is starting panning with middle mouse button or Ctrl+left click.
-  if (event->button() == Qt::MiddleButton || QApplication::keyboardModifiers() == Qt::ControlModifier) {
-    setIsPanning(true);
-    mLastMouseEventPos = event->pos();
-    QGraphicsView::mousePressEvent(event);
     return;
   }
   mMousePressPosition = event->pos();
@@ -5853,6 +5828,10 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   QPointF scenePos = mapToScene(event->pos());
   QPointF snappedPoint = snapPointToGrid(scenePos);
   bool eventConsumed = false;
+  if (CanvasTools::active("trimLine")) {
+    CanvasTools::trimLine(this, event->pos());
+    return;
+  }
   // if left button presses and we are creating a connector
   if (isCreatingConnection()) {
     if (mpModelWidget->getLibraryTreeItem()->isSSP()) {
@@ -5876,7 +5855,7 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
     /* if rectangle shape tool button is checked then create a rectangle */
     createRectangleShape(snappedPoint);
     eventConsumed = true;
-  } else if (pMainWindow->getEllipseShapeAction()->isChecked()) {
+  } else if (pMainWindow->getEllipseShapeAction()->isChecked() || CanvasTools::active("drawCircle") || CanvasTools::active("drawArc")) {
     /* if ellipse shape tool button is checked then create an ellipse */
     createEllipseShape(snappedPoint);
     eventConsumed = true;
@@ -5919,7 +5898,7 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   }
   // if connector is clicked
   if (Element *pComponent = connectorElementAtPosition(event->pos())) {
-    if (!isCreatingConnection()) {
+    if (!isCreatingConnection() && !event->modifiers().testFlag(Qt::ControlModifier) && !eventConsumed) {
       mpClickedComponent = pComponent;
     } else if (isCreatingConnection()) {
       addConnection(pComponent);  // end the connection
@@ -5934,12 +5913,6 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
     }
   }
   if (!eventConsumed) {
-    /* Ticket:4379 Select multiple objects with [Shift] key (not with [Control] key)
-     * To provide multi select we switch the shift key with control.
-     */
-    if (event->modifiers() & Qt::ShiftModifier) {
-      event->setModifiers((event->modifiers() & ~Qt::ShiftModifier) | Qt::ControlModifier);
-    }
     QGraphicsView::mousePressEvent(event);
   }
   setFocus(Qt::ActiveWindowFocusReason);
@@ -5957,7 +5930,7 @@ void GraphicsView::mouseMoveEvent(QMouseEvent *event)
     QPoint delta = event->pos() - mLastMouseEventPos;
     mLastMouseEventPos = event->pos();
     panBy(delta);
-    QGraphicsView::mouseMoveEvent(event);
+    event->accept();
     return;
   }
   // a small twitch of the mouse during a click must not move the items by a grid step
@@ -6022,7 +5995,7 @@ void GraphicsView::mouseMoveEvent(QMouseEvent *event)
   } else if (isCreatingRectangleShape()) {
     mpRectangleShapeAnnotation->updateExtent(1, snappedPoint);
   } else if (isCreatingEllipseShape()) {
-    mpEllipseShapeAnnotation->updateExtent(1, snappedPoint);
+    mpEllipseShapeAnnotation->updateExtent(1, CanvasTools::ellipsePoint(mpEllipseShapeAnnotation, snappedPoint));
   } else if (isCreatingTextShape()) {
     mpTextShapeAnnotation->updateExtent(1, snappedPoint);
   } else if (isCreatingBitmapShape()) {
@@ -6048,7 +6021,15 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent *event)
   if (event->button() == Qt::RightButton) {
     return;
   }
-  setIsPanning(false);
+  if (isPanning()) {
+    mIsPanning = false;
+    setDragModeInternal(false, true);
+    if (mIsSpacePressed) viewport()->setCursor(Qt::OpenHandCursor);
+    scheduleQuickBarUpdate();
+    event->accept();
+    return;
+  }
+  const bool draggedWire = mpClickedComponent && isCreatingConnection() && event->button() == Qt::LeftButton;
   mpClickedComponent = 0;
   mpClickedState = 0;
   // the buttons are hidden while the mouse button is down
@@ -6096,14 +6077,11 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent *event)
       mpModelWidget->endMacro();
     }
   }
-  /* Ticket:4379 Select multiple objects with [Shift] key (not with [Control] key)
-   * To provide multi select we switch the shift key with control.
-   * Yes we need to do this in both mousePressEvent and mouseReleaseEvent.
-   */
-  if (event->modifiers() & Qt::ShiftModifier) {
-    event->setModifiers((event->modifiers() & ~Qt::ShiftModifier) | Qt::ControlModifier);
-  }
   QGraphicsView::mouseReleaseEvent(event);
+  if (draggedWire && isCreatingConnection()) {
+    Element *target = connectorElementAtPosition(event->pos());
+    if (target && target != mpConnectionLineAnnotation->getStartElement()) addConnection(target);
+  }
 }
 
 bool GraphicsView::handleDoubleClickOnComponent(QMouseEvent *event)
@@ -6160,7 +6138,7 @@ void GraphicsView::mouseDoubleClickEvent(QMouseEvent *event)
   }
   const bool removeLastAddedPoint = true;
   // if double clicking on an empty space, show a searchable quick insert menu.
-  if (!itemAt(event->pos()) && canInsertElements()) {
+  if (!isCreatingShape() && !itemAt(event->pos()) && canInsertElements()) {
     showQuickInsert(event->pos());
     return;
   }
@@ -6181,6 +6159,8 @@ void GraphicsView::mouseDoubleClickEvent(QMouseEvent *event)
     LineAnnotation *pTransitionLineAnnotation = dynamic_cast<LineAnnotation*>(pShapeAnnotation);
     if (pTransitionLineAnnotation && pTransitionLineAnnotation->isTransition()) {
       pShapeAnnotation->editTransition();
+    } else if (auto text = dynamic_cast<TextAnnotation*>(pShapeAnnotation)) {
+      CanvasTools::editText(this, text);
     } else {
       pShapeAnnotation->showShapeProperties();
     }
@@ -6231,6 +6211,20 @@ void GraphicsView::keyPressEvent(QKeyEvent *event)
   bool shiftModifier = event->modifiers().testFlag(Qt::ShiftModifier);
   bool controlModifier = event->modifiers().testFlag(Qt::ControlModifier);
   const bool noModifier = (event->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier;
+  const QKeySequence key(event->keyCombination());
+  if (!scene()->selectedItems().isEmpty() && !isCreatingShape() && !isCreatingConnection() && !isCreatingTransition()) {
+    const bool clockwise = key == CanvasTools::binding("rotate", "R");
+    if ((clockwise || key == CanvasTools::binding("reverse", "Shift+R")) && isAnyItemSelectedAndEditable(Qt::Key_R)) {
+      if (clockwise) rotateClockwise(); else rotateAntiClockwise();
+      return;
+    }
+    if (key == CanvasTools::binding("openClass", "E") && scene()->selectedItems().size() == 1) {
+      if (auto element = dynamic_cast<Element*>(scene()->selectedItems().first())) {
+        if (!event->isAutoRepeat()) element->openClass();
+        return;
+      }
+    }
+  }
   if (event->key() == Qt::Key_Delete && isAnyItemSelectedAndEditable(event->key())) {
     deleteItems();
   } else if (!shiftModifier && !controlModifier && event->key() == Qt::Key_Up && isAnyItemSelectedAndEditable(event->key())) {
@@ -6294,14 +6288,6 @@ void GraphicsView::keyPressEvent(QKeyEvent *event)
     }
   } else if (controlModifier && event->key() == Qt::Key_D && isAnyItemSelectedAndEditable(event->key())) {
     duplicateItems("Duplicate by key press");
-  } else if (!shiftModifier && controlModifier && event->key() == Qt::Key_R && isAnyItemSelectedAndEditable(event->key())) {
-    mpModelWidget->beginMacro("Rotate clockwise by key press");
-    emit keyPressRotateClockwise();
-    mpModelWidget->endMacro();
-  } else if (shiftModifier && controlModifier && event->key() == Qt::Key_R && isAnyItemSelectedAndEditable(event->key())) {
-    mpModelWidget->beginMacro("Rotate anti clockwise by key press");
-    emit keyPressRotateAntiClockwise();
-    mpModelWidget->endMacro();
   } else if (!shiftModifier && !controlModifier && event->key() == Qt::Key_H && isAnyItemSelectedAndEditable(event->key())) {
     mpModelWidget->beginMacro("Flip horizontal by key press");
     emit keyPressFlipHorizontal();
@@ -6326,6 +6312,17 @@ void GraphicsView::keyPressEvent(QKeyEvent *event)
     removeCurrentConnection();
   } else if (event->key() == Qt::Key_Escape && isCreatingTransition()) {
     removeCurrentTransition();
+  } else if (event->key() == Qt::Key_Escape && isCreatingLineShape()) {
+    setIsCreatingLineShape(false);
+    removeItem(mpLineShapeAnnotation);
+    delete mpLineShapeAnnotation->getOriginItem();
+    delete mpLineShapeAnnotation;
+    mpLineShapeAnnotation = nullptr;
+    uncheckAllShapeDrawingActions();
+    MainWindow::instance()->getConnectModeAction()->setChecked(true);
+  } else if (event->key() == Qt::Key_Escape && CanvasTools::active("trimLine")) {
+    uncheckAllShapeDrawingActions();
+    MainWindow::instance()->getConnectModeAction()->setChecked(true);
   } else if (event->key() == Qt::Key_Escape && isCreatingShape()) {
     finishDrawingGenericShape();
   } else if (noModifier && event->key() == Qt::Key_Space) {
@@ -6413,12 +6410,6 @@ void GraphicsView::keyReleaseEvent(QKeyEvent *event)
     mpModelWidget->updateClassAnnotationIfNeeded();
     mpModelWidget->updateModelText();
   } else if (controlModifier && event->key() == Qt::Key_D && isAnyItemSelectedAndEditable(event->key())) {
-    mpModelWidget->updateClassAnnotationIfNeeded();
-    mpModelWidget->updateModelText();
-  } else if (!shiftModifier && controlModifier && event->key() == Qt::Key_R && isAnyItemSelectedAndEditable(event->key())) {
-    mpModelWidget->updateClassAnnotationIfNeeded();
-    mpModelWidget->updateModelText();
-  } else if (shiftModifier && controlModifier && event->key() == Qt::Key_R && isAnyItemSelectedAndEditable(event->key())) {
     mpModelWidget->updateClassAnnotationIfNeeded();
     mpModelWidget->updateModelText();
   } else if (!shiftModifier && !controlModifier && event->key() == Qt::Key_H && isAnyItemSelectedAndEditable(event->key())) {
@@ -7048,7 +7039,7 @@ void ModelWidget::createModelWidgetComponents()
     mpDiagramViewToolButton->setCheckable(true);
     // modelica text view tool button
     mpTextViewToolButton = new QToolButton;
-    mpTextViewToolButton->setText(tr("Text"));
+    mpTextViewToolButton->setText(tr("Code"));
     mpTextViewToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     mpTextViewToolButton->setIcon(ResourceCache::getIcon(":/Resources/icons/modeltext.svg"));
     mpTextViewToolButton->setToolTip(Helper::textView);
@@ -7151,7 +7142,7 @@ void ModelWidget::createModelWidgetComponents()
     // create the main layout
     mpMainLayout = new QVBoxLayout;
     mpMainLayout->setContentsMargins(0, 0, 0, 0);
-    mpMainLayout->setSpacing(4);
+    mpMainLayout->setSpacing(0);
     mpMainLayout->addWidget(mpModelStatusBar);
     MainWindow *pMainWindow = MainWindow::instance();
     // show hide widgets based on library type

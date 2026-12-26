@@ -37,6 +37,8 @@
  * @author Adeel Asghar <adeel.asghar@liu.se>
  */
 
+#include <QFormLayout>
+#include <QKeySequenceEdit>
 #include "OptionsDialog.h"
 #include "OptionsDefaults.h"
 #include "MainWindow.h"
@@ -236,6 +238,11 @@ void OptionsDialog::readSettings()
 //! Reads the General section settings from omedit.ini
 void OptionsDialog::readGeneralSettings()
 {
+  auto bindings = mpGeneralSettingsPage->findChild<QGroupBox*>("canvasBindings");
+  for (auto edit : bindings->findChildren<QKeySequenceEdit*>()) {
+    edit->setKeySequence(QKeySequence::fromString(mpSettings->value("canvas/" + edit->objectName(), edit->property("defaultKey")).toString()));
+  }
+  bindings->findChild<QComboBox*>("pan")->setCurrentIndex(mpSettings->value("canvas/pan", 0).toInt());
   // read the language option
   if (mpSettings->contains("language")) {
     /* Handle locale stored both as variant and as QString */
@@ -1538,6 +1545,11 @@ void OptionsDialog::readSensitivityOptimizationSettings()
 //! Saves the General section settings to omedit.ini
 void OptionsDialog::saveGeneralSettings()
 {
+  auto bindings = mpGeneralSettingsPage->findChild<QGroupBox*>("canvasBindings");
+  for (auto edit : bindings->findChildren<QKeySequenceEdit*>()) {
+    mpSettings->setValue("canvas/" + edit->objectName(), edit->keySequence().toString(QKeySequence::PortableText));
+  }
+  mpSettings->setValue("canvas/pan", bindings->findChild<QComboBox*>("pan")->currentIndex());
   // save Language option
   if (mpGeneralSettingsPage->getLanguageComboBox()->currentIndex() == 0) {
     mpSettings->remove("language");
@@ -3441,6 +3453,15 @@ void OptionsDialog::reject()
 //! Saves the settings to omedit.ini file.
 void OptionsDialog::saveSettings()
 {
+  QSet<QString> assigned;
+  for (auto edit : mpGeneralSettingsPage->findChild<QGroupBox*>("canvasBindings")->findChildren<QKeySequenceEdit*>()) {
+    const QString key = edit->keySequence().toString();
+    if (key.isEmpty() || assigned.contains(key) || edit->keySequence().count() > 1) {
+      QMessageBox::warning(this, tr("Canvas keybindings"), tr("Choose a distinct single shortcut for each canvas action."));
+      return;
+    }
+    assigned.insert(key);
+  }
   saveGeneralSettings();
   saveLibrariesSettings();
   saveTextEditorSettings();
@@ -3774,6 +3795,27 @@ GeneralSettingsPage::GeneralSettingsPage(OptionsDialog *pOptionsDialog)
   QVBoxLayout *pMainLayout = new QVBoxLayout;
   pMainLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
   pMainLayout->addWidget(mpGeneralSettingsGroupBox);
+  auto bindings = new QGroupBox(tr("Canvas keybindings"));
+  bindings->setObjectName("canvasBindings");
+  auto form = new QFormLayout(bindings);
+  auto addKey = [form](const QString &name, const QString &label, const QString &key) {
+    auto edit = new QKeySequenceEdit;
+    edit->setObjectName(name);
+    edit->setProperty("defaultKey", key);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    edit->setMaximumSequenceLength(1);
+#endif
+    form->addRow(label, edit);
+  };
+  addKey("rotate", tr("Rotate clockwise"), "R");
+  addKey("reverse", tr("Rotate counterclockwise"), "Shift+R");
+  addKey("openClass", tr("Open class"), "E");
+  auto pan = new QComboBox;
+  pan->setObjectName("pan");
+  pan->addItems({tr("Shift + left drag"), tr("Alt + left drag"), tr("Space + left drag only")});
+  form->addRow(tr("Pan"), pan);
+  form->addRow(tr("Multi-select"), new QLabel(tr("Ctrl + left click")));
+  pMainLayout->addWidget(bindings);
   pMainLayout->addWidget(mpLibraryBrowserGroupBox);
   pMainLayout->addWidget(mpEnableAutoSaveGroupBox);
   pMainLayout->addWidget(mpWelcomePageGroupBox);

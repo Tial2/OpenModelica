@@ -511,6 +511,10 @@ QColor ShapeAnnotation::paintedLineColor() const
   if (!pBlockStyle->isStyled(pGraphicsView)) {
     return color;
   }
+  if (pBlockStyle->settings().mPreset == "schematic") {
+    const auto *line = dynamic_cast<const LineAnnotation*>(this);
+    if (line && line->isConnection()) return QColor("#008400");
+  }
   const bool dark = pBlockStyle->isDark(pGraphicsView);
   return isText ? BlockStyle::textColor(color, pBlockStyle->settings(), dark) : BlockStyle::lineColor(color, pBlockStyle->settings(), dark);
 }

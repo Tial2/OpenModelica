@@ -1,0 +1,340 @@
+/*
+ * This file is part of OpenModelica.
+ *
+ * Copyright (c) 1998-2026, Open Source Modelica Consortium (OSMC),
+ * c/o Linköpings universitet, Department of Computer and Information Science,
+ * SE-58183 Linköping, Sweden.
+ *
+ * All rights reserved.
+ *
+ * THIS PROGRAM IS PROVIDED UNDER THE TERMS OF AGPL VERSION 3 LICENSE OR
+ * THIS OSMC PUBLIC LICENSE (OSMC-PL) VERSION 1.8.
+ * ANY USE, REPRODUCTION OR DISTRIBUTION OF THIS PROGRAM CONSTITUTES
+ * RECIPIENT'S ACCEPTANCE OF THE OSMC PUBLIC LICENSE OR THE GNU AGPL
+ * VERSION 3, ACCORDING TO RECIPIENTS CHOICE.
+ *
+ * The OpenModelica software and the OSMC (Open Source Modelica Consortium)
+ * Public License (OSMC-PL) are obtained from OSMC, either from the above
+ * address, from the URLs:
+ * http://www.openmodelica.org or
+ * https://github.com/OpenModelica/ or
+ * http://www.ida.liu.se/projects/OpenModelica,
+ * and in the OpenModelica distribution.
+ *
+ * GNU AGPL version 3 is obtained from:
+ * https://www.gnu.org/licenses/licenses.html#GPL
+ *
+ * This program is distributed WITHOUT ANY WARRANTY; without
+ * even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE, EXCEPT AS EXPRESSLY SET FORTH
+ * IN THE BY RECIPIENT SELECTED SUBSIDIARY LICENSE CONDITIONS OF OSMC-PL.
+ *
+ * See the full OSMC Public License conditions for more details.
+ *
+ */
+
+#include "CanvasTools.h"
+#include "MainWindow.h"
+#include "ModelWidgetContainer.h"
+#include "LibraryTreeWidget.h"
+#include "Commands.h"
+#include "Annotations/LineAnnotation.h"
+#include "Annotations/TextAnnotation.h"
+#include "Annotations/BitmapAnnotation.h"
+#include "Util/Utilities.h"
+
+#include <QActionGroup>
+#include <QKeyEvent>
+#include <QTextDocument>
+#include <QColorDialog>
+#include <QFontDialog>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QMenu>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QSettings>
+#include <QToolButton>
+#include <QToolTip>
+#include <algorithm>
+#include <functional>
+
+namespace CanvasTools {
+
+bool active(const QString &tool)
+{
+  const auto group = MainWindow::instance()->getEllipseShapeAction()->actionGroup();
+  const auto action = group->findChild<QAction*>(tool);
+  return action && action->isEnabled() && action->isChecked();
+}
+
+QKeySequence binding(const QString &name, const QString &fallback)
+{
+  return QKeySequence::fromString(Utilities::getApplicationSettings()->value("canvas/" + name, fallback).toString());
+}
+
+QPointF ellipsePoint(ShapeAnnotation *ellipse, QPointF end)
+{
+  if (active("drawCircle") && !ellipse->getExtents().isEmpty()) {
+    const QPointF start = ellipse->getExtents().first();
+    QPointF delta = end - start;
+    const qreal size = qMax(qAbs(delta.x()), qAbs(delta.y()));
+    return start + QPointF(delta.x() < 0 ? -size : size, delta.y() < 0 ? -size : size);
+  }
+  return end;
+}
+
+static bool editable(GraphicsView *view, ShapeAnnotation *shape)
+{
+  auto model = view->getModelWidget();
+  if (!shape || shape->getGraphicsView() != view || shape->isInheritedShape() || view->isVisualizationView()
+      || model->isElementMode() || !model->getLibraryTreeItem()->isModelica() || model->getLibraryTreeItem()->isSystemLibrary()
+      || dynamic_cast<BitmapAnnotation*>(shape)) return false;
+  auto line = dynamic_cast<LineAnnotation*>(shape);
+  return !line || line->isLineShape() || line->isConnection();
+}
+
+static QList<ShapeAnnotation*> selection(GraphicsView *view)
+{
+  QList<ShapeAnnotation*> shapes;
+  for (auto item : view->scene()->selectedItems()) {
+    auto shape = dynamic_cast<ShapeAnnotation*>(item);
+    if (!editable(view, shape)) return {};
+    shapes.append(shape);
+  }
+  return shapes;
+}
+
+static void change(GraphicsView *view, const QList<ShapeAnnotation*> &shapes, const std::function<void(ShapeAnnotation*)> &edit)
+{
+  if (shapes.isEmpty()) return;
+  auto model = view->getModelWidget();
+  model->beginMacro(QObject::tr("Edit graphics"));
+  for (auto shape : shapes) {
+    const QString before = shape->getOMCShapeAnnotation();
+    edit(shape);
+    const QString after = shape->getOMCShapeAnnotation();
+    if (before == after) continue;
+    auto line = dynamic_cast<LineAnnotation*>(shape);
+    if (line && line->isConnection()) {
+      model->getUndoStack()->push(new UpdateConnectionCommand(line, before, after));
+    } else {
+      model->getUndoStack()->push(new UpdateShapeCommand(shape, before, after));
+    }
+  }
+  model->updateClassAnnotationIfNeeded();
+  model->updateModelText();
+  model->endMacro();
+  view->viewport()->update();
+}
+
+void trimLine(GraphicsView *view, const QPoint &click)
+{
+  auto line = dynamic_cast<LineAnnotation*>(view->itemAt(click));
+  auto hint = [view, click](const QString &text) { QToolTip::showText(view->viewport()->mapToGlobal(click), text, view); };
+  if (!editable(view, line) || !line->isLineShape() || line->getSmooth() != StringHandler::SmoothNone) {
+    hint(QObject::tr("Choose a straight drawing line. Connections are protected."));
+    return;
+  }
+  QVector<QPointF> points = line->getPoints();
+  if (points.size() < 2) return;
+  const auto pos = line->mapFromScene(view->mapToScene(click));
+  const bool reverse = QLineF(pos, points.last()).length() < QLineF(pos, points.first()).length();
+  if (reverse) std::reverse(points.begin(), points.end());
+  for (int i = 1; i < points.size(); ++i) {
+    const QLineF edge(points.at(i-1), points.at(i));
+    qreal best = edge.length();
+    QPointF cut;
+    bool found = false;
+    for (auto shape : view->getShapesList()) {
+      auto other = dynamic_cast<LineAnnotation*>(shape);
+      if (!other || other == line || !other->isVisible() || !other->isLineShape() || other->getSmooth() != StringHandler::SmoothNone) continue;
+      const auto &path = other->getPoints();
+      for (int j = 1; j < path.size(); ++j) {
+        QPointF hit;
+        const QLineF segment(line->mapFromItem(other, path.at(j-1)), line->mapFromItem(other, path.at(j)));
+        if (edge.intersects(segment, &hit) == QLineF::BoundedIntersection) {
+          const qreal distance = QLineF(edge.p1(), hit).length();
+          if (distance > 1e-6 && distance <= best && (i < points.size()-1 || edge.length()-distance > 1e-6)) {
+            found = true;
+            cut = hit;
+            best = distance;
+          }
+        }
+      }
+    }
+    if (found) {
+      points = points.mid(i);
+      if (QLineF(cut, points.first()).length() > 1e-6) points.prepend(cut);
+      if (reverse) std::reverse(points.begin(), points.end());
+      change(view, {line}, [points](ShapeAnnotation *shape) { shape->setPoints(points); });
+      return;
+    }
+  }
+  hint(QObject::tr("No crossing with another drawn line."));
+}
+
+class InlineEditor : public QPlainTextEdit
+{
+public:
+  InlineEditor(GraphicsView *view, TextAnnotation *text)
+    : QPlainTextEdit(view->viewport()), mpView(view), mpText(text)
+  {
+    setPlainText(StringHandler::unparse(QString("\"%1\"").arg(text->getTextString())));
+    document()->setModified(false);
+    auto rect = view->mapFromScene(text->sceneBoundingRect()).boundingRect();
+    rect.setSize(rect.size().expandedTo(QSize(180, 54)).boundedTo(view->viewport()->size()));
+    rect.moveLeft(qBound(0, rect.x(), view->viewport()->width() - rect.width()));
+    rect.moveTop(qBound(0, rect.y(), view->viewport()->height() - rect.height()));
+    setGeometry(rect);
+    selectAll();
+    show();
+    setFocus();
+  }
+
+protected:
+  void keyPressEvent(QKeyEvent *event) override
+  {
+    if (event->key() == Qt::Key_Escape) {
+      mCancel = true;
+      clearFocus();
+    } else if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !(event->modifiers() & Qt::ShiftModifier)) {
+      clearFocus();
+    } else {
+      QPlainTextEdit::keyPressEvent(event);
+    }
+  }
+
+  void focusOutEvent(QFocusEvent *event) override
+  {
+    QPlainTextEdit::focusOutEvent(event);
+    deleteLater();
+    if (!mCancel && mpText && mpText->scene() == mpView->scene() && document()->isModified()) {
+      change(mpView, {mpText.data()}, [this](ShapeAnnotation *shape) { shape->setTextString(StringHandler::escapeTextAnnotationString(toPlainText())); });
+    }
+  }
+
+private:
+  GraphicsView *mpView;
+  QPointer<TextAnnotation> mpText;
+  bool mCancel = false;
+};
+
+void editText(GraphicsView *view, TextAnnotation *text)
+{
+  if (editable(view, text)) new InlineEditor(view, text);
+}
+
+void addFormatButtons(GraphicsView *view, QHBoxLayout *layout)
+{
+  auto button = [layout](const QString &label, const char *group) {
+    auto tool = new QToolButton;
+    tool->setProperty("formatGroup", group);
+    tool->setText(label);
+    tool->setAutoRaise(true);
+    tool->setFocusPolicy(Qt::NoFocus);
+    layout->addWidget(tool);
+    return tool;
+  };
+  auto menu = [button](const QString &label, const char *group) {
+    auto tool = button(label, group);
+    auto popup = new QMenu(tool);
+    tool->setPopupMode(QToolButton::InstantPopup);
+    tool->setMenu(popup);
+    return popup;
+  };
+  QObject::connect(button(QObject::tr("Color"), "all"), &QToolButton::clicked, view, [view]() {
+    const auto shapes = selection(view);
+    if (shapes.isEmpty()) return;
+    const auto color = QColorDialog::getColor(shapes.first()->getLineColor(), view);
+    if (color.isValid()) change(view, selection(view), [color](ShapeAnnotation *s) { s->setLineColor(color); });
+  });
+  auto width = menu(QObject::tr("Width"), "stroke");
+  for (double size : {0.1, 0.25, 0.5, 1.0, 1.5, 2.0}) {
+    width->addAction(QString::number(size) + " mm", view, [view, size]() {
+      change(view, selection(view), [size](ShapeAnnotation *s) { s->setLineThickness(size); });
+    });
+  }
+  auto pattern = menu(QObject::tr("Pattern"), "stroke");
+  for (auto style : {StringHandler::LineSolid, StringHandler::LineDash, StringHandler::LineDot,
+                     StringHandler::LineDashDot, StringHandler::LineDashDotDot}) {
+    pattern->addAction(StringHandler::getLinePatternString(style).section('.', -1), view, [view, style]() {
+      change(view, selection(view), [style](ShapeAnnotation *s) { s->setLinePattern(style); });
+    });
+  }
+  auto route = menu(QObject::tr("Path"), "line");
+  for (auto style : {StringHandler::SmoothNone, StringHandler::SmoothBezier}) {
+    route->addAction(style == StringHandler::SmoothNone ? QObject::tr("Straight") : QObject::tr("Bezier"), view, [view, style]() {
+      change(view, selection(view), [style](ShapeAnnotation *s) { s->setSmooth(style); });
+    });
+  }
+  QObject::connect(button(QObject::tr("Fill"), "fill"), &QToolButton::clicked, view, [view]() {
+    const auto shapes = selection(view);
+    if (shapes.isEmpty()) return;
+    auto color = QColorDialog::getColor(shapes.first()->getFillColor(), view);
+    if (color.isValid()) change(view, selection(view), [color](ShapeAnnotation *s) {
+      s->setFillColor(color);
+      s->setFillPattern(StringHandler::FillSolid);
+    });
+  });
+  for (auto style : {StringHandler::TextStyleBold, StringHandler::TextStyleItalic, StringHandler::TextStyleUnderLine}) {
+    auto tool = button(style == StringHandler::TextStyleBold ? "B" : style == StringHandler::TextStyleItalic ? "I" : "U", "text");
+    auto font = tool->font();
+    font.setBold(style == StringHandler::TextStyleBold);
+    font.setItalic(style == StringHandler::TextStyleItalic);
+    font.setUnderline(style == StringHandler::TextStyleUnderLine);
+    tool->setFont(font);
+    QObject::connect(tool, &QToolButton::clicked, view, [view, style]() {
+      const auto shapes = selection(view);
+      const bool clear = std::all_of(shapes.begin(), shapes.end(), [style](ShapeAnnotation *s) { return s->getTextStyles().contains(style); });
+      change(view, shapes, [style, clear](ShapeAnnotation *s) {
+        auto styles = s->getTextStyles();
+        styles.removeAll(style);
+        if (!clear) styles.append(style);
+        s->setTextStyles(styles);
+      });
+    });
+  }
+  QObject::connect(button(QObject::tr("Font"), "text"), &QToolButton::clicked, view, [view]() {
+    const auto shapes = selection(view);
+    if (shapes.isEmpty()) return;
+    auto first = shapes.first();
+    QFont initial(first->getFontName());
+    if (first->getFontSize() > 0) initial.setPointSizeF(first->getFontSize());
+    const auto styles = first->getTextStyles();
+    initial.setBold(styles.contains(StringHandler::TextStyleBold));
+    initial.setItalic(styles.contains(StringHandler::TextStyleItalic));
+    initial.setUnderline(styles.contains(StringHandler::TextStyleUnderLine));
+    bool ok;
+    auto font = QFontDialog::getFont(&ok, initial, view);
+    if (ok) change(view, selection(view), [font](ShapeAnnotation *s) {
+      s->setFontName(font.family());
+      s->setFontSize(font.pointSizeF());
+      QVector<StringHandler::TextStyle> flags;
+      if (font.bold()) flags << StringHandler::TextStyleBold;
+      if (font.italic()) flags << StringHandler::TextStyleItalic;
+      if (font.underline()) flags << StringHandler::TextStyleUnderLine;
+      s->setTextStyles(flags);
+    });
+  });
+  QObject::connect(button(QObject::tr("Auto size"), "text"), &QToolButton::clicked, view, [view]() {
+    change(view, selection(view), [](ShapeAnnotation *s) { s->setFontSize(0); });
+  });
+}
+
+QList<ShapeAnnotation*> formatSelection(GraphicsView *view, QFrame *bar, bool enabled)
+{
+  auto shapes = enabled ? selection(view) : QList<ShapeAnnotation*>();
+  const bool text = std::all_of(shapes.begin(), shapes.end(), [](auto s) { return dynamic_cast<TextAnnotation*>(s); });
+  const bool line = std::all_of(shapes.begin(), shapes.end(), [](auto s) { return dynamic_cast<LineAnnotation*>(s); });
+  const bool fill = std::none_of(shapes.begin(), shapes.end(), [](auto s) { return dynamic_cast<LineAnnotation*>(s) || dynamic_cast<TextAnnotation*>(s); });
+  for (auto tool : bar->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+    const QString group = tool->property("formatGroup").toString();
+    tool->setVisible(shapes.isEmpty() ? group.isEmpty() : group == "all" || (text && group == "text") ||
+                     (line && group == "line") || (fill && group == "fill") || (!text && group == "stroke"));
+  }
+  return shapes;
+}
+
+} // namespace CanvasTools

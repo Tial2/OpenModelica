@@ -50,6 +50,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QTreeView>
 #include <QScreen>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
@@ -404,6 +405,27 @@ QuickInsertWidget::QuickInsertWidget(LibraryTreeModel *model, QWidget *parent)
   pFrameLayout->setSpacing(8);
   pFrameLayout->addWidget(mpSearchLineEdit);
   pFrameLayout->addWidget(mpMessageLabel);
+  mpLibraries = new QTreeView;
+  mpLibraries->setHeaderHidden(true);
+  mpLibraries->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  mpLibraries->setFrameShape(QFrame::NoFrame);
+  mpLibraries->setUniformRowHeights(true);
+  auto browser = new LibraryTreeProxyModel(MainWindow::instance()->getLibraryWidget(), true);
+  browser->setParent(mpLibraries);
+  browser->setSourceModel(mpLibraryTreeModel);
+  mpLibraries->setModel(browser);
+  connect(mpLibraries, &QTreeView::activated, this, [this, browser](const QModelIndex &index) {
+    auto item = static_cast<LibraryTreeItem*>(browser->mapToSource(index).internalPointer());
+    if (!item || item->isPartial() || item->isInternal() || !mSelectedClass.isEmpty()) return;
+    const auto type = item->getRestriction();
+    if (type != StringHandler::Model && type != StringHandler::Class && type != StringHandler::Connector
+        && type != StringHandler::Record && type != StringHandler::Block) return;
+    mSelectedClass = item->getNameStructure();
+    MainWindow::instance()->getLibraryWidget()->addRecentClass(mSelectedClass);
+    emit classSelected(mSelectedClass);
+    close();
+  });
+  pFrameLayout->addWidget(mpLibraries, 1);
   pFrameLayout->addWidget(mpResultsListView, 1);
   pFrameLayout->addWidget(pHintLabel);
   QVBoxLayout *layout = new QVBoxLayout(this);
@@ -516,6 +538,14 @@ bool QuickInsertWidget::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
   }
 
+  if (mpLibraries->isVisible()) {
+    if (static_cast<QKeyEvent*>(event)->key() == Qt::Key_Down) {
+      mpLibraries->setFocus();
+      mpLibraries->setCurrentIndex(mpLibraries->model()->index(0, 0));
+      return true;
+    }
+    return false;
+  }
   switch (static_cast<QKeyEvent *>(event)->key()) {
     case Qt::Key_Down:
       moveSelection(1);
@@ -559,14 +589,16 @@ void QuickInsertWidget::updateResults()
 {
   const bool hasResults = mpProxyModel->rowCount() > 0;
   const bool hasQuery = !mpSearchLineEdit->text().trimmed().isEmpty();
-  if (hasResults) {
+  mpLibraries->setVisible(!hasQuery);
+  mpResultsListView->setVisible(hasQuery);
+  if (hasQuery && hasResults) {
     mpResultsListView->setCurrentIndex(mpProxyModel->index(0, 0));
     mpResultsListView->scrollToTop();
   }
   if (hasQuery) {
     mpMessageLabel->setText(tr("No blocks match your search"));
   } else {
-    mpMessageLabel->setText(hasResults ? tr("Recent") : tr("Blocks you add appear here"));
+    mpMessageLabel->setText(tr("Libraries · Double-click a component to insert it"));
   }
   mpMessageLabel->setVisible(!hasQuery || !hasResults);
 }

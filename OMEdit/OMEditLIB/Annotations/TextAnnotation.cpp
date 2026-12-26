@@ -431,7 +431,8 @@ bool TextAnnotation::drawHorizontally(QPainter *painter, const QTransform &paint
     if (isTooSmall(font.pointSizeF() * deviceRect.width() / qMax(1, textRect.height()))) {
       return true;
     }
-    font.setPointSizeF(qMax(font.pointSizeF() * factor, Helper::minimumTextFontSize));
+    if (isTooSmall(font.pointSizeF() * factor)) return true;
+    font.setPointSizeF(font.pointSizeF() * factor);
   }
   const QFontMetricsF fontMetrics(font);
   const QString textToDraw = fontMetrics.elidedText(text, Qt::ElideRight, qMax(deviceRect.height(), 20.0 * fontMetrics.averageCharWidth()));
@@ -537,8 +538,8 @@ void TextAnnotation::drawAnnotation(QPainter *painter)
     if (blockLabel && isTooSmall(font.pointSizeF() * yFactor)) {
       return;
     }
-    // Yes we don't go below Helper::minimumTextFontSize font pt.
-    font.setPointSizeF(qMax(fontSizeFactor, Helper::minimumTextFontSize));
+    if (isTooSmall(fontSizeFactor)) return;
+    font.setPointSizeF(fontSizeFactor);
     painter->setFont(font);
   }
   /* Try to get the elided text if calculated ((font size <= Helper::minimumTextFontSize OR if font size is absolute) AND text is not multiline).

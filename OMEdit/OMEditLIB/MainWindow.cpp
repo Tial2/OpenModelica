@@ -776,7 +776,7 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
   if (mUseDefaultPropertiesWidth) {
     // no saved layout. The dock widgets have their final size after the window is shown.
     QTimer::singleShot(0, this, [this]() {
-      resizeDocks({mpLibraryDockWidget}, {280}, Qt::Horizontal);
+      resizeDocks({mpLibraryDockWidget}, {232}, Qt::Horizontal);
     });
   }
   switchToWelcomePerspective();
@@ -895,7 +895,6 @@ void MainWindow::showModelingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, true);
     SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
     SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, false);
-    SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, true);
     SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, false);
     SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, false);
     SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -907,7 +906,6 @@ void MainWindow::showModelingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, true);
     SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
     SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, false);
-    SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, true);
     SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, false);
     SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, true);
     SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -919,7 +917,6 @@ void MainWindow::showModelingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, true);
     SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
     SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, true);
-    SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, true);
     SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, true);
     SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, true);
     SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -948,7 +945,6 @@ void MainWindow::showDebuggingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, true);
     SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
     SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, false);
-    SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, true);
     SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, false);
     SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, false);
     SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -960,7 +956,6 @@ void MainWindow::showDebuggingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, true);
     SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
     SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, false);
-    SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, true);
     SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, false);
     SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, false);
     SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -972,7 +967,6 @@ void MainWindow::showDebuggingPerspectiveToolBars(ModelWidget *pModelWidget)
     SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, true);
     SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
     SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, true);
-    SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, true);
     SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, true);
     SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, true);
     SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -1721,6 +1715,10 @@ void MainWindow::checkAllModels(LibraryTreeItem *pLibraryTreeItem)
   mpProgressBar->setRange(0, 0);
   showProgressBar();
   QString checkAllModelsResult = mpOMCProxy->checkAllModelsRecursive(pLibraryTreeItem->getNameStructure());
+  const auto summary = QRegularExpression(R"(^Number of classes checked / failed: (\d+)/(\d+)$)").match(checkAllModelsResult);
+  if (summary.hasMatch()) {
+    checkAllModelsResult = tr("Checked %1 classes. Failed %2.").arg(summary.captured(1), summary.captured(2));
+  }
   if (!checkAllModelsResult.isEmpty()) {
     MessagesWidget::instance()->addGUIMessage(MessageItem(MessageItem::Modelica, checkAllModelsResult, Helper::scriptingKind, Helper::notificationLevel));
   }
@@ -2228,6 +2226,21 @@ void MainWindow::printStandardOutAndErrorFilesMessages()
       QString outputFileData = outputFile.readAll();
       if (!outputFileData.isEmpty()) {
         outputFilePosition = outputFile.pos();
+        if (outputFileData.contains("Checking: ") || outputFileData.contains("Number of classes to check: ")) {
+          outputFileData.remove(QRegularExpression(R"((?m)^Error (String|Buffer):\r?\n[ \t]*\r?\n)"));
+          outputFileData.remove(QRegularExpression(R"((?m)^#\[[+-]\], .*\r?\n^-{12,}\r?\n?)"));
+          const QRegularExpression elapsed(R"((?m)^Checking: [^\r\n]*\.\.\. (\d+(?:\.\d+)?(?:[eE][+-]?\d+)?) seconds -> )");
+          auto times = elapsed.globalMatch(outputFileData);
+          QString formatted;
+          qsizetype start = 0;
+          while (times.hasNext()) {
+            const auto time = times.next();
+            formatted += outputFileData.mid(start, time.capturedStart(1) - start);
+            formatted += QString::number(time.captured(1).toDouble(), 'f', 3);
+            start = time.capturedEnd(1);
+          }
+          outputFileData = formatted + outputFileData.mid(start);
+        }
         MessagesWidget::instance()->addGUIMessage(MessageItem(MessageItem::Modelica, outputFileData, Helper::scriptingKind, Helper::notificationLevel));
       }
     }
@@ -2526,7 +2539,7 @@ void MainWindow::showMessageBrowser()
   mpMessagesDockWidget->show();
   if (mUseDefaultMessagesHeight) {
     mUseDefaultMessagesHeight = false;
-    resizeDocks({mpMessagesDockWidget}, {190}, Qt::Vertical);
+    resizeDocks({mpMessagesDockWidget}, {132}, Qt::Vertical);
   }
   // In case user has tabbed the dock widgets then make Message Browser active.
   QList<QDockWidget*> tabifiedDockWidgetsList = tabifiedDockWidgets(mpMessagesDockWidget);
@@ -4471,7 +4484,7 @@ void MainWindow::showPropertiesDockWidget(bool modelingPerspective)
     if (mShowPropertiesInModelingPerspective) {
       if (mUseDefaultPropertiesWidth) {
         mUseDefaultPropertiesWidth = false;
-        resizeDocks({mpPropertiesDockWidget}, {380}, Qt::Horizontal);
+    resizeDocks({mpPropertiesDockWidget}, {300}, Qt::Horizontal);
       }
       // don't cover the documentation if the user has it open
       if (mpDocumentationDockWidget->isHidden()) {
@@ -5566,7 +5579,6 @@ void MainWindow::createMenus()
   pViewToolbarsMenu->addAction(mpEditToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpViewToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpShapesToolBar->toggleViewAction());
-  pViewToolbarsMenu->addAction(mpModelSwitcherToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpCheckToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpSimulationToolBar->toggleViewAction());
   pViewToolbarsMenu->addAction(mpReSimulationToolBar->toggleViewAction());
@@ -5762,7 +5774,6 @@ void MainWindow::switchToWelcomePerspective()
   SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, false);
   SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, false);
   SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, false);
-  SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, false);
   SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, false);
   SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, false);
   SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, false);
@@ -5844,7 +5855,6 @@ void MainWindow::switchToPlottingPerspective()
   SHOW_HIDE_TOOLBAR(mpEditToolBar, ToolBars::editToolBar, false);
   SHOW_HIDE_TOOLBAR(mpViewToolBar, ToolBars::viewToolBar, true);
   SHOW_HIDE_TOOLBAR(mpShapesToolBar, ToolBars::shapesToolBar, false);
-  SHOW_HIDE_TOOLBAR(mpModelSwitcherToolBar, ToolBars::modelSwitcherToolBar, false);
   SHOW_HIDE_TOOLBAR(mpCheckToolBar, ToolBars::checkToolBar, false);
   SHOW_HIDE_TOOLBAR(mpSimulationToolBar, ToolBars::simulationToolBar, false);
   SHOW_HIDE_TOOLBAR(mpReSimulationToolBar, ToolBars::reSimulationToolBar, true);
@@ -6156,7 +6166,7 @@ void MainWindow::createToolbars()
   mpEditToolBar->addAction(mpRedoAction);
   connect(mpEditToolBar, &QToolBar::visibilityChanged, this, &MainWindow::editToolBarVisibilityChanged);
   // Model Swithcer Toolbar
-  mpModelSwitcherToolBar = addToolBar(tr("Model Switcher Toolbar"));
+  mpModelSwitcherToolBar = new QToolBar(this);
   mpModelSwitcherToolBar->setObjectName("ModelSwitcher Toolbar");
   mpModelSwitcherToolBar->setAllowedAreas(Qt::TopToolBarArea);
   // Model Switcher Menu
@@ -6172,8 +6182,8 @@ void MainWindow::createToolbars()
   mpModelSwitcherToolButton->setPopupMode(QToolButton::MenuButtonPopup);
   mpModelSwitcherToolButton->setIcon(QIcon(":/Resources/icons/switch.svg"));
   connect(mpModelSwitcherToolButton, &QToolButton::clicked, this, &MainWindow::openRecentModelWidget);
-  mpModelSwitcherToolBar->addWidget(mpModelSwitcherToolButton);
-  connect(mpModelSwitcherToolBar, &QToolBar::visibilityChanged, this, &MainWindow::modelSwitcherToolBarVisibilityChanged);
+  mpModelSwitcherToolBar->hide();
+  mpModelSwitcherToolButton->setParent(mpModelSwitcherToolBar);
   // Check Toolbar
   mpCheckToolBar = addToolBar(tr("Check Toolbar"));
   mpCheckToolBar->setObjectName("Check Toolbar");
@@ -6324,6 +6334,20 @@ void MainWindow::createToolbars()
   mpShapesToolBar->addAction(mpPolygonShapeAction);
   mpShapesToolBar->addAction(mpRectangleShapeAction);
   mpShapesToolBar->addAction(mpEllipseShapeAction);
+  auto addTool = [this](const QString &name, const QString &label, const QString &symbol) {
+    auto action = new QAction(symbol, mpShapesActionGroup);
+    action->setObjectName(name);
+    action->setToolTip(label);
+    action->setCheckable(true);
+    connect(action, &QAction::triggered, this, &MainWindow::toggleShapesButton);
+    auto sync = [this, action]() { action->setEnabled(mpEllipseShapeAction->isEnabled()); };
+    connect(mpEllipseShapeAction, &QAction::changed, action, sync);
+    sync();
+    mpShapesToolBar->addAction(action);
+  };
+  addTool("drawCircle", tr("Circle"), QStringLiteral("○"));
+  addTool("drawArc", tr("Arc (edit angles in Properties)"), QStringLiteral("◠"));
+  addTool("trimLine", tr("Trim a drawn line at the nearest crossing"), QStringLiteral("✂"));
   mpShapesToolBar->addAction(mpTextShapeAction);
   mpShapesToolBar->addAction(mpBitmapShapeAction);
   mpShapesToolBar->addSeparator();

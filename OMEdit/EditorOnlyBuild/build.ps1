@@ -11,13 +11,16 @@ Directory for the build and for the finished program. Use a short path.
 Number of parallel compile jobs.
 .PARAMETER Regenerate
 Generates the interface to the compiler again. Necessary after a change in OMCompiler.
+.PARAMETER Quick
+Reuse the configured build and deployed runtime for OMEdit and OMPlot edits.
 #>
 param(
   [Parameter(Mandatory)][string]$OpenModelica,
   [Parameter(Mandatory)][string]$Qt,
   [string]$Output = "$env:SystemDrive\omedit-build",
   [int]$Jobs = [Environment]::ProcessorCount,
-  [switch]$Regenerate
+  [switch]$Regenerate,
+  [switch]$Quick
 )
 $ErrorActionPreference = 'Stop'
 
@@ -32,6 +35,26 @@ $om = (Resolve-Path $OpenModelica).Path.TrimEnd('\')
 $qtDir = (Resolve-Path $Qt).Path.TrimEnd('\')
 $null = New-Item -ItemType Directory -Force $Output
 $out = (Resolve-Path $Output).Path.TrimEnd('\')
+$build = "$out\build"
+$app = "$out\OpenModelica"
+
+if ($Quick) {
+  if ($Regenerate) { throw 'Use Build-OMEdit.bat -Regenerate without -Quick.' }
+  foreach ($file in "$build\CMakeCache.txt", "$build\build.ninja", "$out\generated.stamp",
+                     "$app\bin\OMEdit.exe", "$app\bin\OpenModelicaCompiler.dll", "$app\bin\OMPlotLib.dll") {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+      throw "Missing $file. Complete Build-OMEdit.bat first."
+    }
+  }
+  $cache = Get-Content "$build\CMakeCache.txt" -Encoding UTF8
+  $paths = @{ CMAKE_HOME_DIRECTORY = $PSScriptRoot; OMHOME = $om; CMAKE_PREFIX_PATH = $qtDir; PREPARED = $out }
+  foreach ($key in $paths.Keys) {
+    $value = [regex]::Escape((Get-CMakePath $paths[$key]))
+    if (-not ($cache -match "^$($key):[^=]+=$value$")) {
+      throw "The cached $key differs. Run Build-OMEdit.bat first."
+    }
+  }
+}
 
 foreach ($f in "$om\bin\OpenModelicaCompiler.dll", "$om\bin\omc_result.dll", "$om\bin\OMEdit.exe",
                "$qtDir\bin\moc.exe", "$qtDir\lib\cmake\Qt6WebEngineWidgets") {
@@ -40,7 +63,6 @@ foreach ($f in "$om\bin\OpenModelicaCompiler.dll", "$om\bin\omc_result.dll", "$o
 foreach ($d in 'OMCompiler\3rdParty\zlib', 'OMCompiler\3rdParty\fmi-library\CMakeLists.txt', 'OMEdit\OMEditLIB\Resources\crml-diagram\*') {
   if (-not (Test-Path "$repo\$d")) { throw "A submodule is missing: $d. See step 2 in $PSScriptRoot\README.md" }
 }
-if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) { throw 'rustup is missing. Get it from https://rustup.rs' }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vswhere)) { throw 'Visual Studio 2022 or its Build Tools are missing.' }
@@ -48,6 +70,25 @@ $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.
 if (-not $vs) { throw 'The workload "Desktop development with C++" is missing.' }
 & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
 
+function Invoke-EditorBuild {
+  Invoke-Native cmake @('--build', $build, '--target', 'OMEdit', '--parallel', "$Jobs")
+  if (-not $Quick) {
+    Write-Host '== 4/4 Put the new OMEdit into a copy of OpenModelica'
+    robocopy $om $app /E /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+  }
+  Copy-Item "$build\bin\OMEdit.exe", "$build\bin\OMPlotLib.dll" "$app\bin" -Force
+  $global:LASTEXITCODE = 0
+  Write-Host "Done. Start $app\bin\OMEdit.exe"
+}
+
+if ($Quick) {
+  Write-Host '== Rebuild OMEdit using the existing Ninja configuration'
+  Invoke-EditorBuild
+  return
+}
+
+if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) { throw 'rustup is missing. Get it from https://rustup.rs' }
 $rs = "$repo\OMCompiler\Compiler\OpenModelica.rs"
 $toolchain = [regex]::Match((Get-Content "$rs\rust-toolchain.toml" -Raw), '(?m)^channel\s*=\s*"([^"]+)"').Groups[1].Value
 if (-not ((rustup toolchain list) -match "^$toolchain")) {
@@ -71,6 +112,7 @@ try {
   Invoke-Native "$tools\release\scripting_api_gen.exe" @("$(Get-CMakePath $repo)/OMCompiler/Compiler/NFFrontEnd/NFModelicaBuiltin.mo", "$(Get-CMakePath $work)/Compiler/Script/OpenModelicaScriptingAPI.mo")
   Invoke-Native cargo @('build', '--release', '-p', 'mmtorust')
   $env:OMC_SCRIPTING_API_QT_OUT = Get-CMakePath $api
+  $env:MMTORUST_RUSTFMT = 'off'
   Invoke-Native "$tools\release\mmtorust.exe" @('--sources', "$work\sources.txt")
 } finally {
   Remove-Item Env:CARGO_TARGET_DIR, Env:OMC_SCRIPTING_API_QT_OUT -ErrorAction SilentlyContinue
@@ -94,16 +136,7 @@ foreach ($n in 'OpenModelicaCompiler', 'omc_result') {
 }
 
 Write-Host '== 3/4 Compile OMEdit'
-$build = "$out\build"
 Invoke-Native cmake @('-S', $PSScriptRoot, '-B', $build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
   '-DCMAKE_C_COMPILER=cl', '-DCMAKE_CXX_COMPILER=cl', "-DCMAKE_PREFIX_PATH=$(Get-CMakePath $qtDir)",
   "-DOMHOME=$(Get-CMakePath $om)", "-DPREPARED=$(Get-CMakePath $out)")
-Invoke-Native cmake @('--build', $build, '--target', 'OMEdit', '--parallel', "$Jobs")
-
-Write-Host '== 4/4 Put the new OMEdit into a copy of OpenModelica'
-$app = "$out\OpenModelica"
-robocopy $om $app /E /NFL /NDL /NJH /NJS /NP | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
-Copy-Item "$build\bin\OMEdit.exe", "$build\bin\OMPlotLib.dll" "$app\bin" -Force
-$global:LASTEXITCODE = 0
-Write-Host "Done. Start $app\bin\OMEdit.exe"
+Invoke-EditorBuild

@@ -51,6 +51,8 @@
 
 #include <QMessageBox>
 #include <QMenu>
+#include <QTabWidget>
+#include <QVBoxLayout>
 #include <QDockWidget>
 
 /*!
@@ -1898,6 +1900,9 @@ void Element::showResizerItems()
   // show the origin item
   mpOriginItem->setPos(mTransformation.getOrigin());
   mpOriginItem->setActive();
+  if (mpGraphicsView->getModelWidget()->getLibraryTreeItem()->isModelica()) {
+    return;
+  }
   qreal x1, y1, x2, y2;
   getResizerItemsPositions(&x1, &y1, &x2, &y2);
   //Bottom left resizer
@@ -2486,8 +2491,25 @@ void Element::showParameters()
   ElementParameters *pElementParameters = new ElementParameters(mpModelComponent, mpGraphicsView, inherited, false, false, 0, 0, 0, pMainWindow);
   pMainWindow->hideProgressBar();
   pMainWindow->getStatusBar()->clearMessage();
-  pElementParameters->exec();
-  pElementParameters->deleteLater();
+  if (mpGraphicsView->getModelWidget()->isElementMode() || mpGraphicsView->isVisualizationView()) {
+    pElementParameters->exec();
+    pElementParameters->deleteLater();
+    return;
+  }
+  QDialog dialog(pMainWindow);
+  dialog.setWindowTitle(getName() + " — " + getClassName());
+  auto tabs = new QTabWidget(&dialog);
+  auto layout = new QVBoxLayout(&dialog);
+  layout->addWidget(tabs);
+  layout->addWidget(new QLabel(tr("OK applies the active tab and closes this window.")));
+  auto attributes = new ElementAttributes(this, tabs);
+  attributes->setAttribute(Qt::WA_DeleteOnClose, false);
+  for (QDialog *page : QList<QDialog*>{pElementParameters, attributes}) {
+    page->setWindowFlags(Qt::Widget);
+    tabs->addTab(page, page == pElementParameters ? Helper::parameters : Helper::attributes);
+    connect(page, &QDialog::finished, &dialog, &QDialog::done);
+  }
+  dialog.exec();
 }
 
 /*!

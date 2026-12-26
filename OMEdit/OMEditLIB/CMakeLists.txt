@@ -63,6 +63,7 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       Modeling/FunctionArgumentDialog.cpp
                       Modeling/InstallLibraryDialog.cpp
                       Modeling/QuickInsertWidget.cpp
+                      Modeling/CanvasTools.cpp
                       Modeling/BlockStyleDialog.cpp
                       Search/SearchWidget.cpp
                       Options/OptionsDialog.cpp
@@ -229,6 +230,7 @@ set(OMEDITLIB_HEADERS LSP/LSPClient.h
                       Modeling/FunctionArgumentDialog.h
                       Modeling/InstallLibraryDialog.h
                       Modeling/QuickInsertWidget.h
+                      Modeling/CanvasTools.h
                       Modeling/BlockStyleDialog.h
                       Search/SearchWidget.h
                       Options/OptionsDefaults.h
