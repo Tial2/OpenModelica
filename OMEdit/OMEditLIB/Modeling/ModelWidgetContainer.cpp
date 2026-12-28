@@ -80,6 +80,7 @@
 #include <QClipboard>
 #include <QTimer>
 #include <QToolButton>
+#include <QToolTip>
 #include <QStringBuilder>
 #include <QScrollBar>
 #include <QScreen>
@@ -720,7 +721,7 @@ bool GraphicsView::isCreatingShape()
 
 /*!
  * \brief GraphicsView::setExtentRectangle
- * Increases the size of the extent rectangle by 25%.
+ * Keeps a large scrollable area around the model.
  * \param rectangle
  * \param openingModel
  */
@@ -742,6 +743,7 @@ void GraphicsView::setExtentRectangle(const QRectF rectangle, bool openingModel)
 void GraphicsView::setIsCreatingConnection(const bool enable)
 {
   mIsCreatingConnection = enable;
+  if (!enable) mBranchOccupiedConnectors.clear();
   mConnectionTargetRects.clear();
   setIsCreatingPrologue(enable);
 }
@@ -2652,6 +2654,7 @@ void GraphicsView::createTextShape(QPointF point)
     mpTextShapeAnnotation->replaceExtent(0, point);
     mpTextShapeAnnotation->replaceExtent(1, point);
   } else { // if we are already creating a text then finish creating it.
+    mpTextShapeAnnotation->updateExtent(1, point);
     finishDrawingTextShape();
   }
 }
@@ -2748,7 +2751,12 @@ void GraphicsView::finishDrawingTextShape()
   setIsCreatingTextShape(false);
   setOriginAdjustAndInitialize(mpTextShapeAnnotation);
   uncheckAllShapeDrawingActions();
-  checkEmitUpdateSelect(true, mpTextShapeAnnotation);
+  mpTextShapeAnnotation->setSelected(true);
+  checkEmitUpdateSelect(false, mpTextShapeAnnotation);
+  QPointer<TextAnnotation> text = mpTextShapeAnnotation;
+  QTimer::singleShot(0, this, [this, text]() {
+    if (text && text->scene() == scene() && text->isSelected()) CanvasTools::editText(this, text);
+  });
 }
 
 void GraphicsView::finishDrawingBitmapShape() {
@@ -3230,13 +3238,15 @@ QList<Element*> GraphicsView::getSelectedBlocks() const
 
 /*!
  * \brief GraphicsView::updateQuickBar
- * Shows the buttons above the selected blocks. They are hidden while something is dragged or drawn.
+ * Shows the buttons beside a selected wire or above the selected blocks and shapes.
  */
 void GraphicsView::updateQuickBar()
 {
   if (!mpQuickBar) {
     return;
   }
+  // A hover repaint can otherwise hide the pressed button before it receives the release.
+  if (QApplication::mouseButtons() != Qt::NoButton && mpQuickBar->underMouse()) return;
   const bool editable = mpModelWidget->getLibraryTreeItem()->isModelica() && !mpModelWidget->getLibraryTreeItem()->isSystemLibrary()
                         && !mpModelWidget->isElementMode() && !isVisualizationView();
   const QList<Element*> blocks = editable && QApplication::mouseButtons() == Qt::NoButton && !isCreatingConnection() && !isCreatingTransition()
@@ -3247,7 +3257,14 @@ void GraphicsView::updateQuickBar()
   }
   const auto shapes = CanvasTools::formatSelection(this, mpQuickBar, editable && QApplication::mouseButtons() == Qt::NoButton
                                                    && !isCreatingShape() && !isCreatingConnection() && !isCreatingTransition() && blocks.isEmpty());
-  for (auto shape : shapes) blocksRect |= mapFromScene(shape->sceneBoundingRect()).boundingRect();
+  LineAnnotation *pWire = nullptr;
+  for (auto shape : shapes) {
+    auto line = dynamic_cast<LineAnnotation*>(shape);
+    if (line && line->isConnection() && (!pWire || line == mpLastClickedConnection)) {
+      pWire = line;
+    }
+    blocksRect |= mapFromScene(shape->sceneBoundingRect()).boundingRect();
+  }
   if ((blocks.isEmpty() && shapes.isEmpty()) || !viewport()->rect().intersects(blocksRect)) {
     mpQuickBar->hide();
     return;
@@ -3255,6 +3272,9 @@ void GraphicsView::updateQuickBar()
   mpShowResultsAction->setEnabled(blocks.size() == 1 && MainWindow::instance()->getVariablesWidget()->hasVariables(
                                     mpModelWidget->getLibraryTreeItem()->getNameStructure()));
   const int margin = 12;
+  auto layout = static_cast<QBoxLayout*>(mpQuickBar->layout());
+  layout->setDirection(pWire ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+  layout->activate();
   mpQuickBar->adjustSize();
   const QSize barSize = mpQuickBar->size();
   const QPoint center = blocksRect.center();
@@ -3262,13 +3282,26 @@ void GraphicsView::updateQuickBar()
   const int rightEdge = viewportRect.right() - barSize.width();
   const int bottomEdge = viewportRect.bottom() - barSize.height();
   // the sides of the blocks, then the edges of the view for a diagram that is too dense or too small
-  const QList<QPoint> positions = {QPoint(center.x() - barSize.width() / 2, blocksRect.top() - margin - barSize.height()),
+  QList<QPoint> positions = {QPoint(center.x() - barSize.width() / 2, blocksRect.top() - margin - barSize.height()),
                                    QPoint(center.x() - barSize.width() / 2, blocksRect.bottom() + margin),
                                    QPoint(blocksRect.right() + margin, center.y() - barSize.height() / 2),
                                    QPoint(blocksRect.left() - margin - barSize.width(), center.y() - barSize.height() / 2),
                                    QPoint(viewportRect.center().x() - barSize.width() / 2, viewportRect.top()),
                                    QPoint(viewportRect.center().x() - barSize.width() / 2, bottomEdge),
                                    viewportRect.topLeft(), QPoint(rightEdge, viewportRect.top()), QPoint(viewportRect.left(), bottomEdge)};
+  QPainterPath wirePath;
+  if (pWire) {
+    const QPoint anchor = pWire == mpLastClickedConnection ? mapFromScene(mConnectionClickPosition)
+                                                          : mapFromScene(pWire->sceneBoundingRect().center());
+    wirePath = pWire->deviceTransform(viewportTransform()).map(pWire->shape());
+    const int right = anchor.x() + margin;
+    const int left = anchor.x() - barSize.width() - margin;
+    const int below = anchor.y() + margin;
+    const int above = anchor.y() - barSize.height() - margin;
+    const int y = qBound(viewportRect.top(), anchor.y() - barSize.height() / 2, qMax(viewportRect.top(), bottomEdge));
+    positions = {QPoint(right, y), QPoint(left, y), QPoint(right, below), QPoint(left, below),
+                 QPoint(right, above), QPoint(left, above)};
+  }
   // use the first one where the buttons cover the least of the blocks and the labels above and below them
   const int labelHeight = fontMetrics().height();
   int leastCovered = std::numeric_limits<int>::max();
@@ -3278,7 +3311,7 @@ void GraphicsView::updateQuickBar()
     if (!viewportRect.contains(barRect) || (mpZoomBar && mpZoomBar->geometry().intersects(barRect.translated(viewport()->pos())))) {
       continue;
     }
-    int covered = 0;
+    int covered = wirePath.intersects(barRect) ? barSize.width() * barSize.height() : 0;
     foreach (Element *pElement, mElementsList + mInheritedElementsList) {
       const QRect elementRect = mapFromScene(pElement->sceneBoundingRect()).boundingRect().adjusted(0, -labelHeight, 0, labelHeight);
       const QRect coveredRect = elementRect.intersected(barRect);
@@ -3287,6 +3320,7 @@ void GraphicsView::updateQuickBar()
     if (covered < leastCovered) {
       leastCovered = covered;
       position = sidePosition;
+      if (!covered) break;
     }
   }
   position.setX(qBound(viewportRect.left(), position.x(), qMax(viewportRect.left(), viewportRect.right() - barSize.width())));
@@ -3662,6 +3696,106 @@ Element* GraphicsView::getConnectorElement(ModelInstance::Connector *pConnector)
   return connectorElement;
 }
 
+static bool isBranchPort(Element *port)
+{
+  if (!port || !port->isConnector() || !port->getModelComponent() || !port->isCondition()
+      || port->isExpandableConnector() || port->isArray() || port->isConnectorSizing()) return false;
+  auto root = port->getRootParentElement();
+  return root && !root->isArray() && !root->isExpandableConnector();
+}
+
+static bool isSignalSource(Element *port)
+{
+  const QString direction = port->getModelComponent()->getDirection();
+  return direction == (port->isRoot() ? "input" : "output");
+}
+
+static void collectOccupiedConnectors(ModelInstance::Model *model, QSet<QString> &occupied)
+{
+  for (auto connection : model->getConnections()) {
+    if (auto start = connection->getStartConnector()) occupied.insert(start->getName());
+    if (auto end = connection->getEndConnector()) occupied.insert(end->getName());
+  }
+  for (auto element : model->getElements()) {
+    if (element->isExtend() && element->getModel()) collectOccupiedConnectors(element->getModel(), occupied);
+  }
+}
+
+void GraphicsView::startConnectionBranch()
+{
+  auto wire = mpLastClickedConnection.data();
+  if (!wire || !wire->isSelected() || !mConnectionsList.contains(wire) || scene()->selectedItems().size() != 1
+      || !isDiagramView() || !canInsertElements() || wire->isInheritedShape() || mpModelWidget->getLibraryTreeItem()->isReadOnly()) return;
+
+  auto hint = [this](const QString &message) {
+    QToolTip::showText(viewport()->mapToGlobal(mapFromScene(mConnectionClickPosition)), message, viewport());
+  };
+  Element *start = wire->getStartElement();
+  Element *end = wire->getEndElement();
+  if (!isBranchPort(start) || !isBranchPort(end) || getConnectorName(start) != wire->getStartElementName()
+      || getConnectorName(end) != wire->getEndElementName()) {
+    hint(tr("Choose a connection between two scalar connectors."));
+    return;
+  }
+  const bool directed = !start->getModelComponent()->getDirection().isEmpty() || !end->getModelComponent()->getDirection().isEmpty();
+  if (directed && isSignalSource(start) == isSignalSource(end)) {
+    hint(tr("This connection has no unique signal source."));
+    return;
+  }
+  // The new equation shares a real port. Only the line annotation follows the existing wire.
+  QVector<QPointF> points = wire->getPoints();
+  if (isSignalSource(end)) {
+    std::swap(start, end);
+    std::reverse(points.begin(), points.end());
+  }
+  const QPointF click = wire->mapFromScene(mConnectionClickPosition);
+  const QPointF snapped = wire->mapFromScene(snapPointToGrid(mConnectionClickPosition));
+  int segment = -1;
+  qreal distance = std::numeric_limits<qreal>::max();
+  QPointF tap;
+  for (int i = 1; i < points.size(); ++i) {
+    const auto a = points.at(i - 1);
+    const auto b = points.at(i);
+    if (a == b) continue;
+    if (wire->getSmooth() != StringHandler::SmoothNone || (a.x() != b.x() && a.y() != b.y())) {
+      hint(tr("Branching requires a wire with horizontal and vertical segments."));
+      return;
+    }
+    const QRectF rect = QRectF(a, b).normalized();
+    const QPointF candidate(qBound(rect.left(), snapped.x(), rect.right()), qBound(rect.top(), snapped.y(), rect.bottom()));
+    const qreal d = QLineF(candidate, click).length();
+    if (d < distance) {
+      segment = i;
+      distance = d;
+      tap = candidate;
+    }
+  }
+  if (segment < 0 || tap == points.at(segment - 1) || tap == points.at(segment)
+      || !wire->contains(click)) {
+    hint(tr("Click the middle of a wire segment, away from its bends and ends."));
+    return;
+  }
+  // Include connections without a Line annotation, which have no graphics item.
+  collectOccupiedConnectors(mpModelWidget->getModelInstance(), mBranchOccupiedConnectors);
+  mBranchOccupiedConnectors.insert(wire->getStartElementName());
+  mBranchOccupiedConnectors.insert(wire->getEndElementName());
+  scene()->clearSelection();
+  MainWindow::instance()->getConnectModeAction()->setChecked(true);
+  addConnection(start);
+  auto branch = mpConnectionLineAnnotation;
+  branch->clearPoints();
+  for (int i = 0; i < segment; ++i) branch->addPoint(wire->mapToScene(points.at(i)));
+  mConnectionClickPosition = wire->mapToScene(tap);
+  branch->addPoint(mConnectionClickPosition);
+  branch->removeRedundantPointsGeometriesAndCornerItems();
+  branch->addPoint(mConnectionClickPosition);
+  branch->addPoint(mConnectionClickPosition);
+  branch->setLineColor(wire->getLineColor());
+  branch->setLinePattern(wire->getLinePattern());
+  branch->setLineThickness(wire->getLineThickness());
+  setFocus(Qt::ActiveWindowFocusReason);
+}
+
 /*!
  * \brief GraphicsView::addConnection
  * Adds the connection to GraphicsView.
@@ -3695,7 +3829,12 @@ void GraphicsView::addConnection(Element *pElement, bool createConnector)
     }
     updateConnectionTargets(pElement);
   } else { // When clicking the end element
-    setIsCreatingConnection(false);
+    const bool branch = !mBranchOccupiedConnectors.isEmpty();
+    if (branch && !isConnectionTarget(mpConnectionLineAnnotation->getStartElement(), pElement)) {
+      QToolTip::showText(QCursor::pos(), tr("Choose a free, compatible scalar connector or press Esc to cancel."), viewport());
+      return;
+    }
+    if (!branch) setIsCreatingConnection(false);
     mpConnectionLineAnnotation->setEndElement(pElement);
     // update the last point to the center of element
     QPointF newPos;
@@ -3705,6 +3844,10 @@ void GraphicsView::addConnection(Element *pElement, bool createConnector)
       newPos = snapPointToGrid(pElement->mapToScene(pElement->boundingRect().center()));
     }
     mpConnectionLineAnnotation->updateEndPoint(newPos);
+    if (branch) {
+      setIsCreatingConnection(false);
+      mpConnectionLineAnnotation->removeRedundantPointsGeometriesAndCornerItems();
+    }
     // check if connection is valid
     Element *pStartElement = mpConnectionLineAnnotation->getStartElement();
     MainWindow *pMainWindow = MainWindow::instance();
@@ -3742,7 +3885,7 @@ void GraphicsView::addConnection(Element *pElement, bool createConnector)
             }
           }
         }
-        mpConnectionLineAnnotation->setLineThickness(0.25);
+        if (!branch) mpConnectionLineAnnotation->setLineThickness(0.25);
       }
       // check if any of starting or ending elements are array
       bool showConnectionArrayDialog = false;
@@ -3821,6 +3964,8 @@ void GraphicsView::removeCurrentConnection()
  */
 bool GraphicsView::isConnectionTarget(Element *pStartElement, Element *pEndElement)
 {
+  if (!mBranchOccupiedConnectors.isEmpty() && (!isBranchPort(pEndElement) || isSignalSource(pEndElement)
+      || mBranchOccupiedConnectors.contains(getConnectorName(pEndElement)))) return false;
   const bool startOutside = pStartElement->isRoot();
   const bool endOutside = pEndElement->isRoot();
   if (mpModelWidget->getLibraryTreeItem()->isSSP()) {
@@ -4053,6 +4198,14 @@ void GraphicsView::zoomBy(qreal factor, bool underMouse)
  */
 void GraphicsView::panBy(const QPoint &delta)
 {
+  const QPointF target = mapToScene(viewport()->rect().center() - delta);
+  QRectF area = sceneRect();
+  if (!area.contains(mapToScene(viewport()->rect().translated(-delta)).boundingRect())) {
+    area.moveCenter(target);
+    setSceneRect(area);
+    centerOn(target);
+    return;
+  }
   horizontalScrollBar()->setValue(horizontalScrollBar()->value() + (isRightToLeft() ? delta.x() : -delta.x()));
   verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
 }
@@ -5554,6 +5707,11 @@ void GraphicsView::drawForeground(QPainter *painter, const QRectF &rect)
   }
   // connectors where the connection can end
   if (isCreatingConnection()) {
+    if (!mBranchOccupiedConnectors.isEmpty()) {
+      painter->setPen(QPen(Style::accentColor(), 2));
+      painter->setBrush(Style::accentColor());
+      painter->drawEllipse(mapFromScene(mConnectionClickPosition), 4, 4);
+    }
     foreach (const QRectF &targetRect, mConnectionTargetRects) {
       if (rect.intersects(targetRect)) {
         drawConnectorHighlight(painter, targetRect, false);
@@ -5834,7 +5992,14 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   }
   // if left button presses and we are creating a connector
   if (isCreatingConnection()) {
-    if (mpModelWidget->getLibraryTreeItem()->isSSP()) {
+    if (!mBranchOccupiedConnectors.isEmpty()) {
+      if (auto target = connectorElementAtPosition(event->pos())) {
+        addConnection(target);
+        return;
+      }
+      mpConnectionLineAnnotation->updateEndPoint(snappedPoint);
+      mpConnectionLineAnnotation->addPoint(snappedPoint);
+    } else if (mpModelWidget->getLibraryTreeItem()->isSSP()) {
       mpConnectionLineAnnotation->addPoint(roundPoint(scenePos));
     } else {
       mpConnectionLineAnnotation->addPoint(snappedPoint);
@@ -5874,6 +6039,12 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   } else {
     // this flag is just used to have separate identity for if statement in mouse release event of graphicsview
     setIsMovingComponentsAndShapes(true);
+    if (auto line = dynamic_cast<LineAnnotation*>(itemAt(event->pos()))) {
+      if (line->isConnection() && (!line->isSelected() || !event->modifiers().testFlag(Qt::ControlModifier))) {
+        mpLastClickedConnection = line;
+        mConnectionClickPosition = scenePos;
+      }
+    }
     // save the position of all components
     foreach (Element *pElement, mElementsList) {
       pElement->setOldPosition(pElement->pos());
@@ -5900,6 +6071,10 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
   if (Element *pComponent = connectorElementAtPosition(event->pos())) {
     if (!isCreatingConnection() && !event->modifiers().testFlag(Qt::ControlModifier) && !eventConsumed) {
       mpClickedComponent = pComponent;
+      if (pComponent->getParentElement() && mpModelWidget->getLibraryTreeItem()->isModelica()) {
+        addConnection(pComponent);
+        eventConsumed = true;
+      }
     } else if (isCreatingConnection()) {
       addConnection(pComponent);  // end the connection
       eventConsumed = true; // consume the event so that connection line or end component will not become selected
@@ -5948,7 +6123,9 @@ void GraphicsView::mouseMoveEvent(QMouseEvent *event)
   Element *pHoveredElement = nullptr;
   if (!mIsSpacePressed) {
     pHoveredElement = connectorElementAtPosition(event->pos());
-    if (!pHoveredElement) {
+    if (!mBranchOccupiedConnectors.isEmpty() && pHoveredElement) {
+      if (!isConnectionTarget(mpConnectionLineAnnotation->getStartElement(), pHoveredElement)) pHoveredElement = nullptr;
+    } else if (!pHoveredElement) {
       pHoveredElement = stateElementAtPosition(event->pos());
     }
   }
@@ -6138,7 +6315,7 @@ void GraphicsView::mouseDoubleClickEvent(QMouseEvent *event)
   }
   const bool removeLastAddedPoint = true;
   // if double clicking on an empty space, show a searchable quick insert menu.
-  if (!isCreatingShape() && !itemAt(event->pos()) && canInsertElements()) {
+  if (!isCreatingShape() && !isCreatingConnection() && !isCreatingTransition() && !itemAt(event->pos()) && canInsertElements()) {
     showQuickInsert(event->pos());
     return;
   }
@@ -6457,8 +6634,10 @@ void GraphicsView::contextMenuEvent(QContextMenuEvent *event)
   if (isCreatingConnection()) {
     if (mpModelWidget->getLibraryTreeItem()->isModelica()) {
       QMenu menu(MainWindow::instance());
-      menu.addAction(mpCreateConnectorAction);
-      menu.addSeparator();
+      if (mBranchOccupiedConnectors.isEmpty()) {
+        menu.addAction(mpCreateConnectorAction);
+        menu.addSeparator();
+      }
       menu.addAction(mpCancelConnectionAction);
       execContextMenu(menu, event->globalPos());
     }

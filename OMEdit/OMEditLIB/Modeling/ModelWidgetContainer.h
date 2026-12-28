@@ -57,6 +57,7 @@
 #include <QOpenGLContext>
 #include <QGraphicsView>
 #include <QGraphicsScene>
+#include <QSet>
 #include <QStatusBar>
 #include <QListWidget>
 #include <QMdiArea>
@@ -189,6 +190,9 @@ private:
   bool mIsSpacePressed = false;
   QPointer<Element> mpHoveredElement;
   QPointer<LineAnnotation> mpHoveredConnection;
+  QPointer<LineAnnotation> mpLastClickedConnection;
+  QPointF mConnectionClickPosition;
+  QSet<QString> mBranchOccupiedConnectors;
   // scene rectangles of the connectors that can end the connection being created
   QVector<QRectF> mConnectionTargetRects;
 public:
@@ -475,6 +479,7 @@ signals:
   void updateDynamicSelect(double time);
   void resetDynamicSelect();
 public slots:
+  void startConnectionBranch();
   void addConnection(Element *pComponent, bool createConnector = false);
   void removeCurrentConnection();
   void deleteConnection(LineAnnotation *pConnectionLineAnnotation);

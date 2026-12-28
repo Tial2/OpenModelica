@@ -177,11 +177,7 @@ LineAnnotation::LineAnnotation(LineAnnotation::LineType lineType, Element *pStar
      * Dymola is doing it the way explained above. The Modelica specification doesn't say anything about it.
      */
     if (mpGraphicsView->getModelWidget()->getLibraryTreeItem()->isModelica()) {
-      if (pStartElement->getShapesList().size() > 0) {
-        mLineColor = pStartElement->getShapesList().at(0)->getLineColor();
-      } else {
-        mLineColor = findLineColorForConnection(pStartElement);
-      }
+      mLineColor = findLineColorForConnection(pStartElement);
     }
     mpTextAnnotation = 0;
   } else if (mLineType == LineAnnotation::TransitionType) {
@@ -682,6 +678,21 @@ QPainterPath LineAnnotation::shape() const
   return addPathStroker(path);
 }
 
+// Two paths that turn together still have only two directions at the bend.
+static bool sharesBend(const PointArrayAnnotation &a, int i, const PointArrayAnnotation &b, int j, const QPointF &point)
+{
+  if (a.at(i) != point) ++i;
+  if (b.at(j) != point) ++j;
+  if (i == 0 || j == 0 || i + 1 >= a.size() || j + 1 >= b.size() || a.at(i) != point || b.at(j) != point) return false;
+  auto sameDirection = [&point](const QPointF &first, const QPointF &second) {
+    const QPointF u = first - point;
+    const QPointF v = second - point;
+    return QPointF::dotProduct(u, v) > 0 && qFuzzyIsNull(u.x() * v.y() - u.y() * v.x());
+  };
+  return (sameDirection(a.at(i - 1), b.at(j - 1)) && sameDirection(a.at(i + 1), b.at(j + 1)))
+      || (sameDirection(a.at(i - 1), b.at(j + 1)) && sameDirection(a.at(i + 1), b.at(j - 1)));
+}
+
 void LineAnnotation::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
   Q_UNUSED(option);
@@ -737,7 +748,8 @@ void LineAnnotation::paint(QPainter *painter, const QStyleOptionGraphicsItem *op
                       && intersectionPoint != firstPoint1
                       && intersectionPoint != lastPoint1
                       && intersectionPoint != firstPoint2
-                      && intersectionPoint != lastPoint2) {
+                      && intersectionPoint != lastPoint2
+                      && !sharesBend(mPoints, i, points, j, intersectionPoint)) {
                     // draw the intersection point node with 50% increased width
                     qreal radii = qCeil(painter->pen().widthF() * 1.5);
                     if (isStyled()) {
@@ -1410,6 +1422,10 @@ void LineAnnotation::updateToolTip()
  */
 QColor LineAnnotation::findLineColorForConnection(Element *pComponent)
 {
+  if (!pComponent) return Qt::black;
+  if (!pComponent->getShapesList().isEmpty()) {
+    return pComponent->getShapesList().first()->getLineColor();
+  }
   QColor lineColor(0, 0, 0);
   foreach (Element *pInheritedComponent, pComponent->getInheritedElementsList()) {
     if (pInheritedComponent->getShapesList().size() > 0) {

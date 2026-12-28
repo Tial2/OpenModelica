@@ -40,6 +40,7 @@
 #include "MainWindow.h"
 #include "Plotting/PlotWindowContainer.h"
 #include "Modeling/ModelWidgetContainer.h"
+#include "Modeling/FluidMedia.h"
 #include "Modeling/WelcomePageWidget.h"
 #include "Options/OptionsDialog.h"
 #include "Modeling/MessagesWidget.h"
@@ -730,6 +731,10 @@ void MainWindow::setUpMainWindow(threadData_t *threadData)
     }
     mpMessagesTabWidget->tabBar()->setTabButton(i, closeSide, 0);
   }
+  // QTabWidget otherwise reserves space for the largest simulation progress panel even when hidden.
+  connect(mpMessagesTabWidget, &QTabWidget::currentChanged, this, [this, fixedTabs = mpMessagesTabWidget->count()](int index) {
+    mpMessagesTabWidget->setMaximumHeight(index < fixedTabs ? mpMessagesTabWidget->tabBar()->sizeHint().height() : QWIDGETSIZE_MAX);
+  });
   // since createMessageTab() changes the index so switch it back to 0.
   mpMessagesTabWidget->setCurrentIndex(0);
   mpMessagesTabWidget->setVisible(!mpMessagesDockWidget->isVisible());
@@ -1717,7 +1722,8 @@ void MainWindow::checkAllModels(LibraryTreeItem *pLibraryTreeItem)
   QString checkAllModelsResult = mpOMCProxy->checkAllModelsRecursive(pLibraryTreeItem->getNameStructure());
   const auto summary = QRegularExpression(R"(^Number of classes checked / failed: (\d+)/(\d+)$)").match(checkAllModelsResult);
   if (summary.hasMatch()) {
-    checkAllModelsResult = tr("Checked %1 classes. Failed %2.").arg(summary.captured(1), summary.captured(2));
+    checkAllModelsResult = summary.captured(1) == "1" ? tr("Checked 1 class.") : tr("Checked %1 classes.").arg(summary.captured(1));
+    checkAllModelsResult += summary.captured(2) == "0" ? tr(" All checks passed.") : tr(" %1 failed.").arg(summary.captured(2));
   }
   if (!checkAllModelsResult.isEmpty()) {
     MessagesWidget::instance()->addGUIMessage(MessageItem(MessageItem::Modelica, checkAllModelsResult, Helper::scriptingKind, Helper::notificationLevel));
@@ -3692,17 +3698,8 @@ void MainWindow::exportModelToOMNotebook()
  */
 bool MainWindow::openInstallLibraryDialog()
 {
-  updateLibraryIndex(false);
-  bool returnValue = false;
-  QString indexFilePath = getLibraryIndexFilePath();
-  if (QFile::exists(indexFilePath)) {
-    InstallLibraryDialog *pInstallLibraryDialog = new InstallLibraryDialog;
-    returnValue = pInstallLibraryDialog->exec();
-  } else {
-    MessagesWidget::instance()->addGUIMessage(MessageItem(MessageItem::Modelica, GUIMessages::getMessage(GUIMessages::LIBRARY_INDEX_FILE_NOT_FOUND).arg(indexFilePath),
-                                                          Helper::scriptingKind, Helper::errorLevel));
-  }
-  return returnValue;
+  InstallLibraryDialog dialog(this);
+  return dialog.exec() == QDialog::Accepted;
 }
 
 /*!
@@ -3784,14 +3781,14 @@ void MainWindow::updateLibraryIndex()
  */
 void MainWindow::updateLibraryIndex(bool forceUpdate)
 {
-  static int init = 0;
-  if (forceUpdate || !init) {
-    init = 1;
+  static bool updated = false;
+  if (forceUpdate || !updated) {
     // show the progressbar and set the message in status bar
     mpStatusBar->showMessage(tr("Updating library index"));
     mpProgressBar->setRange(0, 0);
     showProgressBar();
-    if (!MainWindow::instance()->getOMCProxy()->updatePackageIndex()) {
+    updated = getOMCProxy()->updatePackageIndex();
+    if (!updated) {
       MessagesWidget::instance()->addGUIMessage(MessageItem(MessageItem::Modelica, tr("Failed to update the library index. This could be because of bad internet connection."),
                                                             Helper::scriptingKind, Helper::errorLevel));
     }
@@ -5659,6 +5656,14 @@ void MainWindow::createMenus()
   pSimulationMenu->addSeparator();
   pSimulationMenu->addAction(mpCheckModelAction);
   pSimulationMenu->addAction(mpCheckAllModelsAction);
+  auto propagateMedia = pSimulationMenu->addAction(tr("Propagate Fluid Media…"));
+  propagateMedia->setObjectName("PropagateFluidMedia");
+  connect(pSimulationMenu, &QMenu::aboutToShow, this, [this, propagateMedia]() {
+    propagateMedia->setEnabled(FluidMedia::canEdit(mpModelWidgetContainer->getCurrentModelWidget()));
+  });
+  connect(propagateMedia, &QAction::triggered, this, [this]() {
+    FluidMedia::propagate(mpModelWidgetContainer->getCurrentModelWidget());
+  });
   pSimulationMenu->addAction(mpInstantiateModelAction);
   pSimulationMenu->addSeparator();
   pSimulationMenu->addAction(mpArchivedSimulationsAction);
@@ -6434,6 +6439,9 @@ MessageTab *MainWindow::createMessageTab(const QString &name, bool fixedTab)
 {
   MessageTab *pMessageTab = new MessageTab(name, fixedTab);
   int index = mpMessagesTabWidget->addTab(pMessageTab, name);
+  if (fixedTab) {
+    mpMessagesTabWidget->setTabToolTip(index, tr("Click to open message browser."));
+  }
   pMessageTab->setIndex(index);
   mpMessagesTabWidget->setCurrentIndex(index);
   connect(pMessageTab, &MessageTab::clicked, mpMessagesTabWidget, &QTabWidget::tabBarClicked);
@@ -6673,15 +6681,16 @@ void AboutOMEditDialog::crashTest()
  * \param fixedTab
  */
 MessageTab::MessageTab(const QString &name, bool fixedTab)
- : QWidget()
+ : QWidget(), mpProgressLabel(nullptr), mpProgressBar(nullptr)
 {
   mName = name;
+  if (fixedTab) {
+    setFixedHeight(0);
+    return;
+  }
   mpProgressLabel = new Label;
   mpProgressLabel->setElideMode(Qt::ElideMiddle);
   mpProgressLabel->installEventFilter(this);
-  if (fixedTab) {
-    mpProgressLabel->setText(tr("Click to open message browser."));
-  }
   mpProgressBar = new QProgressBar;
   mpProgressBar->setAlignment(Qt::AlignHCenter);
   mpProgressBar->installEventFilter(this);
@@ -6689,9 +6698,7 @@ MessageTab::MessageTab(const QString &name, bool fixedTab)
   QHBoxLayout *pMainLayout = new QHBoxLayout;
   pMainLayout->setContentsMargins(5, 5, 5, 5);
   pMainLayout->addWidget(mpProgressLabel);
-  if (!fixedTab) {
-    pMainLayout->addWidget(mpProgressBar);
-  }
+  pMainLayout->addWidget(mpProgressBar);
   setLayout(pMainLayout);
 }
 
@@ -6711,7 +6718,7 @@ void MessageTab::markTabChanged()
  */
 void MessageTab::updateText(const QString &text)
 {
-  mpProgressLabel->setText(text);
+  if (mpProgressLabel) mpProgressLabel->setText(text);
 }
 
 /*!
@@ -6721,6 +6728,7 @@ void MessageTab::updateText(const QString &text)
  */
 void MessageTab::updateProgress(QProgressBar *pProgressBar)
 {
+  if (!mpProgressBar) return;
   mpProgressBar->setRange(pProgressBar->minimum(), pProgressBar->maximum());
   mpProgressBar->setValue(pProgressBar->value());
   mpProgressBar->setTextVisible(pProgressBar->isTextVisible());

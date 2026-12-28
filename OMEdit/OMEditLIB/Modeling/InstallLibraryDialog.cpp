@@ -46,6 +46,8 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QListWidget>
+#include <QLineEdit>
+#include <QTimer>
 #if defined(__EMSCRIPTEN__)
 #include "OMEditGUI/wasm/WasmLocalFiles.h"
 #else
@@ -58,12 +60,11 @@
  * \brief InstallLibraryDialog::InstallLibraryDialog
  * \param parent
  */
-InstallLibraryDialog::InstallLibraryDialog(QDialog *parent)
+InstallLibraryDialog::InstallLibraryDialog(QWidget *parent)
   : QDialog(parent)
 {
-  setAttribute(Qt::WA_DeleteOnClose);
   setWindowTitle(QString("%1 - %2").arg(Helper::applicationName, Helper::installLibrary));
-  setMinimumWidth(400);
+  setMinimumWidth(480);
   Label *pHeadingLabel = Utilities::getHeadingLabel(Helper::installLibrary);
   pHeadingLabel->setElideMode(Qt::ElideMiddle);
   Label *pPackageManagerText = new Label(tr("The library will be installed using the <u><a href=\"https://openmodelica.org/doc/OpenModelicaUsersGuide/%1/packagemanager.html#the-package-manager\">package manager</a></u>.").arg(Helper::OpenModelicaUsersGuideVersion));
@@ -90,31 +91,24 @@ InstallLibraryDialog::InstallLibraryDialog(QDialog *parent)
   pSupportLevelsGridLayout->addWidget(mpObsoleteCheckBox, 1, 1);
   pSupportLevelsGridLayout->addWidget(mpNoSupportCheckBox, 2, 0, 1, 2);
   pSupportLevelsGroupBox->setLayout(pSupportLevelsGridLayout);
-  // name combobox
-  mpNameComboBox = new QComboBox;
-  connect(mpNameComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &InstallLibraryDialog::libraryIndexChanged);
+  mpSearchBox = new QLineEdit;
+  mpSearchBox->setPlaceholderText(tr("Search libraries"));
+  mpSearchBox->setClearButtonEnabled(true);
+  connect(mpSearchBox, &QLineEdit::textChanged, this, &InstallLibraryDialog::filterChanged);
+  auto pRefresh = new QPushButton(tr("Refresh index"));
+  pRefresh->setAutoDefault(false);
+  connect(pRefresh, &QPushButton::clicked, this, [this]() { loadLibraries(true); });
+  mpLibrariesList = new QListWidget;
+  mpLibrariesList->setAccessibleName(tr("Libraries"));
+  mpLibrariesList->setUniformItemSizes(true);
+  connect(mpLibrariesList, &QListWidget::currentTextChanged, this, &InstallLibraryDialog::libraryChanged);
   // source label
   mpSourceLabel = new Label;
   mpSourceLabel->setOpenExternalLinks(true);
   mpSourceLabel->setTextInteractionFlags(Qt::TextBrowserInteraction);
   // version combobox
   mpVersionComboBox = new QComboBox;
-  // fetch libraries
-  QString indexFilePath = MainWindow::instance()->getLibraryIndexFilePath();
-  if (QFile::exists(indexFilePath)) {
-    if (mIndexJsonDocument.parse(indexFilePath)) {
-      QVariantMap result = mIndexJsonDocument.result.toMap();
-      mLibrariesMap = result["libs"].toMap();
-      for (QVariantMap::const_iterator librariesIterator = mLibrariesMap.begin(); librariesIterator != mLibrariesMap.end(); ++librariesIterator) {
-        const QString library = librariesIterator.key();
-        QStringList versions = MainWindow::instance()->getOMCProxy()->getAvailablePackageVersions(library, "");
-        mLibrariesAndVersionsMap.insert(library, versions);
-      }
-    }
-  } else {
-    QMessageBox::critical(this, QString("%1 - %2").arg(Helper::applicationName, Helper::error),
-                          GUIMessages::getMessage(GUIMessages::LIBRARY_INDEX_FILE_NOT_FOUND).arg(indexFilePath), QMessageBox::Ok);
-  }
+  mpVersionComboBox->setEnabled(false);
   // exact match checkbox
   mpExactMatchCheckBox = new QCheckBox(tr("Exact Match (Install only the specified version of dependencies)"));
   mpExactMatchCheckBox->setChecked(true);
@@ -122,8 +116,9 @@ InstallLibraryDialog::InstallLibraryDialog(QDialog *parent)
   mpProgressLabel = new Label(tr("<b>Installing library. Please wait.</b>"));
   mpProgressLabel->hide();
   // buttons
-  mpOkButton = new QPushButton(Helper::ok);
-  mpOkButton->setAutoDefault(true);
+  mpOkButton = new QPushButton(tr("Install"));
+  mpOkButton->setAutoDefault(false);
+  mpOkButton->setEnabled(false);
   connect(mpOkButton, &QPushButton::clicked, this, &InstallLibraryDialog::installLibrary);
   mpCancelButton = new QPushButton(Helper::cancel);
   mpCancelButton->setAutoDefault(false);
@@ -133,7 +128,8 @@ InstallLibraryDialog::InstallLibraryDialog(QDialog *parent)
   mpButtonBox->addButton(mpOkButton, QDialogButtonBox::ActionRole);
   mpButtonBox->addButton(mpCancelButton, QDialogButtonBox::ActionRole);
 
-  filterChanged(true);
+  mpSourceLabel->setText(tr("Loading library index…"));
+  QTimer::singleShot(0, this, [this]() { loadLibraries(false); });
   // layout
   QGridLayout *pMainGridLayout = new QGridLayout;
   int row = 0;
@@ -142,8 +138,12 @@ InstallLibraryDialog::InstallLibraryDialog(QDialog *parent)
   pMainGridLayout->addWidget(Utilities::getHeadingLine(), row++, 0, 1, 2);
   pMainGridLayout->addWidget(pPackageManagerText, row++, 0, 1, 2);
   pMainGridLayout->addWidget(pSupportLevelsGroupBox, row++, 0, 1, 2);
-  pMainGridLayout->addWidget(new Label(Helper::name), row, 0);
-  pMainGridLayout->addWidget(mpNameComboBox, row++, 1);
+  auto pSearchLayout = new QHBoxLayout;
+  pSearchLayout->addWidget(mpSearchBox);
+  pSearchLayout->addWidget(pRefresh);
+  pMainGridLayout->addLayout(pSearchLayout, row++, 0, 1, 2);
+  pMainGridLayout->setRowStretch(row, 1);
+  pMainGridLayout->addWidget(mpLibrariesList, row++, 0, 1, 2);
   pMainGridLayout->addWidget(new Label(Helper::versionLabel), row, 0);
   pMainGridLayout->addWidget(mpVersionComboBox, row++, 1);
   pMainGridLayout->addWidget(mpSourceLabel, row++, 0, 1, 2);
@@ -151,94 +151,83 @@ InstallLibraryDialog::InstallLibraryDialog(QDialog *parent)
   pMainGridLayout->addWidget(mpProgressLabel, row, 0);
   pMainGridLayout->addWidget(mpButtonBox, row++, 1, Qt::AlignRight);
   setLayout(pMainGridLayout);
+  mpSearchBox->setFocus();
 }
 
-/*!
- * \brief InstallLibraryDialog::filterChanged
- * Updates the version combobox when any filter changes.
- * \param checked
- */
-void InstallLibraryDialog::filterChanged(bool checked)
+void InstallLibraryDialog::loadLibraries(bool refresh)
 {
-  Q_UNUSED(checked);
+  MainWindow *pMainWindow = MainWindow::instance();
+  pMainWindow->updateLibraryIndex(refresh);
+  const QString path = pMainWindow->getLibraryIndexFilePath();
+  JsonDocument index;
+  mLibrariesMap.clear();
+  if (QFile::exists(path) && index.parse(path)) {
+    mLibrariesMap = index.result.toMap().value("libs").toMap();
+  }
+  filterChanged();
+}
 
-  mpNameComboBox->clear();
+void InstallLibraryDialog::filterChanged()
+{
+  QStringList support;
+  if (mpFullSupportCheckBox->isChecked()) support << "fullSupport";
+  if (mpSupportCheckBox->isChecked()) support << "support";
+  if (mpExperimentalCheckBox->isChecked()) support << "experimental";
+  if (mpObsoleteCheckBox->isChecked()) support << "obsolete";
+  if (mpNoSupportCheckBox->isChecked()) support << "noSupport";
+
+  const QString search = mpSearchBox->text().trimmed();
+  const QString selected = mpLibrariesList->currentItem() ? mpLibrariesList->currentItem()->text() : QString();
+  const QSignalBlocker blocker(mpLibrariesList);
+  mpLibrariesList->clear();
   mFilteredLibrariesMap.clear();
-
-  for (QVariantMap::const_iterator librariesIterator = mLibrariesMap.begin(); librariesIterator != mLibrariesMap.end(); ++librariesIterator) {
-    const QString library = librariesIterator.key();
-
-    QVariantMap libraryMap = mLibrariesMap[library].toMap();
-    QVariantMap libraryVersionsMap = libraryMap["versions"].toMap();
-    QStringList versions = mLibrariesAndVersionsMap[library];
-    QStringList filteredVersions = versions;
-    QStringList supportList;
-    QStringList providesList;
-
-    if (mpFullSupportCheckBox->isChecked()) {
-      supportList.append("fullSupport");
-    }
-    if (mpSupportCheckBox->isChecked()) {
-      supportList.append("support");
-    }
-    if (mpExperimentalCheckBox->isChecked()) {
-      supportList.append("experimental");
-    }
-    if (mpObsoleteCheckBox->isChecked()) {
-      supportList.append("obsolete");
-    }
-    if (mpNoSupportCheckBox->isChecked()) {
-      supportList.append("noSupport");
-    }
-
-    foreach (QString version, versions) {
-      QVariantMap libraryVersionMap = libraryVersionsMap[version].toMap();
-      QList<QVariant> provides = libraryVersionMap["provides"].toList();
-      foreach (QVariant provide, provides) {
-        providesList.append(provide.toString());
-      }
-      // support filter
-      QString support = libraryVersionMap["support"].toString();
-      if (!supportList.isEmpty() && !supportList.contains(support)) {
-        filteredVersions.removeOne(version);
+  int row = 0;
+  for (auto it = mLibrariesMap.cbegin(); it != mLibrariesMap.cend(); ++it) {
+    if (!it.key().contains(search, Qt::CaseInsensitive)) continue;
+    const auto library = it.value().toMap();
+    const auto versions = library.value("versions").toMap();
+    FilteredLibrary filtered;
+    for (auto version = versions.cbegin(); version != versions.cend(); ++version) {
+      if (support.isEmpty() || support.contains(version.value().toMap().value("support").toString())) {
+        filtered.versions.append(version.key());
       }
     }
-
-    filteredVersions.removeDuplicates();
-
-    if (!filteredVersions.isEmpty()) {
-      mpNameComboBox->addItem(library);
-      FilteredLibrary filteredLibrary;
-      filteredLibrary.source = libraryMap["git"].toString();
-      filteredLibrary.versions = filteredVersions;
-      mFilteredLibrariesMap.insert(library, filteredLibrary);
+    if (!filtered.versions.isEmpty()) {
+      if (it.key() == selected) row = mpLibrariesList->count();
+      filtered.source = library.value("git").toString();
+      mFilteredLibrariesMap.insert(it.key(), filtered);
+      mpLibrariesList->addItem(it.key());
     }
   }
-
-  libraryIndexChanged(mpNameComboBox->currentIndex());
+  mpLibrariesList->setCurrentRow(row);
+  libraryChanged(mpLibrariesList->currentItem() ? mpLibrariesList->currentItem()->text() : QString());
 }
 
-/*!
- * \brief InstallLibraryDialog::libraryIndexChanged
- * Fills the version combobox when the library is changed.
- * \param index
- */
-void InstallLibraryDialog::libraryIndexChanged(int index)
+void InstallLibraryDialog::libraryChanged(const QString &library)
 {
-  const QString text = mpNameComboBox->itemText(index);
-  mpSourceLabel->clear();
+  const QString previous = mpVersionComboBox->property("library").toString() == library
+      ? mpVersionComboBox->currentData().toString() : QString();
+  mpVersionComboBox->setProperty("library", library);
   mpVersionComboBox->clear();
-
-  if (text.isEmpty()) {
-    mpOkButton->setEnabled(false);
+  if (library.isEmpty()) {
+    mpSourceLabel->setText(mLibrariesMap.isEmpty() ? tr("Could not read the library index. Select Refresh index to try again.")
+                                                  : tr("No libraries match your search and support filters."));
   } else {
-    FilteredLibrary filteredLibrary = mFilteredLibrariesMap[text];
-    mpSourceLabel->setText(QString("<a href=\"%1\">%1</a>").arg(filteredLibrary.source));
-    foreach (QString version, filteredLibrary.versions) {
-      mpVersionComboBox->addItem(StringHandler::convertSemVertoReadableString(version), version);
+    const auto filtered = mFilteredLibrariesMap.value(library);
+    const auto versions = MainWindow::instance()->getOMCProxy()->getAvailablePackageVersions(library, "");
+    for (const auto &version : versions) {
+      if (filtered.versions.contains(version)) {
+        mpVersionComboBox->addItem(StringHandler::convertSemVertoReadableString(version), version);
+      }
     }
-    mpOkButton->setEnabled(true);
+    const int index = mpVersionComboBox->findData(previous);
+    if (index >= 0) mpVersionComboBox->setCurrentIndex(index);
+    const QString source = filtered.source.toHtmlEscaped();
+    mpSourceLabel->setText(mpVersionComboBox->count() ? QString("<a href=\"%1\">%1</a>").arg(source)
+                                                      : tr("No available versions. Refresh the index or change support filters."));
   }
+  mpVersionComboBox->setEnabled(mpVersionComboBox->count() > 0);
+  mpOkButton->setEnabled(mpVersionComboBox->count() > 0);
 }
 
 /*!
@@ -247,11 +236,12 @@ void InstallLibraryDialog::libraryIndexChanged(int index)
  */
 void InstallLibraryDialog::installLibrary()
 {
+  if (!mpLibrariesList->currentItem() || mpVersionComboBox->currentIndex() < 0) return;
   mpProgressLabel->show();
   mpOkButton->setEnabled(false);
-  repaint(); // repaint the dialog so progresslabel is updated.
-  QString library = mpNameComboBox->currentText();
-  QString version = mpVersionComboBox->itemData(mpVersionComboBox->currentIndex()).toString();
+  repaint();
+  const QString library = mpLibrariesList->currentItem()->text();
+  const QString version = mpVersionComboBox->currentData().toString();
   bool exactMatch = mpExactMatchCheckBox->isChecked();
 
   if (MainWindow::instance()->getOMCProxy()->installPackage(library, version, exactMatch)) {

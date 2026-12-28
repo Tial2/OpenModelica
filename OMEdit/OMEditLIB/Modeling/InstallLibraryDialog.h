@@ -56,18 +56,18 @@ class InstallLibraryDialog : public QDialog
 {
   Q_OBJECT
 public:
-  explicit InstallLibraryDialog(QDialog *parent = nullptr);
+  explicit InstallLibraryDialog(QWidget *parent = nullptr);
 private:
-  JsonDocument mIndexJsonDocument;
+  void loadLibraries(bool refresh);
   QVariantMap mLibrariesMap;
-  QMap<QString, QStringList> mLibrariesAndVersionsMap;
   QMap<QString, FilteredLibrary> mFilteredLibrariesMap;
   QCheckBox *mpFullSupportCheckBox;
   QCheckBox *mpSupportCheckBox;
   QCheckBox *mpExperimentalCheckBox;
   QCheckBox *mpObsoleteCheckBox;
   QCheckBox *mpNoSupportCheckBox;
-  QComboBox *mpNameComboBox;
+  QLineEdit *mpSearchBox;
+  QListWidget *mpLibrariesList;
   QComboBox *mpVersionComboBox;
   Label *mpSourceLabel;
   QCheckBox *mpExactMatchCheckBox;
@@ -76,8 +76,8 @@ private:
   QPushButton *mpCancelButton;
   QDialogButtonBox *mpButtonBox;
 private slots:
-  void filterChanged(bool checked);
-  void libraryIndexChanged(int index);
+  void filterChanged();
+  void libraryChanged(const QString &library);
   void installLibrary();
 };
 

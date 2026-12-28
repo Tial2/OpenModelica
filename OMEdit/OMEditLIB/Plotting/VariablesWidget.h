@@ -72,6 +72,7 @@ public:
   QString getPlotVariable();
   QString getVariableName() {return mVariableName;}
   bool isString() const;
+  bool isReal() const {return mType == QLatin1String("Real");}
   bool isValueChanged() {return mValueChanged;}
   QString getUnit() {return mUnit;}
   QString getDisplayUnit() {return mDisplayUnit;}
@@ -276,10 +277,14 @@ public:
   void showElementVariables(const QString &className, const QString &elementName);
   void variablesUpdated();
   void updateVariablesTreeHelper(QMdiSubWindow *pSubWindow);
-  void readChangedVariables(VariablesTreeItem *pVariablesTreeItem, const QString &outputFileName, QMap<QString, QString> *variables);
+  void readChangedVariables(VariablesTreeItem *pVariablesTreeItem, QMap<QString, QString> *variables);
   void reSimulate(bool showSetup);
   void reSimulate(SimulationOptions simulationOptions, VariablesTreeItem *pVariablesTreeItem, bool showSetup);
   void writeOverrideFile(VariablesTreeItem *pVariablesTreeItem, SimulationOptions *pSimulationOptions);
+#if QT_CONFIG(process)
+  void showParameterSweep(OMPlot::PlotWindow *pPlotWindow);
+#endif
+  QMap<QString, QString> simulationOverrides(VariablesTreeItem *pRoot, QStringList *pFlags);
   void initializeVisualization();
   void updateVisualization();
   void updatePlotWindows();

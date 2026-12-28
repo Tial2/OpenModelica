@@ -113,7 +113,7 @@ public:
   bool isInitialState() const {return mLineType == LineAnnotation::InitialStateType;}
   bool isLineShape() const {return mLineType == LineAnnotation::ShapeType;}
   void setStartElement(Element *pStartElement) {mpStartElement = pStartElement;}
-  Element* getStartElement() {return mpStartElement;}
+  Element* getStartElement() const {return mpStartElement;}
   void setStartElementName(QString name) {mStartElementName = name;}
   QString getStartElementName() {return mStartElementName;}
   void setEndElement(Element *pEndElement) {mpEndElement = pEndElement;}

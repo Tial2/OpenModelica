@@ -1774,7 +1774,7 @@ void OMCProxy::loadUserLibraries()
     foreach (QString lib, libraries) {
       QString encoding = pSettings->value("userlibraries/" + lib).toString();
       QString fileName = QUrl::fromPercentEncoding(QByteArray(lib.toUtf8().constData()));
-      MainWindow::instance()->getLibraryWidget()->openFile(fileName, encoding);
+      MainWindow::instance()->getLibraryWidget()->openFile(fileName, encoding, true, false, false, true);
     }
   }
 }

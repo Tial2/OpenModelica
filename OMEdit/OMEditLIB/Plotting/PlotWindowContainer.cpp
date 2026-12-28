@@ -58,6 +58,7 @@
 #include <QMenu>
 #include <QMap>
 #include <QRegularExpression>
+#include <QToolBar>
 #include <QVariant>
 
 #include <algorithm>
@@ -419,6 +420,15 @@ void PlotWindowContainer::addParametricPlotWindow()
   try {
     PlotWindow *pPlotWindow = new PlotWindow(QStringList(), this, false, OptionsDialog::instance()->getGeneralSettingsPage()->getToolbarIconSizeSpinBox()->value());
     pPlotWindow->setPlotType(PlotWindow::PLOTPARAMETRIC);
+#if QT_CONFIG(process)
+    auto pSweepBar = pPlotWindow->addToolBar(tr("Parameter sweep"));
+    pSweepBar->setMovable(false);
+    pSweepBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto pSweep = pSweepBar->addAction(QIcon(":/Resources/icons/parametric-plot-window.svg"), tr("Parameter sweep…"));
+    connect(pSweep, &QAction::triggered, pPlotWindow, [pPlotWindow]() {
+      MainWindow::instance()->getVariablesWidget()->showParameterSweep(pPlotWindow);
+    });
+#endif
     pPlotWindow->setWindowTitle(getUniqueName("Parametric Plot:"));
     pPlotWindow->setTitle("");
     pPlotWindow->setLegendPosition("top");

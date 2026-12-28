@@ -1089,6 +1089,16 @@ void Plot::replot()
   setAxisVisible(QwtPlot::yLeft, leftAxisVisible);
   setAxisVisible(QwtPlot::yRight, rightAxisVisible);
 
+  QString xLabel, yLabel;
+  if (mpParentPlotWindow->isPlotParametric() && !mPlotCurvesList.isEmpty()) {
+    xLabel = mPlotCurvesList.first()->getXVariable();
+    yLabel = mPlotCurvesList.first()->getYVariable();
+    for (const auto curve : mPlotCurvesList) {
+      if (!curve->getAbsoluteFilePath().isEmpty() || curve->getXVariable() != xLabel) xLabel.clear();
+      if (!curve->getAbsoluteFilePath().isEmpty() || curve->getYVariable() != yLabel || curve->isYAxisRight()) yLabel.clear();
+      if (xLabel.isEmpty() && yLabel.isEmpty()) break;
+    }
+  }
   if (mpParentPlotWindow->getXCustomLabel().isEmpty()) {
     // ScaleDraw::getUnitPrefix is only set when time is on x-axis
     const QString timeUnit = mpXScaleDraw->getUnitPrefix() + mpParentPlotWindow->getTimeUnit();
@@ -1099,14 +1109,14 @@ void Plot::replot()
     } else if (mpParentPlotWindow->isPlotArray()) {
       setAxisTitle(QwtPlot::xBottom, mpParentPlotWindow->getXLabel());
     } else {
-      setAxisTitle(QwtPlot::xBottom, "");
+      setAxisTitle(QwtPlot::xBottom, xLabel);
     }
   } else {
     setAxisTitle(QwtPlot::xBottom, mpParentPlotWindow->getXCustomLabel());
   }
 
   if (mpParentPlotWindow->getYCustomLabel().isEmpty()) {
-    setAxisTitle(QwtPlot::yLeft, "");
+    setAxisTitle(QwtPlot::yLeft, yLabel);
   } else {
     setAxisTitle(QwtPlot::yLeft, mpParentPlotWindow->getYCustomLabel());
   }

@@ -1904,6 +1904,8 @@ void VariablesWidget::variablesUpdated()
             pPlotCurve->detach();
           }
         } else if (pPlotWindow->isPlotParametric() || pPlotWindow->isPlotArrayParametric()) {
+          // A sweep is a snapshot of several runs and has no single result file to reload.
+          if (pPlotCurve->getAbsoluteFilePath().isEmpty()) continue;
           QString xVariable = QString(pPlotCurve->getFileName()).append(".").append(pPlotCurve->getXVariable());
           VariablesTreeItem *pXVariablesTreeItem = mpVariablesTreeModel->findVariablesTreeItem(xVariable, mpVariablesTreeModel->getRootVariablesTreeItem());
           QString yVariable = QString(pPlotCurve->getFileName()).append(".").append(pPlotCurve->getYVariable());
@@ -2010,10 +2012,9 @@ void VariablesWidget::updateVariablesTreeHelper(QMdiSubWindow *pSubWindow)
  * \brief VariablesWidget::readChangedVariables
  * Reads the values that the user changed.
  * \param pVariablesTreeItem
- * \param outputFileName
  * \param values - variable name -> value
  */
-void VariablesWidget::readChangedVariables(VariablesTreeItem *pVariablesTreeItem, const QString &outputFileName, QMap<QString, QString> *variables)
+void VariablesWidget::readChangedVariables(VariablesTreeItem *pVariablesTreeItem, QMap<QString, QString> *variables)
 {
   for (int i = 0 ; i < pVariablesTreeItem->mChildren.size() ; i++) {
     VariablesTreeItem *pChildVariablesTreeItem = pVariablesTreeItem->child(i);
@@ -2026,11 +2027,9 @@ void VariablesWidget::readChangedVariables(VariablesTreeItem *pVariablesTreeItem
       if (pChildVariablesTreeItem->isString()) {
         value = QString("\"%1\"").arg(StringHandler::escapeString(value));
       }
-      QString variableToFind = pChildVariablesTreeItem->getVariableName();
-      variableToFind.remove(QRegularExpression(outputFileName + "."));
-      variables->insert(variableToFind, value);
+      variables->insert(pChildVariablesTreeItem->getPlotVariable(), value);
     }
-    readChangedVariables(pChildVariablesTreeItem, outputFileName, variables);
+    readChangedVariables(pChildVariablesTreeItem, variables);
   }
 }
 
@@ -2082,6 +2081,13 @@ void VariablesWidget::reSimulate(SimulationOptions simulationOptions, VariablesT
   }
 }
 
+QMap<QString, QString> VariablesWidget::simulationOverrides(VariablesTreeItem *pRoot, QStringList *pFlags)
+{
+  auto overrides = readOverrideFile(takeOverrideFile(pFlags));
+  readChangedVariables(pRoot, &overrides);
+  return overrides;
+}
+
 /*!
  * \brief VariablesWidget::writeOverrideFile
  * Writes the changed values and those of the previous -overrideFile to model_override.txt,
@@ -2092,8 +2098,7 @@ void VariablesWidget::reSimulate(SimulationOptions simulationOptions, VariablesT
 void VariablesWidget::writeOverrideFile(VariablesTreeItem *pVariablesTreeItem, SimulationOptions *pSimulationOptions)
 {
   QStringList simulationFlags = pSimulationOptions->getSimulationFlags();
-  QMap<QString, QString> overrides = readOverrideFile(takeOverrideFile(&simulationFlags));
-  readChangedVariables(pVariablesTreeItem, pSimulationOptions->getFullResultFileName(), &overrides);
+  const auto overrides = simulationOverrides(pVariablesTreeItem, &simulationFlags);
   if (overrides.isEmpty()) {
     return;
   }

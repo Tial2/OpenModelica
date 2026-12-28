@@ -102,6 +102,14 @@ void ElementInfo::parseElementInfoString(QString value)
     return;
   }
   QStringList list = StringHandler::unparseStrings(value);
+  // getElements can leave the type and name of a short class unquoted even with useQuotes=true.
+  if (list.size() == 2 && list.first() == "cl") {
+    const auto fields = StringHandler::getStrings(StringHandler::removeFirstLastCurlBrackets(value));
+    if (fields.size() >= 4) {
+      list.append(fields.at(2));
+      list.append(fields.at(3));
+    }
+  }
 
   // read the class name, i.e. type name
   if (list.size() > 2) {

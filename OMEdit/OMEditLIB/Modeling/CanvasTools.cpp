@@ -52,6 +52,7 @@
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QMenu>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QSettings>
@@ -226,50 +227,94 @@ void editText(GraphicsView *view, TextAnnotation *text)
   if (editable(view, text)) new InlineEditor(view, text);
 }
 
+static QIcon strokeIcon(const QColor &color, double width, Qt::PenStyle style, bool curved = false)
+{
+  QPixmap pixmap(48, 48);
+  pixmap.setDevicePixelRatio(2);
+  pixmap.fill(Qt::transparent);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.setPen(QPen(color, width, style, Qt::RoundCap));
+  if (curved) {
+    QPainterPath path(QPointF(3, 19));
+    path.cubicTo(16, 19, 8, 5, 21, 5);
+    painter.drawPath(path);
+  } else {
+    painter.drawLine(2, 12, 22, 12);
+  }
+  return QIcon(pixmap);
+}
+
 void addFormatButtons(GraphicsView *view, QHBoxLayout *layout)
 {
-  auto button = [layout](const QString &label, const char *group) {
+  auto button = [layout](const QString &label, const char *group, const QIcon &icon = QIcon()) {
     auto tool = new QToolButton;
     tool->setProperty("formatGroup", group);
+    tool->setProperty("kind", "quiet");
     tool->setText(label);
+    tool->setAccessibleName(label);
+    tool->setToolTip(label);
+    tool->setIcon(icon);
+    tool->setIconSize(QSize(20, 20));
     tool->setAutoRaise(true);
     tool->setFocusPolicy(Qt::NoFocus);
     layout->addWidget(tool);
     return tool;
   };
-  auto menu = [button](const QString &label, const char *group) {
-    auto tool = button(label, group);
+  auto menu = [button](const QString &label, const char *group, const QIcon &icon) {
+    auto tool = button(label, group, icon);
     auto popup = new QMenu(tool);
     tool->setPopupMode(QToolButton::InstantPopup);
     tool->setMenu(popup);
     return popup;
   };
-  QObject::connect(button(QObject::tr("Color"), "all"), &QToolButton::clicked, view, [view]() {
+  const QColor ink("#8295ad");
+  QPixmap branchIcon(48, 48);
+  branchIcon.setDevicePixelRatio(2);
+  branchIcon.fill(Qt::transparent);
+  {
+    QPainter painter(&branchIcon);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(ink, 2, Qt::SolidLine, Qt::RoundCap));
+    painter.drawLine(2, 17, 22, 17);
+    painter.drawLine(12, 17, 12, 4);
+    painter.drawLine(8, 8, 12, 4);
+    painter.drawLine(16, 8, 12, 4);
+    painter.setBrush(ink);
+    painter.drawEllipse(QPoint(12, 17), 2, 2);
+  }
+  auto branch = button(QObject::tr("Branch from here"), "branch", QIcon(branchIcon));
+  branch->setObjectName("BranchConnection");
+  QObject::connect(branch, &QToolButton::clicked, view, &GraphicsView::startConnectionBranch);
+  auto colorButton = button(QObject::tr("Color"), "all", QIcon(":/Resources/icons/changeColor.svg"));
+  QObject::connect(colorButton, &QToolButton::clicked, view, [view]() {
     const auto shapes = selection(view);
     if (shapes.isEmpty()) return;
     const auto color = QColorDialog::getColor(shapes.first()->getLineColor(), view);
     if (color.isValid()) change(view, selection(view), [color](ShapeAnnotation *s) { s->setLineColor(color); });
   });
-  auto width = menu(QObject::tr("Width"), "stroke");
+  auto width = menu(QObject::tr("Width"), "stroke", strokeIcon(ink, 4, Qt::SolidLine));
   for (double size : {0.1, 0.25, 0.5, 1.0, 1.5, 2.0}) {
-    width->addAction(QString::number(size) + " mm", view, [view, size]() {
+    width->addAction(strokeIcon(ink, 1 + 3 * size, Qt::SolidLine), QString::number(size) + " mm", view, [view, size]() {
       change(view, selection(view), [size](ShapeAnnotation *s) { s->setLineThickness(size); });
     });
   }
-  auto pattern = menu(QObject::tr("Pattern"), "stroke");
+  auto pattern = menu(QObject::tr("Pattern"), "stroke", QIcon(":/Resources/icons/linestyle.svg"));
   for (auto style : {StringHandler::LineSolid, StringHandler::LineDash, StringHandler::LineDot,
                      StringHandler::LineDashDot, StringHandler::LineDashDotDot}) {
-    pattern->addAction(StringHandler::getLinePatternString(style).section('.', -1), view, [view, style]() {
+    pattern->addAction(strokeIcon(ink, 1.5, StringHandler::getLinePatternType(style)),
+                       StringHandler::getLinePatternString(style).section('.', -1), view, [view, style]() {
       change(view, selection(view), [style](ShapeAnnotation *s) { s->setLinePattern(style); });
     });
   }
-  auto route = menu(QObject::tr("Path"), "line");
+  auto route = menu(QObject::tr("Path"), "line", strokeIcon(ink, 2, Qt::SolidLine, true));
   for (auto style : {StringHandler::SmoothNone, StringHandler::SmoothBezier}) {
-    route->addAction(style == StringHandler::SmoothNone ? QObject::tr("Straight") : QObject::tr("Bezier"), view, [view, style]() {
+    route->addAction(strokeIcon(ink, 2, Qt::SolidLine, style == StringHandler::SmoothBezier),
+                     style == StringHandler::SmoothNone ? QObject::tr("Straight") : QObject::tr("Bezier"), view, [view, style]() {
       change(view, selection(view), [style](ShapeAnnotation *s) { s->setSmooth(style); });
     });
   }
-  QObject::connect(button(QObject::tr("Fill"), "fill"), &QToolButton::clicked, view, [view]() {
+  QObject::connect(button(QObject::tr("Fill"), "fill", QIcon(":/Resources/icons/fillstyle.svg")), &QToolButton::clicked, view, [view]() {
     const auto shapes = selection(view);
     if (shapes.isEmpty()) return;
     auto color = QColorDialog::getColor(shapes.first()->getFillColor(), view);
@@ -328,11 +373,12 @@ QList<ShapeAnnotation*> formatSelection(GraphicsView *view, QFrame *bar, bool en
   auto shapes = enabled ? selection(view) : QList<ShapeAnnotation*>();
   const bool text = std::all_of(shapes.begin(), shapes.end(), [](auto s) { return dynamic_cast<TextAnnotation*>(s); });
   const bool line = std::all_of(shapes.begin(), shapes.end(), [](auto s) { return dynamic_cast<LineAnnotation*>(s); });
+  const bool wire = line && shapes.size() == 1 && static_cast<LineAnnotation*>(shapes.first())->isConnection();
   const bool fill = std::none_of(shapes.begin(), shapes.end(), [](auto s) { return dynamic_cast<LineAnnotation*>(s) || dynamic_cast<TextAnnotation*>(s); });
   for (auto tool : bar->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
     const QString group = tool->property("formatGroup").toString();
     tool->setVisible(shapes.isEmpty() ? group.isEmpty() : group == "all" || (text && group == "text") ||
-                     (line && group == "line") || (fill && group == "fill") || (!text && group == "stroke"));
+                     (wire && group == "branch") || (line && group == "line") || (fill && group == "fill") || (!text && group == "stroke"));
   }
   return shapes;
 }

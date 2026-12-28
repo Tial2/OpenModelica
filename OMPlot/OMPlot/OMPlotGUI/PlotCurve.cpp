@@ -69,6 +69,7 @@ PlotCurve::PlotCurve(const QString &fileName, const QString &absoluteFilePath, c
   setYAxisRight(false);  // default to left y-axis
   setTitleLocal();
   /* set curve width and style */
+  setRenderHint(QwtPlotItem::RenderAntialiased);
   setCurveWidth(mpParentPlot->getParentPlotWindow()->getCurveWidth());
   setCurveStyle(mpParentPlot->getParentPlotWindow()->getCurveStyle());
 #if QWT_VERSION > 0x060000
@@ -189,6 +190,7 @@ void PlotCurve::setCurveWidth(qreal width)
    * physical thickness at any device pixel ratio (a non-cosmetic pen would be resampled
    * to a fractional device pixel width at e.g. 125% scaling and look blurry). */
   customPen.setCosmetic(true);
+  customPen.setJoinStyle(Qt::RoundJoin);
   customPen.setWidthF(mWidth);
   setPen(customPen);
 }
@@ -418,8 +420,9 @@ void PlotCurve::plotData(bool toggleSign)
  */
 void PlotCurve::applyStack()
 {
-  // smooth lines are slow for very long results
-  setRenderHint(QwtPlotItem::RenderAntialiased, mXAxisVector.size() < 50000);
+#if QWT_VERSION >= 0x060200
+  setPaintAttribute(QwtPlotCurve::FilterPointsAggressive, mXAxisVector.size() >= 50000);
+#endif
   if (mStacked) {
     QwtArray<double> stacked(mYAxisVector.size());
     for (int i = 0 ; i < mYAxisVector.size() ; i++) {

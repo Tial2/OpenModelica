@@ -552,7 +552,7 @@ public:
   void loadClassIcon(const QString &nameStructure);
   void reloadIcons();
   void openFile(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool checkFileExists = false, bool loadExternalModel = false, bool skipAddRecentFile = false);
-  void openModelicaFile(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool secondAttempt = false, int row = -1, bool skipAddRecentFile = false);
+  LibraryTreeItem* openModelicaFile(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool secondAttempt = false, int row = -1, bool skipAddRecentFile = false);
   void openEncryptedModelicaLibrary(QString fileName, QString encoding = Helper::utf8, bool showProgress = true, bool skipAddRecentFile = false);
   void openTextFile(QFileInfo fileInfo, bool showProgress = true, bool skipAddRecentFile = false, int row = -1);
 

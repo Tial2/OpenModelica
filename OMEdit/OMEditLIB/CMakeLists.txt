@@ -64,6 +64,7 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       Modeling/InstallLibraryDialog.cpp
                       Modeling/QuickInsertWidget.cpp
                       Modeling/CanvasTools.cpp
+                      Modeling/FluidMedia.cpp
                       Modeling/BlockStyleDialog.cpp
                       Search/SearchWidget.cpp
                       Options/OptionsDialog.cpp
@@ -121,6 +122,7 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       FMI/ImportFMUDialog.cpp
                       FMI/ImportFMUModelDescriptionDialog.cpp
                       FMI/FMUExportOutputWidget.cpp
+                      Plotting/ParameterSweep.cpp
                       Plotting/VariablesWidget.cpp
                       Plotting/DiagramWindow.cpp
                       Options/NotificationsDialog.cpp
@@ -231,6 +233,7 @@ set(OMEDITLIB_HEADERS LSP/LSPClient.h
                       Modeling/InstallLibraryDialog.h
                       Modeling/QuickInsertWidget.h
                       Modeling/CanvasTools.h
+                      Modeling/FluidMedia.h
                       Modeling/BlockStyleDialog.h
                       Search/SearchWidget.h
                       Options/OptionsDefaults.h

@@ -77,6 +77,7 @@
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QMenu>
+#include <QPointer>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScreen>
@@ -1795,7 +1796,9 @@ void LibraryTreeModel::showModelWidget(LibraryTreeItem *pLibraryTreeItem, bool s
    */
   pLibraryTreeItem->getModelWidget()->setWindowTitle(pLibraryTreeItem->getName() + (pLibraryTreeItem->isSaved() ? "" : "*"));
   if (show) {
-    MainWindow::instance()->getModelWidgetContainer()->addModelWidget(pLibraryTreeItem->getModelWidget(), true);
+    auto container = MainWindow::instance()->getModelWidgetContainer();
+    auto model = pLibraryTreeItem->getModelWidget();
+    container->addModelWidget(model, !container->getMdiSubWindow(model));
   } else {
     pLibraryTreeItem->getModelWidget()->hide();
   }
@@ -5001,6 +5004,41 @@ bool LibraryWidget::eventFilter(QObject *pObject, QEvent *pEvent)
   return QWidget::eventFilter(pObject, pEvent);
 }
 
+static void loadSiblingClasses(LibraryWidget *pLibrary, LibraryTreeItem *pItem, const QString &encoding)
+{
+  const QDir directory = QFileInfo(pItem->getFileName()).absoluteDir();
+  if (directory.exists("package.mo")) return;
+
+  // Standalone classes can refer to each other without a package or uses annotation.
+  const auto files = directory.entryList({"*.mo"}, QDir::Files | QDir::NoSymLinks, QDir::NoSort);
+  if (files.size() < 2) return;
+  QSet<QString> candidates;
+  for (const QString &file : files) candidates.insert(file.chopped(3));
+  auto tree = pLibrary->getLibraryTreeModel();
+  auto proxy = MainWindow::instance()->getOMCProxy();
+  QStringList pending{pItem->getNameStructure()};
+  candidates.remove(pending.first());
+  while (!pending.isEmpty()) {
+    const QString name = pending.takeLast();
+    QPointer<LibraryTreeItem> owner = tree->findLibraryTreeItemOneLevel(name);
+    if (!owner) continue;
+    const auto elements = proxy->getElements(name);
+    for (const auto &element : elements) {
+      const QString type = StringHandler::getFirstWordBeforeDot(element.getClassName());
+      if (!candidates.contains(type) || !owner || tree->findLibraryTreeItemOneLevel(name + "." + type, owner)) {
+        continue;
+      }
+      candidates.remove(type);
+      if (tree->findLibraryTreeItemOneLevel(type)) continue;
+      const QString path = directory.filePath(type + ".mo");
+      if (proxy->parseFile(path, encoding, false) == QStringList{type}
+          && pLibrary->openModelicaFile(path, encoding, false, false, -1, true)) {
+        pending.append(type);
+      }
+    }
+  }
+}
+
 /*!
  * \brief LibraryWidget::openFile
  * Opens a file.
@@ -5045,7 +5083,16 @@ void LibraryWidget::openFile(QString fileName, QString encoding, bool showProgre
   }
 
   if ((fileInfo.suffix().compare("mo") == 0 || fileInfo.suffix().compare("bmo") == 0) && !loadExternalModel) {
-    openModelicaFile(fileInfo.absoluteFilePath(), encoding, showProgress, false, -1, skipAddRecentFile);
+    QPointer<LibraryTreeItem> item = openModelicaFile(fileInfo.absoluteFilePath(), encoding, showProgress, false, -1, skipAddRecentFile);
+    if (item && !item->isSystemLibrary() && !isPackageFile(item->getFileName())) {
+      // Loading the library icon already creates a hidden widget without its diagram.
+      if (item->isModelicaFile() && (!item->getModelWidget() || !item->getModelWidget()->isDiagramViewLoaded())) {
+        loadSiblingClasses(this, item, encoding);
+      }
+      if (item && !skipAddRecentFile) {
+        mpLibraryTreeModel->showModelWidget(item);
+      }
+    }
   } else if (fileInfo.suffix().compare("mol") == 0 && !loadExternalModel) {
     openEncryptedModelicaLibrary(fileInfo.absoluteFilePath(), encoding, showProgress, skipAddRecentFile);
   } else if (fileInfo.suffix().compare("ssp") == 0 && !loadExternalModel) {
@@ -5066,13 +5113,11 @@ void LibraryWidget::openFile(QString fileName, QString encoding, bool showProgre
  * \param secondAttempt - If true then do not try to resolve the loaded libraries conflicts.
  * \param row - insert position for the new LibraryTreeItem.
  */
-void LibraryWidget::openModelicaFile(QString fileName, QString encoding, bool showProgress, bool secondAttempt, int row, bool skipAddRecentFile)
+LibraryTreeItem* LibraryWidget::openModelicaFile(QString fileName, QString encoding, bool showProgress, bool secondAttempt, int row, bool skipAddRecentFile)
 {
+  QPointer<LibraryTreeItem> item;
   if (showProgress) {
     MainWindow::instance()->getStatusBar()->showMessage(QString(Helper::loading).append(": ").append(fileName));
-  }
-  if (!skipAddRecentFile) {
-    MainWindow::instance()->addRecentFile(fileName, encoding);
   }
   /* Call parseFile with printErrors = false to skip printing errors in the MessagesWidget
    * we will add the errors after loading the file as text file so the errors are linked properly.
@@ -5083,29 +5128,19 @@ void LibraryWidget::openModelicaFile(QString fileName, QString encoding, bool sh
       if (showProgress) {
         MainWindow::instance()->getStatusBar()->clearMessage();
       }
-      return;
+      return nullptr;
     }
-    QStringList existingmodelsList;
-    bool existModel = false;
-    // check if the model already exists
-    foreach(QString model, classesList) {
-      if (mpLibraryTreeModel->findLibraryTreeItemOneLevel(model)) {
-        existingmodelsList.append(model);
-        existModel = true;
-      }
-    }
-    // if existModel is true, show user an error message
-    if (existModel) {
-      QMessageBox *pMessageBox = new QMessageBox(MainWindow::instance());
-      pMessageBox->setWindowTitle(QString(Helper::applicationName).append(" - ").append(Helper::information));
-      pMessageBox->setIcon(QMessageBox::Information);
-      pMessageBox->setAttribute(Qt::WA_DeleteOnClose);
-      pMessageBox->setText(QString(GUIMessages::getMessage(GUIMessages::UNABLE_TO_LOAD_FILE).arg(fileName)));
-      pMessageBox->setInformativeText(QString(GUIMessages::getMessage(GUIMessages::REDEFINING_EXISTING_CLASSES))
-                                      .arg(existingmodelsList.join(",")).append("\n")
-                                      .append(GUIMessages::getMessage(GUIMessages::DELETE_AND_LOAD).arg(fileName)));
-      pMessageBox->setStandardButtons(QMessageBox::Ok);
-      pMessageBox->exec();
+    const QString model = classesList.first();
+    auto existing = mpLibraryTreeModel->findLibraryTreeItemOneLevel(model);
+    if (existing && existing->isModelica() && QFileInfo(existing->getFileName()) == QFileInfo(fileName)) {
+      item = existing;
+    } else if (existing) {
+      QMessageBox dialog(QMessageBox::Information, tr("Class already loaded"),
+                         tr("Cannot open %1.").arg(QDir::toNativeSeparators(fileName)), QMessageBox::Ok, MainWindow::instance());
+      dialog.setTextFormat(Qt::PlainText);
+      dialog.setInformativeText(tr("The class %1 is already loaded from %2. Save your changes and unload the existing class in Libraries before opening a different copy.")
+                                .arg(model, QDir::toNativeSeparators(existing->getFileName())));
+      dialog.exec();
     } else { // if no conflicting model found then just load the file simply
       setLoadingLibraries(true);
       QStringList classes = MainWindow::instance()->getOMCProxy()->getClassNames();
@@ -5125,22 +5160,15 @@ void LibraryWidget::openModelicaFile(QString fileName, QString encoding, bool sh
                                                                   Helper::scriptingKind, Helper::errorLevel));
           } else {
             if (resolveConflictWithLoadedLibraries(classesList.join(","), classes)) {
-              openModelicaFile(fileName, encoding, showProgress, true, -1, skipAddRecentFile);
+              item = openModelicaFile(fileName, encoding, showProgress, true, row, true);
             }
           }
         } else {
-          // create library tree nodes for loaded models
-          int progressvalue = 0;
           if (showProgress) {
-            MainWindow::instance()->getProgressBar()->setRange(0, classesList.size());
+            MainWindow::instance()->getProgressBar()->setRange(0, 0);
             MainWindow::instance()->showProgressBar();
           }
-          foreach (QString model, classesList) {
-            mpLibraryTreeModel->createLibraryTreeItem(model, mpLibraryTreeModel->getRootLibraryTreeItem(), true, false, true, row);
-            if (showProgress) {
-              MainWindow::instance()->getProgressBar()->setValue(++progressvalue);
-            }
-          }
+          item = mpLibraryTreeModel->createLibraryTreeItem(model, mpLibraryTreeModel->getRootLibraryTreeItem(), true, false, true, row);
           if (showProgress) {
             MainWindow::instance()->hideProgressBar();
           }
@@ -5153,10 +5181,14 @@ void LibraryWidget::openModelicaFile(QString fileName, QString encoding, bool sh
   } else {
     openModelicaFileHelper(fileName, encoding, showProgress, true, row);
   }
+  if (item && !skipAddRecentFile) {
+    MainWindow::instance()->addRecentFile(fileName, encoding);
+  }
   if (showProgress) {
     MainWindow::instance()->getStatusBar()->clearMessage();
   }
   refreshLibraryFileWatcher();
+  return item;
 }
 
 /*!
