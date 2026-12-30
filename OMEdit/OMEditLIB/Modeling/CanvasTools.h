@@ -44,8 +44,11 @@ class ShapeAnnotation;
 class TextAnnotation;
 class QHBoxLayout;
 class QFrame;
+class QColor;
+class QWidget;
 
 namespace CanvasTools {
+  QColor selectColor(const QColor &initial, QWidget *parent);
   bool active(const QString &tool);
   QKeySequence binding(const QString &name, const QString &fallback);
   QPointF ellipsePoint(ShapeAnnotation *ellipse, QPointF end);

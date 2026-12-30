@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="25" y="41" width="95" height="41" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="73" y="67" font-size="15" fill="#eef5fd" text-anchor="middle" font-weight="600">Source</text>
+    <rect x="510" y="19" width="123" height="39" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="571" y="44" font-size="15" fill="#eef5fd" text-anchor="middle" font-weight="600">Input A</text>
+    <rect x="510" y="95" width="123" height="39" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="571" y="120" font-size="15" fill="#eef5fd" text-anchor="middle" font-weight="600">Input B</text>
+    <path d="M120 61H260V38H510" stroke="#65b8ff" stroke-width="3" fill="none"/>
+    <circle cx="120" cy="61" r="5" fill="#65b8ff" stroke="none" stroke-width="2"/>
+    <circle cx="510" cy="38" r="5" fill="#65b8ff" stroke="none" stroke-width="2"/>
+    <path d="M348 38V114H510" stroke="#44d7b1" stroke-width="3" fill="none"/>
+    <circle cx="348" cy="38" r="6" fill="#44d7b1" stroke="#122339" stroke-width="2"/>
+    <circle cx="510" cy="114" r="5" fill="#44d7b1" stroke="none" stroke-width="2"/>
+    <path d="M355 42l6 23 5 -7 9 10 5 -5 -10 -9 8 -4Z" stroke="#122339" stroke-width="1.8" fill="#eef5fd"/>
+    <rect x="125" y="94" width="189" height="34" rx="7" fill="#1d4052" stroke="#44d7b1" stroke-width="1.5"/>
+    <path d="M139 108h22m-12 0v11" stroke="#44d7b1" stroke-width="2.4" fill="none"/>
+    <circle cx="149" cy="108" r="3" fill="#44d7b1" stroke="none" stroke-width="2"/>
+    <text x="232" y="116" font-size="14" fill="#44d7b1" text-anchor="middle" font-weight="600">Branch from here</text>
+    <path d="M316 111h21m-6 -6l6 6 -6 6" stroke="#44d7b1" stroke-width="2" fill="none"/>
+    <text x="350" y="24" font-size="13" fill="#a6bfd8" text-anchor="middle">Tap a straight segment</text>
+  </g>
+</svg>

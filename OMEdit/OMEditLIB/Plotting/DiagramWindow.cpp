@@ -99,7 +99,10 @@ void DiagramWindow::removeVisualizationDiagram()
                mpModelWidget->getDiagramGraphicsView(), &GraphicsView::updateDynamicSelect);
     disconnect(MainWindow::instance()->getVariablesWidget(), &VariablesWidget::resetDynamicSelect,
                mpModelWidget->getDiagramGraphicsView(), &GraphicsView::resetDynamicSelect);
-    mpMainLayout->removeWidget(mpModelWidget->getDiagramGraphicsView());
+    auto view = mpModelWidget->getDiagramGraphicsView();
+    mpMainLayout->removeWidget(view);
+    view->emitResetDynamicSelect();
+    mpModelWidget->getMainLayout()->addWidget(view);
     mpModelWidget = 0;
   }
 }

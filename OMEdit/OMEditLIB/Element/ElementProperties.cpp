@@ -40,6 +40,7 @@
 #include "ElementProperties.h"
 #include "MainWindow.h"
 #include "Modeling/Commands.h"
+#include "Modeling/FluidMedia.h"
 #include "Modeling/ItemDelegate.h"
 #include "Options/OptionsDialog.h"
 #include "OMPlot.h"
@@ -3386,6 +3387,7 @@ void ElementParameters::updateElementParameters()
           if (pModelWidget->isElementMode()) {
             pModelWidget->setComponentModified(true);
           } else {
+            FluidMedia::synchronize(pModelWidget);
             ModelInfo newModelInfo = pModelWidget->createModelInfo();
             pModelWidget->getUndoStack()->push(new OMCUndoCommand(pModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo,
                                                                   QString("Update Element %1 Parameters").arg(mpElement->getQualifiedName())));
@@ -3407,6 +3409,7 @@ void ElementParameters::updateElementParameters()
         }
 
         if (!modifiersList.isEmpty()) {
+          FluidMedia::synchronize(pModelWidget);
           ModelInfo newModelInfo = pModelWidget->createModelInfo();
           pModelWidget->getUndoStack()->push(new OMCUndoCommand(pModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo,
                                                                 QString("Update %1 Parameters").arg(mpGraphicsView->getModelWidget()->getLibraryTreeItem()->getNameStructure())));
@@ -3771,6 +3774,12 @@ void ElementAttributes::updateElementAttributes()
   if (mpElement->getName().compare(mpNameTextBox->text()) != 0) {
     // if renameComponentInClass command is successful update the element with new name
     if (pOMCProxy->renameComponentInClass(modelName, mpElement->getName(), mpNameTextBox->text())) {
+      QStringList renamed;
+      const auto prefix = mpElement->getName() + ".";
+      for (const auto &entry : FluidMedia::automaticMedia(pModelWidget).split(',', Qt::SkipEmptyParts)) {
+        if (entry.startsWith(prefix)) renamed.append(mpNameTextBox->text() + entry.mid(prefix.size() - 1));
+      }
+      if (!renamed.isEmpty()) FluidMedia::synchronize(pModelWidget, {}, renamed.join(','));
       attributesChanged = true;
     } else {
       QMessageBox::critical(MainWindow::instance(), QString("%1 - %2").arg(Helper::applicationName, Helper::error), pOMCProxy->getResult(), QMessageBox::Ok);

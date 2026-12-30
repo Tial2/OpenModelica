@@ -1,5 +1,23 @@
 <RCC>
     <qresource prefix="/">
+        <file>Resources/icons/quickStart.svg</file>
+        <file>Resources/QuickStart/guide.json</file>
+        <file>Resources/QuickStart/QuickStartGain.mo</file>
+        <file>Resources/QuickStart/QuickStartFlow.mo</file>
+        <file alias="Resources/QuickStart/CrankFlower.mo">../EditorOnlyBuild/Examples/CrankFlower.mo</file>
+        <file>Resources/QuickStart/start.svg</file>
+        <file>Resources/QuickStart/files.svg</file>
+        <file>Resources/QuickStart/canvas.svg</file>
+        <file>Resources/QuickStart/wires.svg</file>
+        <file>Resources/QuickStart/drawing.svg</file>
+        <file>Resources/QuickStart/labels.svg</file>
+        <file>Resources/QuickStart/choices.svg</file>
+        <file>Resources/QuickStart/fluids.svg</file>
+        <file>Resources/QuickStart/conflict.svg</file>
+        <file>Resources/QuickStart/mixture.svg</file>
+        <file>Resources/QuickStart/chamber.svg</file>
+        <file>Resources/QuickStart/sweep.svg</file>
+        <file>Resources/QuickStart/arm.svg</file>
         <file>Resources/icons/console.svg</file>
         <file>Resources/icons/undo.svg</file>
         <file>Resources/icons/redo.svg</file>
@@ -54,6 +72,10 @@
         <file>Resources/icons/connector-icon.svg</file>
         <file>Resources/icons/info-icon.svg</file>
         <file>Resources/icons/ellipse-shape.svg</file>
+        <file>Resources/icons/drawCircle.svg</file>
+        <file>Resources/icons/fluidCircuits.svg</file>
+        <file>Resources/icons/drawArc.svg</file>
+        <file>Resources/icons/trimLine.svg</file>
         <file>Resources/icons/text-shape.svg</file>
         <file>Resources/icons/line-shape.svg</file>
         <file>Resources/icons/rectangle-shape.svg</file>

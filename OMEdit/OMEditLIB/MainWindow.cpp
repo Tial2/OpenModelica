@@ -93,6 +93,7 @@
 #include "omedit_config.h"
 #include "Util/NetworkAccessManager.h"
 #include "Modeling/InstallLibraryDialog.h"
+#include "Modeling/QuickStart.h"
 #include "CrashReport/CrashReportDialog.h"
 #include "FMI/FMUExportOutputWidget.h"
 #include "PlotCurve.h"
@@ -1191,6 +1192,13 @@ int MainWindow::askForExit()
 void MainWindow::beforeClosingMainWindow()
 {
   mpAutoSaveTimer->stop();
+  if (mpPlotWindowContainer) {
+    // MDI activation can still fire after the application settings are deleted.
+    disconnect(mpPlotWindowContainer, &PlotWindowContainer::subWindowActivated, this, &MainWindow::updatePlottingViewToolBar);
+    if (mpPlotWindowContainer->getDiagramWindow()) {
+      mpPlotWindowContainer->getDiagramWindow()->removeVisualizationDiagram();
+    }
+  }
   // before the top level windows are closed, the Properties window can be one of them
   rememberPropertiesVisibility();
   // Add the models currently open in the model view to the recent models list
@@ -5655,6 +5663,7 @@ void MainWindow::createMenus()
 //  pSimulationMenu->addAction(mpSimulateModelInteractiveAction);
   pSimulationMenu->addSeparator();
   pSimulationMenu->addAction(mpCheckModelAction);
+  pSimulationMenu->addAction(findChild<QAction*>("FluidCircuits"));
   pSimulationMenu->addAction(mpCheckAllModelsAction);
   auto propagateMedia = pSimulationMenu->addAction(tr("Propagate Fluid Media…"));
   propagateMedia->setObjectName("PropagateFluidMedia");
@@ -5714,6 +5723,11 @@ void MainWindow::createMenus()
   QMenu *pHelpMenu = new QMenu(menuBar());
   pHelpMenu->setTitle(tr("&Help"));
   // add actions to Help menu
+  auto quickStart = pHelpMenu->addAction(QIcon(":/Resources/icons/quickStart.svg"), tr("Quick Start and New Features…"));
+  quickStart->setObjectName("OpenQuickStart");
+  quickStart->setStatusTip(tr("Explore this editor's shortcuts, illustrated workflows and examples"));
+  connect(quickStart, &QAction::triggered, this, [this]() { QuickStart::open(this); });
+  pHelpMenu->addSeparator();
   pHelpMenu->addAction(mpUsersGuideAction);
   pHelpMenu->addAction(mpUsersGuidePdfAction);
   pHelpMenu->addAction(mpOpenModelicaScriptingAction);
@@ -5789,21 +5803,15 @@ void MainWindow::switchToWelcomePerspective()
   updateCommandSearchButton();
 }
 
-#define ADD_SHOW_DIAGRAMVIEW() \
-  if (mpPlotWindowContainer->getDiagramWindow() && mpPlotWindowContainer->getDiagramWindow()->getModelWidget()) { \
-    ModelWidget *pModelWidget = mpPlotWindowContainer->getDiagramWindow()->getModelWidget(); \
-    mpPlotWindowContainer->getDiagramWindow()->removeVisualizationDiagram(); \
-    pModelWidget->getDiagramGraphicsView()->emitResetDynamicSelect(); \
-    pModelWidget->getMainLayout()->addWidget(pModelWidget->getDiagramGraphicsView()); \
-  }
-
 /*!
  * \brief MainWindow::switchToModelingPerspective
  * Switches to Modeling perspective.
  */
 void MainWindow::switchToModelingPerspective()
 {
-  ADD_SHOW_DIAGRAMVIEW();
+  if (mpPlotWindowContainer->getDiagramWindow()) {
+    mpPlotWindowContainer->getDiagramWindow()->removeVisualizationDiagram();
+  }
   mpCentralStackedWidget->setCurrentWidget(mpModelWidgetContainer);
   if (mpLastModelingSubWindow) {
     mpModelWidgetContainer->setActiveSubWindow(mpLastModelingSubWindow);
@@ -5892,7 +5900,9 @@ void MainWindow::switchToAlgorithmicDebuggingPerspective()
   if (OptionsDialog::instance()->getGeneralSettingsPage()->getHideVariablesBrowserCheckBox()->isChecked()) {
     mpVariablesDockWidget->hide();
   }
-  ADD_SHOW_DIAGRAMVIEW();
+  if (mpPlotWindowContainer->getDiagramWindow()) {
+    mpPlotWindowContainer->getDiagramWindow()->removeVisualizationDiagram();
+  }
   // Libraries and Elements are tabbed so make LibraryWidget active.
   mpLibraryDockWidget->raise();
   // the debugger windows need the space
@@ -6197,6 +6207,12 @@ void MainWindow::createToolbars()
   mpCheckToolBar->addAction(mpCheckModelAction);
   mpCheckToolBar->addAction(mpCheckAllModelsAction);
   mpCheckToolBar->addAction(mpInstantiateModelAction);
+  auto fluidCircuits = mpCheckToolBar->addAction(QIcon(":/Resources/icons/fluidCircuits.svg"), tr("Fluid Circuits and Colors…"));
+  fluidCircuits->setObjectName("FluidCircuits");
+  fluidCircuits->setToolTip(tr("Check fluid circuits and choose connection colors"));
+  connect(fluidCircuits, &QAction::triggered, this, [this]() {
+    FluidMedia::inspect(mpModelWidgetContainer->getCurrentModelWidget());
+  });
   if (QToolButton *pCheckToolButton = qobject_cast<QToolButton*>(mpCheckToolBar->widgetForAction(mpCheckModelAction))) {
     pCheckToolButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   }
@@ -6339,8 +6355,8 @@ void MainWindow::createToolbars()
   mpShapesToolBar->addAction(mpPolygonShapeAction);
   mpShapesToolBar->addAction(mpRectangleShapeAction);
   mpShapesToolBar->addAction(mpEllipseShapeAction);
-  auto addTool = [this](const QString &name, const QString &label, const QString &symbol) {
-    auto action = new QAction(symbol, mpShapesActionGroup);
+  auto addTool = [this](const QString &name, const QString &label) {
+    auto action = new QAction(QIcon(QString(":/Resources/icons/%1.svg").arg(name)), label, mpShapesActionGroup);
     action->setObjectName(name);
     action->setToolTip(label);
     action->setCheckable(true);
@@ -6350,9 +6366,9 @@ void MainWindow::createToolbars()
     sync();
     mpShapesToolBar->addAction(action);
   };
-  addTool("drawCircle", tr("Circle"), QStringLiteral("○"));
-  addTool("drawArc", tr("Arc (edit angles in Properties)"), QStringLiteral("◠"));
-  addTool("trimLine", tr("Trim a drawn line at the nearest crossing"), QStringLiteral("✂"));
+  addTool("drawCircle", tr("Circle"));
+  addTool("drawArc", tr("Arc (edit angles in Properties)"));
+  addTool("trimLine", tr("Trim a drawn line at the nearest crossing"));
   mpShapesToolBar->addAction(mpTextShapeAction);
   mpShapesToolBar->addAction(mpBitmapShapeAction);
   mpShapesToolBar->addSeparator();

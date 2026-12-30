@@ -35,9 +35,17 @@
 
 #pragma once
 
+#include <QString>
+
 class ModelWidget;
+class LineAnnotation;
 
 namespace FluidMedia {
   bool canEdit(ModelWidget *model);
   void propagate(ModelWidget *model);
+  void inspect(ModelWidget *model);
+  void refresh(ModelWidget *model);
+  bool allowConnection(ModelWidget *model, LineAnnotation *line);
+  bool synchronize(ModelWidget *model, const QString &endpoint = {}, const QString &copied = {});
+  QString automaticMedia(ModelWidget *model);
 }

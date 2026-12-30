@@ -47,6 +47,11 @@
 #include <QKeyEvent>
 #include <QTextDocument>
 #include <QColorDialog>
+#include <QDialogButtonBox>
+#include <QGridLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QFontDialog>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -62,6 +67,69 @@
 #include <functional>
 
 namespace CanvasTools {
+
+QColor selectColor(const QColor &initial, QWidget *parent)
+{
+  QDialog dialog(parent);
+  dialog.setWindowTitle(QObject::tr("Select color"));
+  auto layout = new QVBoxLayout(&dialog);
+  layout->setContentsMargins(18, 18, 18, 16);
+  layout->setSpacing(12);
+  auto palette = new QGridLayout;
+  palette->setSpacing(6);
+  layout->addLayout(palette);
+  auto row = new QHBoxLayout;
+  layout->addLayout(row);
+  auto preview = new QLabel;
+  preview->setFixedSize(52, 30);
+  row->addWidget(preview);
+  row->addWidget(new QLabel(QObject::tr("Hex")));
+  auto hex = new QLineEdit;
+  hex->setMaxLength(7);
+  row->addWidget(hex);
+  auto more = new QPushButton(QObject::tr("More colors…"));
+  row->addWidget(more);
+  auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  layout->addWidget(buttons);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  QColor selected;
+  QObject::connect(hex, &QLineEdit::textChanged, &dialog, [&](QString value) {
+    if (!value.startsWith('#')) value.prepend('#');
+    selected = value.size() == 7 ? QColor(value) : QColor();
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(selected.isValid());
+    preview->setStyleSheet(QString("background:%1; border:1px solid #8794a5; border-radius:5px;")
+                            .arg(selected.isValid() ? selected.name() : QStringLiteral("transparent")));
+  });
+  const QStringList colors = {
+    "#000000", "#374151", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#ffffff",
+    "#991b1b", "#9a3412", "#854d0e", "#006400", "#115e59", "#075985", "#00007f", "#581c87",
+    "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#007fff", "#2563eb", "#9333ea",
+    "#ff0000", "#ff9633", "#ffdd00", "#00cc66", "#22d3ee", "#38bdf8", "#0000ff", "#d946ef",
+    "#fca5a5", "#fdba74", "#fde68a", "#86efac", "#99f6e4", "#bae6fd", "#a5b4fc", "#e9a8ff"
+  };
+  int index = 0;
+  for (const auto &color : colors) {
+    auto swatch = new QToolButton;
+    swatch->setFixedSize(32, 28);
+    swatch->setToolTip(color);
+    swatch->setAccessibleName(color);
+    swatch->setStyleSheet(QString("QToolButton {background:%1; border:1px solid rgba(128,128,128,90); border-radius:5px;}"
+                                  "QToolButton:hover, QToolButton:focus {border:2px solid palette(highlight);}").arg(color));
+    QObject::connect(swatch, &QToolButton::clicked, hex, [hex, color] { hex->setText(color); });
+    palette->addWidget(swatch, index / 8, index % 8);
+    ++index;
+  }
+  QObject::connect(more, &QPushButton::clicked, &dialog, [&] {
+    const auto color = QColorDialog::getColor(selected.isValid() ? selected : initial, &dialog);
+    if (color.isValid()) hex->setText(color.name());
+  });
+  hex->setText(initial.name());
+  hex->selectAll();
+  hex->setFocus();
+  buttons->button(QDialogButtonBox::Ok)->setDefault(true);
+  return dialog.exec() == QDialog::Accepted ? selected : QColor();
+}
 
 bool active(const QString &tool)
 {
@@ -182,7 +250,8 @@ public:
   InlineEditor(GraphicsView *view, TextAnnotation *text)
     : QPlainTextEdit(view->viewport()), mpView(view), mpText(text)
   {
-    setPlainText(StringHandler::unparse(QString("\"%1\"").arg(text->getTextString())));
+    setPlainText(StringHandler::unparse(QString("\"%1\"").arg(text->textTemplate())));
+    setToolTip(TextAnnotation::labelHelp());
     document()->setModified(false);
     auto rect = view->mapFromScene(text->sceneBoundingRect()).boundingRect();
     rect.setSize(rect.size().expandedTo(QSize(180, 54)).boundedTo(view->viewport()->size()));
@@ -290,7 +359,7 @@ void addFormatButtons(GraphicsView *view, QHBoxLayout *layout)
   QObject::connect(colorButton, &QToolButton::clicked, view, [view]() {
     const auto shapes = selection(view);
     if (shapes.isEmpty()) return;
-    const auto color = QColorDialog::getColor(shapes.first()->getLineColor(), view);
+    const auto color = selectColor(shapes.first()->getLineColor(), view);
     if (color.isValid()) change(view, selection(view), [color](ShapeAnnotation *s) { s->setLineColor(color); });
   });
   auto width = menu(QObject::tr("Width"), "stroke", strokeIcon(ink, 4, Qt::SolidLine));
@@ -317,7 +386,7 @@ void addFormatButtons(GraphicsView *view, QHBoxLayout *layout)
   QObject::connect(button(QObject::tr("Fill"), "fill", QIcon(":/Resources/icons/fillstyle.svg")), &QToolButton::clicked, view, [view]() {
     const auto shapes = selection(view);
     if (shapes.isEmpty()) return;
-    auto color = QColorDialog::getColor(shapes.first()->getFillColor(), view);
+    auto color = selectColor(shapes.first()->getFillColor(), view);
     if (color.isValid()) change(view, selection(view), [color](ShapeAnnotation *s) {
       s->setFillColor(color);
       s->setFillPattern(StringHandler::FillSolid);

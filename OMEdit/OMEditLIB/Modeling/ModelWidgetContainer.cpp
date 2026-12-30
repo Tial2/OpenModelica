@@ -63,6 +63,7 @@
 #include "QuickInsertWidget.h"
 #include "BlockStyleDialog.h"
 #include "CanvasTools.h"
+#include "FluidMedia.h"
 #include <QSettings>
 #include "Util/Utilities.h"
 
@@ -1457,12 +1458,14 @@ bool GraphicsView::addConnectionHelper(LineAnnotation *pConnectionLineAnnotation
   const QString startElementName = pConnectionLineAnnotation->getStartElementName();
   const QString endElementName = pConnectionLineAnnotation->getEndElementName();
   if (mpModelWidget->getModelInstance()->isValidConnection(startElementName, endElementName)) {
+    if (!FluidMedia::allowConnection(mpModelWidget, pConnectionLineAnnotation)) return false;
     ModelInfo oldModelInfo = mpModelWidget->createModelInfo();
     ModelInstance::Connection *pConnection = GraphicsView::createModelInstanceConnection(mpModelWidget->getModelInstance(), pConnectionLineAnnotation);
     if (pConnection && addConnectionToClass(pConnectionLineAnnotation)) {
       addConnectionToView(pConnectionLineAnnotation, false);
+      const bool changed = FluidMedia::synchronize(mpModelWidget, pConnectionLineAnnotation->getStartElementName());
       ModelInfo newModelInfo = mpModelWidget->createModelInfo();
-      mpModelWidget->getUndoStack()->push(new OMCUndoCommand(mpModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo, "Add Connection", true));
+      mpModelWidget->getUndoStack()->push(new OMCUndoCommand(mpModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo, "Add Connection", !changed));
       mpModelWidget->updateModelText();
       return true;
     } else {
@@ -1536,6 +1539,21 @@ QString updateConnectionIndexes(const QString &connectionComponentName, int &com
  */
 void GraphicsView::addConnectionDetails(LineAnnotation *pConnectionLineAnnotation)
 {
+  auto line = pConnectionLineAnnotation;
+  if (line->isConnection() && line->getPoints().size() >= 2 && mpModelWidget->getLibraryTreeItem()->isModelica()
+      && line->getSmooth() == StringHandler::SmoothNone && !line->getPoints().isDynamicSelectExpression()) {
+    // Older diagrams can store endpoints at the previous, stretched icon bounds.
+    line->adjustGeometries();
+    for (bool start : {true, false}) {
+      auto port = start ? line->getStartElement() : line->getEndElement();
+      if (!port || !port->getParentElement() || port->isArray()) continue;
+      const auto center = line->mapFromScene(port->sceneBoundingRect().center());
+      const auto &points = line->getPoints();
+      if (QLineF(center, points.at(start ? 0 : points.size() - 1)).length() < 0.001) continue;
+      if (start) line->updateStartPoint(center);
+      else line->updateEndPoint(center);
+    }
+  }
   // Add the start element connection details.
   Element *pStartElement = pConnectionLineAnnotation->getStartElement();
   if (pStartElement) {
@@ -1581,6 +1599,7 @@ void GraphicsView::addConnectionDetails(LineAnnotation *pConnectionLineAnnotatio
  */
 void GraphicsView::addConnectionToView(LineAnnotation *pConnectionLineAnnotation, bool inherited)
 {
+  pConnectionLineAnnotation->setShapeFlags(!isVisualizationView());
   // first remove any corner items if they exist just to avoid double drawing
   pConnectionLineAnnotation->removeCornerItems();
   pConnectionLineAnnotation->drawCornerItems();
@@ -3710,15 +3729,71 @@ static bool isSignalSource(Element *port)
   return direction == (port->isRoot() ? "input" : "output");
 }
 
-static void collectOccupiedConnectors(ModelInstance::Model *model, QSet<QString> &occupied)
+static void collectOccupiedConnectors(ModelInstance::Model *model, QSet<QString> &occupied,
+                                      QMultiHash<QString, QString> *neighbors = nullptr)
 {
   for (auto connection : model->getConnections()) {
+    if (neighbors && connection->getStartConnector() && connection->getEndConnector()) {
+      auto a = connection->getStartConnector()->getName(), b = connection->getEndConnector()->getName();
+      neighbors->insert(a, b);
+      neighbors->insert(b, a);
+    }
     if (auto start = connection->getStartConnector()) occupied.insert(start->getName());
     if (auto end = connection->getEndConnector()) occupied.insert(end->getName());
   }
   for (auto element : model->getElements()) {
-    if (element->isExtend() && element->getModel()) collectOccupiedConnectors(element->getModel(), occupied);
+    if (element->isExtend() && element->getModel()) collectOccupiedConnectors(element->getModel(), occupied, neighbors);
   }
+}
+
+static int nearestWireSegment(const QVector<QPointF> &points, QPointF click, QPointF *tap = nullptr)
+{
+  int segment = -1;
+  qreal distance = std::numeric_limits<qreal>::max();
+  for (int i = 1; i < points.size(); ++i) {
+    auto a = points.at(i - 1), b = points.at(i);
+    if (a == b) continue;
+    if (a.x() != b.x() && a.y() != b.y()) return -1;
+    const QRectF rect = QRectF(a, b).normalized();
+    QPointF candidate(qBound(rect.left(), click.x(), rect.right()), qBound(rect.top(), click.y(), rect.bottom()));
+    const qreal d = QLineF(candidate, click).length();
+    if (d < distance) {
+      segment = i;
+      distance = d;
+      if (tap) *tap = candidate;
+    }
+  }
+  return segment;
+}
+
+static Element *routeToTap(GraphicsView *view, LineAnnotation *wire, QPointF pos, QVector<QPointF> &route)
+{
+  Element *start = wire->getStartElement(), *end = wire->getEndElement();
+  if (!isBranchPort(start) || !isBranchPort(end) || view->getConnectorName(start) != wire->getStartElementName()
+      || view->getConnectorName(end) != wire->getEndElementName() || wire->getSmooth() != StringHandler::SmoothNone) return nullptr;
+  const bool directed = !start->getModelComponent()->getDirection().isEmpty() || !end->getModelComponent()->getDirection().isEmpty();
+  if (directed && isSignalSource(start) == isSignalSource(end)) return nullptr;
+  route = wire->getPoints();
+  if (isSignalSource(end)) {
+    std::swap(start, end);
+    std::reverse(route.begin(), route.end());
+  }
+  for (auto &point : route) point = wire->mapToScene(point);
+  QPointF tap;
+  const int segment = nearestWireSegment(route, view->snapPointToGrid(pos), &tap);
+  if (segment < 0 || tap == route.at(segment - 1) || tap == route.at(segment) || !wire->contains(wire->mapFromScene(pos))) return nullptr;
+  route.resize(segment);
+  route.append(tap);
+  return start;
+}
+
+static void setWireRoute(LineAnnotation *wire, const QVector<QPointF> &points)
+{
+  wire->emitPrepareGeometryChange();
+  wire->setPoints(points);
+  wire->adjustGeometries();
+  wire->removeRedundantPointsGeometriesAndCornerItems();
+  wire->update();
 }
 
 void GraphicsView::startConnectionBranch()
@@ -3727,52 +3802,11 @@ void GraphicsView::startConnectionBranch()
   if (!wire || !wire->isSelected() || !mConnectionsList.contains(wire) || scene()->selectedItems().size() != 1
       || !isDiagramView() || !canInsertElements() || wire->isInheritedShape() || mpModelWidget->getLibraryTreeItem()->isReadOnly()) return;
 
-  auto hint = [this](const QString &message) {
-    QToolTip::showText(viewport()->mapToGlobal(mapFromScene(mConnectionClickPosition)), message, viewport());
-  };
-  Element *start = wire->getStartElement();
-  Element *end = wire->getEndElement();
-  if (!isBranchPort(start) || !isBranchPort(end) || getConnectorName(start) != wire->getStartElementName()
-      || getConnectorName(end) != wire->getEndElementName()) {
-    hint(tr("Choose a connection between two scalar connectors."));
-    return;
-  }
-  const bool directed = !start->getModelComponent()->getDirection().isEmpty() || !end->getModelComponent()->getDirection().isEmpty();
-  if (directed && isSignalSource(start) == isSignalSource(end)) {
-    hint(tr("This connection has no unique signal source."));
-    return;
-  }
-  // The new equation shares a real port. Only the line annotation follows the existing wire.
-  QVector<QPointF> points = wire->getPoints();
-  if (isSignalSource(end)) {
-    std::swap(start, end);
-    std::reverse(points.begin(), points.end());
-  }
-  const QPointF click = wire->mapFromScene(mConnectionClickPosition);
-  const QPointF snapped = wire->mapFromScene(snapPointToGrid(mConnectionClickPosition));
-  int segment = -1;
-  qreal distance = std::numeric_limits<qreal>::max();
-  QPointF tap;
-  for (int i = 1; i < points.size(); ++i) {
-    const auto a = points.at(i - 1);
-    const auto b = points.at(i);
-    if (a == b) continue;
-    if (wire->getSmooth() != StringHandler::SmoothNone || (a.x() != b.x() && a.y() != b.y())) {
-      hint(tr("Branching requires a wire with horizontal and vertical segments."));
-      return;
-    }
-    const QRectF rect = QRectF(a, b).normalized();
-    const QPointF candidate(qBound(rect.left(), snapped.x(), rect.right()), qBound(rect.top(), snapped.y(), rect.bottom()));
-    const qreal d = QLineF(candidate, click).length();
-    if (d < distance) {
-      segment = i;
-      distance = d;
-      tap = candidate;
-    }
-  }
-  if (segment < 0 || tap == points.at(segment - 1) || tap == points.at(segment)
-      || !wire->contains(click)) {
-    hint(tr("Click the middle of a wire segment, away from its bends and ends."));
+  QVector<QPointF> route;
+  Element *start = routeToTap(this, wire, mConnectionClickPosition, route);
+  if (!start) {
+    QToolTip::showText(viewport()->mapToGlobal(mapFromScene(mConnectionClickPosition)),
+                       tr("Click a straight segment between scalar connectors, away from bends and ends."), viewport());
     return;
   }
   // Include connections without a Line annotation, which have no graphics item.
@@ -3783,17 +3817,108 @@ void GraphicsView::startConnectionBranch()
   MainWindow::instance()->getConnectModeAction()->setChecked(true);
   addConnection(start);
   auto branch = mpConnectionLineAnnotation;
-  branch->clearPoints();
-  for (int i = 0; i < segment; ++i) branch->addPoint(wire->mapToScene(points.at(i)));
-  mConnectionClickPosition = wire->mapToScene(tap);
-  branch->addPoint(mConnectionClickPosition);
-  branch->removeRedundantPointsGeometriesAndCornerItems();
+  setWireRoute(branch, route);
+  mConnectionClickPosition = route.last();
   branch->addPoint(mConnectionClickPosition);
   branch->addPoint(mConnectionClickPosition);
   branch->setLineColor(wire->getLineColor());
   branch->setLinePattern(wire->getLinePattern());
   branch->setLineThickness(wire->getLineThickness());
   setFocus(Qt::ActiveWindowFocusReason);
+}
+
+bool GraphicsView::joinConnectionAt(const QPoint &position)
+{
+  if (!isDiagramView() || isVisualizationView() || mpModelWidget->isElementMode() || mpModelWidget->getLibraryTreeItem()->isReadOnly()
+      || !mpModelWidget->getLibraryTreeItem()->isModelica() || mpModelWidget->getLibraryTreeItem()->isSystemLibrary()) return false;
+  LineAnnotation *wire = nullptr;
+  for (auto item : items(position)) {
+    auto line = dynamic_cast<LineAnnotation*>(item);
+    if (!line || line == mpConnectionLineAnnotation || !line->isConnection() || line->isInheritedShape()) continue;
+    if (wire) {
+      QToolTip::showText(viewport()->mapToGlobal(position), tr("Choose a single wire away from crossings."), viewport());
+      return true;
+    }
+    wire = line;
+  }
+  if (!wire) return false;
+
+  QVector<QPointF> route;
+  Element *source = routeToTap(this, wire, mapToScene(position), route);
+  auto draft = mpConnectionLineAnnotation;
+  auto port = draft->getStartElement();
+  if (!source || !isBranchPort(port)) {
+    QToolTip::showText(viewport()->mapToGlobal(position), tr("Choose a straight segment between scalar connectors."), viewport());
+    return true;
+  }
+  const QString from = getConnectorName(source), to = getConnectorName(port);
+  QMultiHash<QString, QString> neighbors;
+  QSet<QString> occupied;
+  collectOccupiedConnectors(mpModelWidget->getModelInstance(), occupied, &neighbors);
+  QSet<QString> visited{from};
+  QList<QString> pending{from};
+  while (!pending.isEmpty()) {
+    const auto adjacent = neighbors.values(pending.takeLast());
+    for (const auto &name : adjacent) {
+      if (!visited.contains(name)) {
+        visited.insert(name);
+        pending.append(name);
+      }
+    }
+  }
+  const bool signal = !port->getModelComponent()->getDirection().isEmpty() || isSignalSource(source);
+  if (visited.contains(to) || (signal && (isSignalSource(port) || occupied.contains(to)))
+      || !mpModelWidget->getModelInstance()->isValidConnection(from, to)) {
+    QToolTip::showText(viewport()->mapToGlobal(position), tr("This would duplicate a connection or join incompatible ports."), viewport());
+    return true;
+  }
+  QVector<QPointF> leg = draft->getPoints();
+  if (leg.size() < 3) return false;
+  leg.resize(leg.size() - 2);
+  const auto tap = route.last();
+  const bool horizontal = route.at(route.size() - 2).y() == tap.y();
+  const QPointF tail = leg.last();
+  if (leg.size() > 1 && horizontal == (leg.at(leg.size() - 2).y() == tail.y())
+      && tap.x() != tail.x() && tap.y() != tail.y()) {
+    // Meet both parallel segments perpendicularly so neither junction slides along its wire.
+    const QPointF middle = snapPointToGrid((tap + tail) / 2);
+    route.append(horizontal ? QPointF(tap.x(), middle.y()) : QPointF(middle.x(), tap.y()));
+    route.append(horizontal ? QPointF(tail.x(), middle.y()) : QPointF(middle.x(), tail.y()));
+  } else {
+    route.append(horizontal ? QPointF(tap.x(), tail.y()) : QPointF(tail.x(), tap.y()));
+  }
+  for (auto it = leg.crbegin(); it != leg.crend(); ++it) route.append(*it);
+  setIsCreatingConnection(false);
+  draft->setStartElement(source);
+  draft->setStartElementName(from);
+  draft->setEndElement(port);
+  draft->setEndElementName(to);
+  draft->setLineThickness(wire->getLineThickness());
+  draft->setLineColor(wire->getLineColor());
+  draft->setLinePattern(wire->getLinePattern());
+  setWireRoute(draft, route);
+  if (!addConnectionHelper(draft)) removeCurrentConnection();
+  mpConnectionLineAnnotation = nullptr;
+  return true;
+}
+
+void GraphicsView::moveWireSegment(const QPoint &position)
+{
+  auto line = mpDraggedWire.data();
+  auto points = mOriginalRoute;
+  const int i = mDraggedSegment;
+  const bool horizontal = points[i].y() == points[i - 1].y();
+  const auto snapped = line->mapFromScene(snapPointToGrid(mapToScene(position)));
+  if (horizontal) {
+    points[i - 1].setY(snapped.y());
+    points[i].setY(snapped.y());
+  } else {
+    points[i - 1].setX(snapped.x());
+    points[i].setX(snapped.x());
+  }
+  if (i == 1) points.prepend(mOriginalRoute.first());
+  if (i == mOriginalRoute.size() - 1) points.append(mOriginalRoute.last());
+  setWireRoute(line, points);
 }
 
 /*!
@@ -4346,6 +4471,15 @@ void GraphicsView::copyItems(bool cut)
 
     QJsonObject jsonObject;
     jsonObject.insert(QLatin1String("components"), componentsJsonArray);
+    if (!componentsJsonArray.isEmpty() && mpModelWidget->getLibraryTreeItem()->isModelica()) {
+      QStringList copied;
+      QSet<QString> selected;
+      for (const auto &component : componentsJsonArray) selected.insert(component.toObject().value("name").toString());
+      for (const auto &entry : FluidMedia::automaticMedia(mpModelWidget).split(',', Qt::SkipEmptyParts)) {
+        if (selected.contains(entry.section('.', 0, 0))) copied.append(entry);
+      }
+      jsonObject.insert("automaticMedia", copied.join(','));
+    }
     jsonObject.insert(QLatin1String("connections"), connectionsJsonArray);
     QJsonDocument jsonDocument(jsonObject);
     QByteArray json = jsonDocument.toJson(QJsonDocument::Compact);
@@ -4778,6 +4912,13 @@ void GraphicsView::pasteItems(QPointF positionOffset)
       bool state = isAddClassAnnotationNeeded();
       mpModelWidget->drawModelIconDiagramShapes(shapesList, this, false);
       setAddClassAnnotationNeeded(state);
+      QStringList copied;
+      QSet<QString> inserted;
+      for (auto element : newElements) inserted.insert(element->getName());
+      for (const auto &entry : jsonObject.value("automaticMedia").toString().split(',', Qt::SkipEmptyParts)) {
+        if (inserted.contains(entry.section('.', 0, 0))) copied.append(entry);
+      }
+      FluidMedia::synchronize(mpModelWidget, {}, copied.join(','));
       ModelInfo newModelInfo = mpModelWidget->createModelInfo();
       mpModelWidget->getUndoStack()->push(new OMCUndoCommand(mpModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo, action));
       // update the model text
@@ -4954,8 +5095,9 @@ void GraphicsView::deleteItems()
   mpModelWidget->beginMacro("Delete items");
   ModelInfo oldModelInfo = mpModelWidget->createModelInfo();
   emit deleteSignal();
+  const bool mediaChanged = FluidMedia::synchronize(mpModelWidget);
   ModelInfo newModelInfo = mpModelWidget->createModelInfo();
-  mpModelWidget->getUndoStack()->push(new OMCUndoCommand(mpModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo, QString("Delete items"), true));
+  mpModelWidget->getUndoStack()->push(new OMCUndoCommand(mpModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo, QString("Delete items"), !mediaChanged));
   mpModelWidget->updateClassAnnotationIfNeeded();
   mpModelWidget->updateModelText();
   mpModelWidget->endMacro();
@@ -5990,8 +6132,9 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
     CanvasTools::trimLine(this, event->pos());
     return;
   }
-  // if left button presses and we are creating a connector
+  mpDraggedWire.clear();
   if (isCreatingConnection()) {
+    if (!connectorElementAtPosition(event->pos()) && joinConnectionAt(event->pos())) return;
     if (!mBranchOccupiedConnectors.isEmpty()) {
       if (auto target = connectorElementAtPosition(event->pos())) {
         addConnection(target);
@@ -6043,6 +6186,13 @@ void GraphicsView::mousePressEvent(QMouseEvent *event)
       if (line->isConnection() && (!line->isSelected() || !event->modifiers().testFlag(Qt::ControlModifier))) {
         mpLastClickedConnection = line;
         mConnectionClickPosition = scenePos;
+        if (event->button() == Qt::LeftButton && !event->modifiers() && canInsertElements()
+            && !mpModelWidget->getLibraryTreeItem()->isReadOnly() && !line->isInheritedShape()
+            && line->getSmooth() == StringHandler::SmoothNone && !connectorElementAtPosition(event->pos())) {
+          mOriginalRoute = line->getPoints();
+          mDraggedSegment = nearestWireSegment(mOriginalRoute, line->mapFromScene(scenePos));
+          if (mDraggedSegment > 0) mpDraggedWire = line;
+        }
       }
     }
     // save the position of all components
@@ -6114,6 +6264,11 @@ void GraphicsView::mouseMoveEvent(QMouseEvent *event)
       return;
     }
     mDragStarted = true;
+    if (mpDraggedWire) mpDraggedWire->removeCornerItems();
+  }
+  if (mpDraggedWire && mDragStarted && event->buttons().testFlag(Qt::LeftButton)) {
+    moveWireSegment(event->pos());
+    return;
   }
   mLastMouseScenePosition = mapToScene(event->pos()).toPoint();
   mHasLastMouseScenePosition = true;
@@ -6255,9 +6410,24 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent *event)
     }
   }
   QGraphicsView::mouseReleaseEvent(event);
+  if (mpDraggedWire && mDragStarted) {
+    auto line = mpDraggedWire.data();
+    moveWireSegment(event->pos());
+    mpDraggedWire.clear();
+    line->drawCornerItems();
+    line->setCornerItemsActiveOrPassive();
+    const auto after = line->getOMCShapeAnnotation();
+    if (after != line->getOldAnnotation()) {
+      mpModelWidget->getUndoStack()->push(new UpdateConnectionCommand(line, line->getOldAnnotation(), after));
+      mpModelWidget->updateModelText();
+    }
+  }
+  mpDraggedWire.clear();
   if (draggedWire && isCreatingConnection()) {
     Element *target = connectorElementAtPosition(event->pos());
     if (target && target != mpConnectionLineAnnotation->getStartElement()) addConnection(target);
+    else if (!target && (event->pos() - mMousePressPosition).manhattanLength() >= QApplication::startDragDistance())
+      joinConnectionAt(event->pos());
   }
 }
 
@@ -6485,6 +6655,11 @@ void GraphicsView::keyPressEvent(QKeyEvent *event)
         }
       }
     }
+  } else if (event->key() == Qt::Key_Escape && mpDraggedWire && mDragStarted) {
+    setWireRoute(mpDraggedWire, mOriginalRoute);
+    mpDraggedWire->drawCornerItems();
+    mpDraggedWire->setCornerItemsActiveOrPassive();
+    mpDraggedWire.clear();
   } else if (event->key() == Qt::Key_Escape && isCreatingConnection()) {
     removeCurrentConnection();
   } else if (event->key() == Qt::Key_Escape && isCreatingTransition()) {
@@ -7073,6 +7248,7 @@ void ModelWidget::drawModelIconDiagram(ModelInstance::Model *pModelInstance, boo
   mpDiagramGraphicsView->drawConnections(pModelInstance, inherited, modelInfo);
   mpDiagramGraphicsView->drawTransitions(pModelInstance, inherited, modelInfo);
   mpDiagramGraphicsView->drawInitialStates(pModelInstance, inherited, modelInfo);
+  if (!inherited) FluidMedia::refresh(this);
 }
 
 /*!

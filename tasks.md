@@ -10,6 +10,8 @@ You can modify this file to add tasks if you think are needed or to split up big
 
 Completed tasks:
 
+* \[x] Add [CombustionChamber2](OMEdit/EditorOnlyBuild/Examples/CombustionChamber2.mo) and [NM1_rig3](OMEdit/EditorOnlyBuild/Examples/NM1_rig3.mo). Open **Help → Quick Start and New Features → Chamber startup**. The runnable files and the saved result are beside the original rig in `aaa\Nuova cartella`. Keep the original media, CEA file, lookup and sensor classes together.
+* \[x] Open **Help → Quick Start and New Features** for illustrated instructions, examples and differences from standard OMEdit. Press Ctrl+F to search. **Save example…** exports the gain, fluid circuit or crank model. Update the [guide](OMEdit/OMEditLIB/Resources/QuickStart/guide.json) for new workflows as described in [OMEdit/AGENTS.md](OMEdit/AGENTS.md).
 * \[x] Make the main workspace where the diagram and icon are drawn infinite without a demarcation
 * \[x] Components should not be able to be enlarged or stretched normally, keep the size the same as they were build in the icon, text should not try to keep a big font when zooming in and out
 * \[x] Make the main workspace/diagram/icon/text fill up more space of the window by default
@@ -41,16 +43,49 @@ Completed tasks:
 * \[x] Open standalone models in the editor, load matching local dependencies and focus an already loaded file without a redefinition warning.
 * \[x] Branch from an existing wire using a normal Modelica connection. Keep the compiler and solver unchanged.
 * \[x] Propagate the two boundary media through a copy of the rig using its connections. Preserve explicit assignments and keep the chamber inlets separate.
+* \[x] Use the icon's initial scale for diagram components, including all three pressure sensors in NM1_rig.
+* \[x] Finish a route on an existing wire by clicking or dragging. Allow joins between separate compatible passive branches.
+* \[x] Drag straight horizontal and vertical wire segments while keeping both ports attached.
+* \[x] Match the Circle, Arc and Trim icons to the other drawing tools.
+* \[x] Add swatches, hex entry, a color preview and a full picker to Select color.
+* \[x] Select the two feed liquids at the boundaries of a shared-medium copy of the rig.
+* \[x] Show recorded variables in labels during diagram playback.
+* \[x] Add optional number formats and simple arithmetic to parameter and playback labels.
+* \[x] Investigate why OMCompiler/3rdParty and OMSimulator show local changes.
 
 Tasks to do:
 
-* \[] Some components still are stretched, enlarged or not the same as the icon, I want all of them to be sized the same as the icon, like the ports should be all the same size basically, not stretched, like the pressure sensors in NM1_rig.mo
-* \[] after branching or connecting a port I want to join it to an existing connection and branching from there, please implement this
-* \[] dragging straight sections of connections doens't work, fix it
-* \[] improve the symbols for arc, trim, and circle on the right they don't seem to fit in the other shapes in terms of style
-* \[] improve the select color window
-* \[] Changing the medium type during a running simulation is outside the UI change. The existing components use package types fixed at translation. The chamber has no exhaust connector. Introducing a new fluid mixture or exhaust model would require a separate modeling decision.
-* \[] right now to show a parameter I can just use %nameoftheparameter, I would like to have a similar power for dynamic variables that are changing over time during a simulation, find a way that is intuitive and preserves the backend modelica implementation
+### NM1 chamber simulation
+
+* The default experiment uses IDA for 0.3 s with 50 µs output intervals. Press Ctrl+Shift+O to load `NM1_rig3_res.mat` and inspect the first 8 ms. The illustrative 0.4 ms delay starts with an empty liquid inventory and ambient air. A zero-delay run starts gas generation immediately.
+* The six numeric CSV columns differ from the header. The new chamber maps column 4 to molar mass in g/mol and 5 to gamma. The fuel-side pressure sensor in the copy uses Fuel.
+* The default run peaked at 38.744 bar at 2.7 ms and settled to 37.955 bar with 1.620 g of gas. A second run with 10 µs output intervals and tighter tolerance peaked at 38.742 bar. The [result check](OMEdit/EditorOnlyBuild/Examples/CheckNM1_rig3.mos) reads the default MAT file from its working directory and checks the delay, mass inventory, pressure and steady flows.
+
+### Formatting diagram and icon labels
+
+| Label | Display |
+|---|---|
+| `%gain`, `%[p]` | Existing parameter display or recorded value |
+| `%gain:.2f` | Parameter with two decimal places |
+| `%{diameter*1000:.1f} mm` | Parameter converted from metres to millimetres |
+| `Pressure = %[p/100000:.2f] bar` | Pressure converted from Pa to bar inside a component |
+| `%[pressureSensor.p/100000:.2f] bar` | Same pressure on the parent diagram |
+| `%[(T-273.15):.1f] °C` | Temperature converted from kelvin |
+| `%[fraction*100:.1f]%%` | Percentage followed by a literal percent sign |
+
+Use braces for parameter calculations and square brackets for playback. Expressions accept numeric references, decimal or scientific constants, parentheses, unary signs and `+`, `-`, `*`, `/`, `^`. The optional formats `:.2f`, `:.2e` and `:.3g` select fixed decimals, scientific notation and significant digits. Precision can range from 0 to 16. Formatted labels and calculations use raw numeric values. Add any unit text yourself. Plain parameters keep their existing automatic display units. Invalid calculations such as division by zero show the expression in brackets.
+
+Verified with QuickBuild in the diagram, a nested component icon, the inline editor and Results → Diagram Window using saved results. At 0.498 s, `%[time:.2f]` showed `0.50` and `%[y/6*100:.1f]%%` showed `49.8%`. Saving the temporary test model preserved the expressions. Added a numeric label regression test to the Diagram suite. The separate test target was not compiled.
+
+### Scope and verification on 28 December 2026
+
+* Rebuilt the desktop UI with QuickBuild only. In the shared rig, all three pressure sensors display at the same size. Existing placements retain their stored dimensions. Diagram components use the icon coordinate system's initial scale and keep their orientation. Individual port graphics still follow the icon design.
+* Drag a straight wire sideways or click an input and finish on a straight wire. Use **Branch from here** to start from a wire. Choose a single segment away from bends and crossings. Taps require scalar connectors. Joining two driven signals or connecting a net to itself is blocked. Routes remain separate Modelica annotations.
+* On a temporary model, dragged a straight connection and a vertical branch, chose orange (#ff9633), joined a free input by dragging, undid the join and repeated it by clicking. The saved code contained both the original connection and `connect(a.y, c.u)`. Joined two separate passive wires, verified undo and checked offset junctions on a second circuit. Extended the Diagram regression source. The separate Qt test target was not built.
+* Use `%[pressureSensor.p]` on a diagram, `%[p]` inside a sensor icon or `%[time]` for playback time. In Results → Diagram Window, play or scrub the time slider. The editor reads recorded numeric values in result units and leaves the saved text intact. Missing values display as bracketed names. Standard `%parameter` and DynamicSelect remain available. Manually opened result files without model metadata must be active and named `<model>_res.mat` for the diagram to recognize them. Verified a saved example at (time, y) = (0, 0), (0.498, 2.988) and (1, 6). No live solver connection was added. Fixed and retested a crash on exit from the Results diagram caused by a toolbar callback reading deleted settings.
+* Open [NM1_rig_SharedMedium.mo](OMEdit/EditorOnlyBuild/Examples/NM1_rig_SharedMedium.mo) from the copy beside the original in `aaa\Nuova cartella` so OMEdit can load the sibling classes. Double-click `boundary` or `boundary1` and set **Feed → fluid**. The first liquid is N2O and the second is NM_50_METHANOL_50. For changing composition, enable `use_X_in` and supply two mass fractions in that order summing to one. The shared package is fixed and its composition travels via FluidPort streams. Inspect `xN2O` in the pipes, orifices and sensors, and `xN2O_ox` and `xN2O_fuel` at the chamber. New components need to use the same shared medium.
+* The original and reversed selections each checked at 252 equations and variables. A time-varying input checked at 257. Verified pure-liquid properties and enthalpy/temperature round trips. No simulation was compiled or run for this copy. Intermediate properties are approximate. The static pipes have no transport delay. The original chamber lookup table assumes the original fluid pairing. No reaction model, phase change or exhaust connector was added.
+* Git recorded a checkout of `OMCompiler/3rdParty` from the pinned `20d15e73` to `master` (`0a1c4ea4`) at 12:21 local time. `OMSimulator` stayed at `6064f024`. Three ColPack examples and 42 nested SUNDIALS answer files per checkout appear missing. Their full paths are 260–281 characters, consistent with a Windows checkout path limit. No backend files or submodule revisions were changed in this pass.
 
 ### Scope and verification on 27 December 2026
 
@@ -68,4 +103,14 @@ Tasks to do:
 * **Simulation → Propagate Fluid Media** follows direct connections between standard Modelica.Fluid ports, including numbered boundary ports. It fills missing package references on the current model after a preview. An explicit assignment starts a circuit. Conflicting assignments skip that circuit. Use the command again for new components. Applied changes form one undo step.
 * Created `NM1_rig_AutoMedia.mo` beside the original `NM1_rig.mo` in `aaa\Nuova cartella`. Edit the `Fuel` and `Oxidizer` packages at the top of the copy to change the fluids. The editor filled nine references from two boundaries. The fuel-side pressure sensor now uses Fuel. Reopening the copy and running Check Model with Modelica 4.1.0 reported 208 equations and 208 variables. The original ten files kept their checksums.
 * Rebuilt only the UI with QuickBuild. Added Diagram regression tests for branching and medium propagation. The separate test target and simulations were not run in this pass.
+
+### Live media and circuit colors
+
+* [x] Open **Simulation → Fluid Circuits and Colors** or click the droplet beside Check. Click a swatch to change that fluid across open diagrams. The desktop editor remembers the palette. Turning coloring off restores the original wire appearance. Color changes leave the Modelica line annotations unchanged.
+* [x] A fixed or explicit assignment defines a circuit. Check **Automatic** to follow the circuit and uncheck it to pin the current assignment. A disconnected automatic component retains its last package and reports **No source**. Connect it to another circuit to replace that package. Existing unmarked assignments remain explicit.
+* [x] The editor checks a new fluid connection before adding it. Cancel a conflict or keep it unresolved and inspect the red circuit. **Apply and highlight** selects the circuit's connections. Use **Simulation → Propagate Fluid Media** to review missing or stale assignments after editing source code or turning off live propagation.
+* [x] The model annotation `__OpenModelica_AutoMedia` records generated assignments. Simple local aliases are resolved for comparison. Component arrays share one package through `redeclare each`. Subsystems need a public connector and a forwarded replaceable package. Derived FluidPort connectors are recognized. Symbolic indices, arbitrary package expressions and hidden internal connections are outside this workflow.
+* [x] In the two example copies beside the original rig, the ordinary model tracks nine assignments and the shared model labels the feeds separately. The shared example declares fixed port groups, boundary choices and expected inlet fluids with `__OpenModelica_FluidPorts`, `__OpenModelica_FluidSelector` and `__OpenModelica_ExpectedFluids`. Variable mixtures keep their original wire colors.
+* [x] In the shared model, use `allowMixtures` at each boundary and `strictInlets` at the chamber. Inspect `flowing` before reading `xN2O`. Redeclare a static pipe as `StoredFeedPipe` for finite volumes. Set `initialLiquid` and `T_start`, then inspect `storedXN2O`. The chamber rejects reverse flow. The original property and lookup table limitations still apply.
+* Checked the updated AutoMedia model (208 equations), static shared model (256), two stored pipes (736), reversed boundary selections (256) and a varying input (259). These are structural checks. No dynamic simulation or separate test executable was built. QuickBuild desktop checks covered conflict cancellation, automatic assignment, deletion, reconnection, undo, redo, pinning, circuit selection and saved palette colors.
 

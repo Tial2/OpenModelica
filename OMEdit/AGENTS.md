@@ -2,6 +2,17 @@
 
 See also the top-level [AGENTS.md](../AGENTS.md).
 
+## In-app quick start
+
+When adding or changing a user-facing feature that needs explanation, update
+**Help → Quick Start and New Features** in the same change. Edit the relevant
+topic in [guide.json](OMEditLIB/Resources/QuickStart/guide.json) or add one.
+Give the exact menu path or gesture, a short example with its expected result,
+and any important difference from standard OMEdit. Keep the illustration and
+its alternative text current. Register new images and example files in
+[resource_omedit.qrc](OMEditLIB/resource_omedit.qrc). Check the topic and
+example in the rebuilt editor. Keep the guide usable offline.
+
 ## The web build
 
 The OMEdit web page is built by

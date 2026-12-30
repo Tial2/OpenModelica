@@ -1,0 +1,215 @@
+[
+  {
+    "topic": "Quick start",
+    "icon": "nav-home",
+    "title": "Your first live diagram",
+    "summary": "Try a small model that multiplies time by a gain. Keep this window open beside OMEdit while you work.",
+    "image": "start.svg",
+    "alt": "Save QuickStartGain.mo, open the file, run the model and press Play in Diagram Window.",
+    "steps": [
+      "Click <b>Save example…</b> below. Keep the name <b>QuickStartGain.mo</b>. In OMEdit, press <b>Ctrl+O</b> and open the saved file.",
+      "In <b>Diagram</b>, expect <b>gain = 2.00</b>. The output and time still show placeholders until playback. Select <b>Code</b> to see the equation. Set <b>Stop time</b> to 1 s, click <b>Check</b>, then <b>Run</b>.",
+      "Open <b>Results → Diagram Window</b>. Press Play or drag the time slider to see <code>y</code> change."
+    ],
+    "example": "At 0.50 s, gain 2 gives <b>y = 1.00</b>. At 1 s it gives <b>y = 2.00</b>. Try the <b>Labels</b> and <b>Parameter sweeps</b> topics next.",
+    "difference": "The top tabs now include <b>Code</b> (formerly Text). The left rail switches between Home, Model, Results and Debug. F1 still opens the standard OpenModelica User’s Guide.",
+    "model": "QuickStartGain.mo",
+    "keywords": "first steps example tutorial run simulate demo overview"
+  },
+  {
+    "topic": "Files and libraries",
+    "icon": "open",
+    "title": "Open a model with its dependencies",
+    "summary": "Start on Home. Use Open file for a local model, Browse libraries for installed classes, or choose one of the example cards.",
+    "image": "files.svg",
+    "alt": "A folder contains Rig.mo, Sensor.mo and Medium.mo. Opening Rig.mo loads referenced sibling classes and focuses the model tab.",
+    "steps": [
+      "Save standalone classes in separate, matching files in one folder. Open the main <code>.mo</code> with <b>Ctrl+O</b>. For a Modelica package, open its <code>package.mo</code>.",
+      "Use <b>File → Manage Libraries → Install Library</b> to find a missing library. Choose the version required by the model. The fluid and arm examples use Modelica 4.1.0.",
+      "Use <b>Ctrl+Shift+P</b> to search commands and blocks. Click the bottom <b>Errors</b> or <b>Warnings</b> tab for details after a check."
+    ],
+    "example": "If <code>Rig.mo</code> refers to <code>Sensor</code>, keep <code>Sensor.mo</code> beside it. Reopen <code>Rig.mo</code> to return to the existing tab.",
+    "difference": "OMEdit looks for matching local classes and reuses an open file. Check All Models gives a shorter summary. The interface defaults to English.",
+    "keywords": "load already loaded duplicate redefinition local class home recent files language console install libraries command palette"
+  },
+  {
+    "topic": "Canvas and keys",
+    "icon": "nav-model",
+    "title": "Place and edit blocks",
+    "summary": "Start with a writable model. Use Ctrl+N to create a Modelica class and choose Model, or open a model you can edit.",
+    "image": "canvas.svg",
+    "alt": "Double-click an empty grid to search for Gain. Ctrl-click to select more blocks. Shift-drag to pan.",
+    "steps": [
+      "<b>Double-click empty space</b> to browse the library tree. Type a class name to filter it, then double-click the desired block to insert it.",
+      "Use <b>Ctrl+click</b> to add to the selection and <b>Shift+left drag</b> to pan. <b>R</b> rotates clockwise, <b>Shift+R</b> counterclockwise. Select a block and press <b>E</b> to open its class.",
+      "Double-click a block for <b>Parameters</b> and <b>Attributes</b>. OK applies the active tab. Change shortcuts in <b>Options → General → Canvas keybindings</b>."
+    ],
+    "example": "Insert two <b>Gain</b> blocks. Ctrl-click both and press R. Change one gain on the Parameters tab, click OK and reopen the dialog to edit Attributes.",
+    "difference": "The canvas recenters as you pan and hides the main axes. Grid toggles the dots. Blocks use the icon’s initial scale, keeping labels and symbols consistent without stretching.",
+    "keywords": "rotate pan shortcuts infinite workspace zoom grid selection keyboard insert component properties model class size"
+  },
+  {
+    "topic": "Wiring and branches",
+    "icon": "connect-mode",
+    "title": "Connect, branch and reroute",
+    "summary": "Drag between compatible ports, or click the first port, click any bends and finish on the other port. Esc cancels an unfinished route.",
+    "image": "wires.svg",
+    "alt": "A single output drives two inputs. Select a straight section and use Branch from here to reach the second input.",
+    "steps": [
+      "Click a straight segment away from bends and crossings. Choose <b>Branch from here</b> on the wire toolbar, then click a free compatible scalar port. You can also finish a route on an existing wire.",
+      "Drag a horizontal segment up or down, or a vertical one sideways. Both ends stay attached. Avoid joining two driven outputs or connecting a net to itself.",
+      "<b>Ctrl+click</b> multiple wires and use the toolbar beside the last selection to set color, pattern or thickness. Pick a swatch or type a hex color."
+    ],
+    "example": "Connect a source to one Gain block, then branch to a second Gain input. Set both lines to <code>#FF9633</code>. For fluid wires, the fluid palette can override the displayed color.",
+    "difference": "Branches produce separate Modelica <code>connect</code> equations. Shared segments can move apart when rerouted. Curves, arrays and expandable connectors do not support wire taps.",
+    "keywords": "junction branch wire tap connect bend color shape drag multiple thickness route undo"
+  },
+  {
+    "topic": "Drawing and style",
+    "icon": "block-style",
+    "title": "Draw shapes and edit text in place",
+    "summary": "Use the drawing toolbar on the right in Diagram or Icon. Select an object to see the nearby formatting tools.",
+    "image": "drawing.svg",
+    "alt": "Circle stays round, Ellipse can stretch, Arc has open ends. Trim removes the clicked end of a drawn line up to the nearest crossing.",
+    "steps": [
+      "Choose <b>Circle</b>, <b>Ellipse</b> or <b>Arc</b>. Click two opposite corners. Right-click an arc and open <b>Properties</b> for its angles.",
+      "With <b>Line</b>, click each bend and double-click to finish. Esc cancels the draft. Choose <b>Trim</b> and click the end to remove up to the nearest crossing. Trim only affects straight drawing lines.",
+      "Double-click a text shape to edit it. <b>Enter</b> accepts, <b>Shift+Enter</b> adds a line and <b>Esc</b> cancels. Use the floating toolbar for font, size, emphasis or color. Right-click for Properties."
+    ],
+    "example": "Draw two crossing lines and trim one end. Open <b>Style</b> and try <b>KiCad schematic</b> to see the light background, green connections and outlined blocks.",
+    "difference": "Style presets apply to both Diagram and Icon. Use the top Style control in place of the old block appearance command.",
+    "keywords": "primitives trim arc ellipse circle properties line shapes text inline bold italic theme style kicad color font"
+  },
+  {
+    "topic": "Labels",
+    "icon": "text-shape",
+    "title": "Show a value with units",
+    "summary": "Double-click a text shape. Type ordinary words around a placeholder, then press Enter. Optional formatting controls the digits shown.",
+    "image": "labels.svg",
+    "alt": "The label Pressure = %[sensor.p/100000:.2f] bar converts 450000 Pa to Pressure = 4.50 bar during playback.",
+    "steps": [
+      "For parameters use <code>%gain</code> or <code>%gain:.2f</code>. Use braces for math, as in <code>%{diameter*1000:.1f} mm</code>.",
+      "For recorded results use <code>%[p]</code> inside a sensor icon or <code>%[sensor.p]</code> on its parent diagram. Open <b>Results → Diagram Window</b> and play or scrub the active result.",
+      "Use <code>:.2f</code> for fixed decimals, <code>:.2e</code> for scientific notation or <code>:.3g</code> for significant digits. Precision ranges from 0 to 16. Use <code>%%</code> for a percent sign."
+    ],
+    "example": "<code>Pressure = %[sensor.p/100000:.2f] bar</code><br>With <code>sensor.p</code> in Pa, 450000 displays as <b>Pressure = 4.50 bar</b>.",
+    "copy": "Pressure = %[sensor.p/100000:.2f] bar",
+    "difference": "Plain parameters retain their usual display units. Formats and calculations use raw values. Use +, -, *, /, ^ and parentheses. Missing results and invalid calculations stay in brackets.",
+    "keywords": "dynamicselect time variables formatted placeholders expressions arithmetic percent icon parameter live animation temperature %[time:.2f]"
+  },
+  {
+    "topic": "Choosing a medium",
+    "icon": "model",
+    "title": "Which fluid setup fits your model?",
+    "summary": "Start with <b>Fluid circuits</b> for ordinary pipes and sensors. For the NM1 rig, choose a copy based on when the fluid needs to change.",
+    "image": "choices.svg",
+    "alt": "BoundaryMedia uses an explicit package, AutoMedia follows connected ports and SharedMedium transports changing mass fractions over time.",
+    "steps": [
+      "<b>Fixed plumbing</b> · In <b>NM1_rig_BoundaryMedia.mo</b>, edit the package inside each boundary class. Components refer directly to <code>FuelBoundary.Medium</code> or <code>OxidizerBoundary.Medium</code>.",
+      "<b>Rewiring</b> · In <b>NM1_rig_AutoMedia.mo</b>, edit <code>Fuel</code> and <code>Oxidizer</code> in Code. The editor follows connections and updates automatic assignments before simulation.",
+      "<b>Changing feeds during a run</b> · In <b>NM1_rig_SharedMedium.mo</b>, keep the package fixed. Change the boundary composition as described in <b>Shared medium</b>."
+    ],
+    "example": "Move an automatic pressure sensor to the other line in the AutoMedia copy. Open the droplet to verify its new package. In the shared copy, read <code>xN2O</code> to see which liquid is flowing.",
+    "difference": "The rig copies are separate project files. Open them beside their dependencies. Package propagation happens in the editor. The shared model transports composition during simulation. Both can use fluid colors.",
+    "keywords": "compare propagation type package boundary setup medium NM1 rig auto shared static dynamic composition"
+  },
+  {
+    "topic": "Fluid circuits",
+    "icon": "fluidCircuits",
+    "title": "Set one medium and color the circuit",
+    "summary": "Use the droplet beside Check or open Simulation → Fluid Circuits and Colors. Each row represents a connected set of medium packages.",
+    "image": "fluids.svg",
+    "alt": "A droplet leads to the color swatch for a water circuit. The explicit boundary and automatic pipe and sensor share the new wire color.",
+    "steps": [
+      "Save <b>QuickStartFlow.mo</b> and open it with <b>Ctrl+O</b>. The source sets <b>Water</b>. The pipe and sensor follow it. In your own model, set a boundary medium and connect a pipe with a replaceable Medium.",
+      "Open the droplet. Click the <b>color swatch</b>, choose a color and click <b>OK</b> in both windows. <b>Apply and highlight</b> selects a circuit. Switch off coloring to see the saved line colors.",
+      "Enable <b>Automatically propagate media</b>. Check a component’s box to follow the circuit or uncheck it to pin the assignment. After code edits, choose <b>Simulation → Propagate Fluid Media</b>, review and click <b>Apply</b>."
+    ],
+    "example": "Disconnect the sensor. It keeps its last setting and shows <b>No source</b>. Reconnect to a different circuit and an automatic sensor follows it. A conflict prompts you to cancel or keep it unresolved in red.",
+    "difference": "OMEdit writes standard package redeclarations and tracks generated ones in the model. The palette stays local to the editor. Existing unmarked assignments stay explicit.",
+    "model": "QuickStartFlow.mo",
+    "keywords": "propagate medium media color automatic fluid connections validation explicit water source no source pin assignments inspector"
+  },
+  {
+    "topic": "Fluid edge cases",
+    "icon": "modeltext",
+    "title": "Resolve a fluid conflict",
+    "summary": "A successful Check Model can miss an unintended fluid pairing. Inspect the assignments in the droplet window before trusting a circuit.",
+    "image": "conflict.svg",
+    "alt": "Two sources with different media meet at a junction highlighted in red. A heat exchanger with two distinct packages keeps the paths independent.",
+    "steps": [
+      "Any recognized explicit assignment can define a circuit, including a sensor. If two definitions disagree, <b>Cancel</b> the new connection. Use <b>Keep unresolved</b> only to inspect a draft.",
+      "Select the circuit and choose <b>Apply and highlight</b>. Correct the connection, or make an outdated manual assignment automatic. Keep at least one explicit or fixed definition on a closed loop.",
+      "Expose a public FluidPort and forward its replaceable package through a subsystem. Separate packages keep a heat exchanger’s sides independent. An array shares one package across its elements."
+    ],
+    "example": "In <b>QuickStartFlow.mo</b>, disconnect the source. The pipe and sensor should show <b>No source</b>. Undo to restore the circuit. In <b>NM1_rig_AutoMedia.mo</b>, two sources feed nine automatic assignments.",
+    "difference": "The editor follows recognized connections at edit time, even through a closed valve. It supports derived FluidPort connectors and numeric indices. Review symbolic indices and complex package expressions manually.",
+    "keywords": "AutoMedia BoundaryMedia conflicts validation package medium array connector hierarchy subsystem closed loop source circuit propagation"
+  },
+  {
+    "topic": "Shared medium",
+    "icon": "link",
+    "title": "Choose a liquid at a boundary",
+    "summary": "The optional NM1_rig_SharedMedium.mo example uses one fixed FeedMedium package. Its composition travels through standard FluidPort streams during simulation.",
+    "image": "mixture.svg",
+    "alt": "The two feed choices correspond to mass fractions {1,0} and {0,1}. A static pipe passes composition through, while a stored pipe retains an inventory.",
+    "steps": [
+      "Open this local example beside its dependency files. Double-click <b>boundary</b> or <b>boundary1</b>. Select <b>Feed → fluid</b> and choose NitrousOxide or FuelBlend.",
+      "For a varying input, enable <code>use_X_in</code> and connect two nonnegative mass fractions that sum to one. The order is N2O, then NM_50_METHANOL_50. Disable <code>allowMixtures</code> for pure feeds.",
+      "Read <code>xN2O</code> when <code>flowing</code> is true. For storage, redeclare the pipe as <code>StoredFeedPipe</code>, set <code>initialLiquid</code> and <code>T_start</code>, then plot <code>storedXN2O</code>."
+    ],
+    "example": "<code>{1,0}</code> represents the first liquid. <code>{0,1}</code> represents the second. Static pipes have no transport delay. Variable mixtures keep the original wire color.",
+    "difference": "Composition transport belongs to this example. Intermediate properties are approximate. The chamber assumes the original pair and rejects reverse flow. Enable <code>strictInlets</code> to stop on a mismatch.",
+    "keywords": "dynamic mixture mass fractions boundary propellant medium media automatic storage transport initial conditions flow reversal sensor"
+  },
+  {
+    "topic": "Chamber startup",
+    "icon": "plot-window",
+    "title": "Inspect the first milliseconds of NM1",
+    "summary": "The local <b>NM1_rig3.mo</b> example uses <b>CombustionChamber2</b>. Liquid waits for a fixed delay before it becomes gas. Chamber pressure follows gas mass and temperature.",
+    "image": "chamber.svg",
+    "alt": "The simulation starts at ambient pressure. Gas generation begins at 0.4 ms. Pressure peaks at 38.74 bar at 2.7 ms. Inlet and nozzle flows converge to 0.672 kg/s.",
+    "steps": [
+      "Open <b>NM1_rig3.mo</b> beside its dependencies with <b>Ctrl+O</b>. Press <b>Ctrl+Shift+O</b> to load <b>NM1_rig3_res.mat</b>, or run for 0.3 s using the original CEA file.",
+      "In <b>Results</b>, expand <b>combustionChamber</b>. Plot <code>p</code> in bar and zoom to 0–0.008 s. In a separate plot, select <code>mdot_in</code>, <code>mdot_burn</code> and <code>mdot_out</code>.",
+      "Compare <code>m_pending</code> with <code>m_gas</code>. Their sum is <code>m_cc</code>. Use <b>Diagram Window</b> and scrub the time slider to see the values on the rig."
+    ],
+    "example": "Double-click the chamber, set <code>tau</code> to zero and run again. Gas generation now starts immediately and <code>m_pending</code> stays zero.",
+    "difference": "This example replaces the original steady flow balance with mass storage. The 0.4 ms delay is illustrative. CEA sets equilibrium properties. The model omits ignition kinetics and a separate energy balance.",
+    "keywords": "combustion chamber NM1 rig3 CEA pressure gas nozzle mass flow startup dynamic transient delay tau"
+  },
+  {
+    "topic": "Parameter sweeps",
+    "icon": "parametric-plot-window",
+    "title": "Plot the final value from several runs",
+    "summary": "Use a sweep to see how one recorded output responds when you vary an editable Real parameter.",
+    "image": "sweep.svg",
+    "alt": "A sweep of gain from 2 to 4 in five runs plots five final y values rising from 2 to 4.",
+    "steps": [
+      "Save and open <b>QuickStartGain.mo</b>. Run it locally with a native simulation target for 1 s. The sweep needs the local executable. An imported results file alone cannot run it.",
+      "In <b>Results</b>, open <b>New Parametric Plot Window</b> and click <b>Parameter sweep…</b>. Select the simulation and choose <code>gain</code> as Parameter.",
+      "Set <b>From</b> to 2, <b>To</b> to 4 and <b>Runs</b> to 5. Choose <code>y</code> under <b>Final value of</b>. Click <b>Run sweep</b>."
+    ],
+    "example": "With <code>y = gain * time</code> and a 1 s stop time, the five final values are <b>2, 2.5, 3, 3.5 and 4</b>.",
+    "difference": "An ordinary parametric plot pairs two recorded variables. This tool runs a simulation per point and keeps the sweep curve in memory. The original result file stays intact. Plot lines use smoother rendering.",
+    "model": "QuickStartGain.mo",
+    "keywords": "plot results sweep parametric run antialiasing parameter graph re-simulate"
+  },
+  {
+    "topic": "Crank arm",
+    "icon": "simulate-animation",
+    "title": "Watch the arm trace five petals",
+    "summary": "CrankFlower is a mechanical example for Modelica 4.1.0. One motor drives two hinged links. The red pen follows the teal guide.",
+    "image": "arm.svg",
+    "alt": "Two hinged links reach a red pen on a five-petal trajectory. The blue crank turns once every six seconds.",
+    "steps": [
+      "Click <b>Save example…</b> and open <b>CrankFlower.mo</b>. Run for <b>6 s</b>. If you already have the separate preview, open <b>CrankFlower_res.csv</b> with <b>Ctrl+Shift+O</b> instead.",
+      "Select <b>Results → Diagram Window</b>. Press Play or drag the slider. The elbow folds the arm while X and Y update in millimetres.",
+      "Plot <code>tipY</code> against <code>tipX</code> in a parametric plot for the path. One turn takes 60 divided by the speed in rpm. Try <code>rpm = 20</code>, enter <b>3</b> in Stop time and run again."
+    ],
+    "example": "At 10 rpm the default arm reaches 500 mm at the start, folds back to the center at 0.60 s and reaches the next petal at 1.20 s.",
+    "difference": "The moving shapes use DynamicSelect. The coordinate labels use this build’s playback expressions. A separate kinematic CSV preview contains positions only. Run a simulation to obtain <code>driveTorque</code>.",
+    "model": "CrankFlower.mo",
+    "keywords": "crankflower mechanical mechanism animation hinges play results diagram window csv mat file gear"
+  }
+]

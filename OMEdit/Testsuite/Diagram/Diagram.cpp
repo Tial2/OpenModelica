@@ -44,6 +44,17 @@
 #include "Modeling/ModelWidgetContainer.h"
 #include "Modeling/Commands.h"
 #include "Annotations/LineAnnotation.h"
+#include "Annotations/TextAnnotation.h"
+#include "Element/Element.h"
+#include <QAction>
+#include <QDialog>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QDialogButtonBox>
 #include <QPushButton>
@@ -80,6 +91,53 @@ void Diagram::chuaCircuit()
   QModelIndex modelIndex = MainWindow::instance()->getLibraryWidget()->getLibraryTreeModel()->libraryTreeItemIndex(pLibraryTreeItem);
   QModelIndex proxyIndex = MainWindow::instance()->getLibraryWidget()->getLibraryTreeProxyModel()->mapFromSource(modelIndex);
   MainWindow::instance()->getLibraryWidget()->getLibraryTreeView()->libraryTreeItemDoubleClicked(proxyIndex);
+}
+
+void Diagram::quickStart()
+{
+  auto main = MainWindow::instance();
+  auto action = main->findChild<QAction*>("OpenQuickStart");
+  QVERIFY(action);
+  action->trigger();
+  auto guide = main->findChild<QDialog*>("OMEditQuickStart");
+  QVERIFY(guide && guide->isVisible() && !guide->isModal());
+  auto topics = guide->findChild<QListWidget*>("GuideTopics");
+  auto search = guide->findChild<QLineEdit*>("GuideSearch");
+  auto title = guide->findChild<QLabel*>("GuideTitle");
+  auto image = guide->findChild<QWidget*>("GuideIllustration");
+  auto save = guide->findChild<QPushButton*>("GuideSaveExample");
+  QVERIFY(topics && search && title && image && save);
+
+  const QString path = ":/Resources/QuickStart/";
+  QFile file(path + "guide.json");
+  QVERIFY(file.open(QIODevice::ReadOnly));
+  const auto pages = QJsonDocument::fromJson(file.readAll()).array();
+  QVERIFY(!pages.isEmpty());
+  QCOMPARE(topics->count(), int(pages.size()));
+  for (int i = 0; i < topics->count(); ++i) {
+    topics->setCurrentRow(i);
+    const auto page = pages.at(i).toObject();
+    QCOMPARE(title->text(), page.value("title").toString());
+    QVERIFY(!page.value("steps").toArray().isEmpty());
+    QVERIFY(!page.value("example").toString().isEmpty());
+    QVERIFY(!page.value("difference").toString().isEmpty());
+    QVERIFY(image->isVisible() && !image->accessibleName().isEmpty());
+    QCOMPARE(save->isVisible(), page.contains("model"));
+    if (save->isVisible()) {
+      QVERIFY(QFile::exists(path + page.value("model").toString()));
+    }
+  }
+  search->setText("no_such_topic");
+  QVERIFY(!title->isVisible() && !save->isVisible());
+  search->setText("pressure :.2e");
+  QVERIFY(title->isVisible() && topics->currentItem());
+  QCOMPARE(topics->currentItem()->text(), QString("Labels"));
+  search->clear();
+  guide->close();
+  action->trigger();
+  QVERIFY(guide->isVisible());
+  QCOMPARE(main->findChildren<QDialog*>("OMEditQuickStart").size(), 1);
+  guide->close();
 }
 
 void Diagram::openStandaloneFile()
@@ -141,6 +199,50 @@ void Diagram::openStandaloneFile()
   }
 }
 
+void Diagram::numericLabels()
+{
+  QTemporaryDir directory;
+  QFile file(directory.filePath("NumericLabels.mo"));
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  file.write(R"(model NumericLabels
+    parameter Real gain = 2;
+    annotation(Diagram(graphics={Text(extent={{-80,-10},{80,10}},textString="t = %[time]")}));
+  end NumericLabels;)");
+  file.close();
+  auto library = MainWindow::instance()->getLibraryWidget();
+  library->openFile(file.fileName());
+  auto tree = library->getLibraryTreeModel();
+  auto item = tree->findLibraryTreeItemOneLevel("NumericLabels");
+  QVERIFY(item && item->getModelWidget());
+  auto view = item->getModelWidget()->getDiagramGraphicsView();
+  item->getModelWidget()->getDiagramViewToolButton()->setChecked(true);
+  QCoreApplication::processEvents();
+  QCOMPARE(view->getShapesList().size(), 1);
+  auto label = dynamic_cast<TextAnnotation*>(view->getShapesList().first());
+  QVERIFY(label);
+  const auto saved = label->getOMCShapeAnnotation();
+  QVERIFY(label->updateResultLabel(0.25));
+  QCOMPARE(label->getTextString(), QString("t = 0.25"));
+  QCOMPARE(label->getOMCShapeAnnotation(), saved);
+  label->updateTextString();
+  QCOMPARE(label->getTextString(), QString("t = %[time]"));
+
+  label->setTextString("%gain | %gain:.2f | %{(gain-3)*-2:.0f} | %{gain/1e3:.2g}");
+  label->updateTextString();
+  QCOMPARE(label->getTextString(), QString("2 | 2.00 | 2 | 0.002"));
+  const QString pattern = "Gain %gain:.1f at %[time:.3f] s, %[time*100:.1f]%%, %[time^2+2*gain:.2f]";
+  label->setTextString(pattern);
+  QVERIFY(label->updateResultLabel(0.25));
+  QCOMPARE(label->getTextString(), QString("Gain 2.0 at 0.250 s, 25.0%, 4.06"));
+  QVERIFY(label->updateResultLabel(1));
+  QCOMPARE(label->getTextString(), QString("Gain 2.0 at 1.000 s, 100.0%, 5.00"));
+  QCOMPARE(label->textTemplate(), pattern);
+  label->setTextString("%[time/0] | %[time+1x] | %[time:.2e] | %{2^3^2} | %[time-273.15:.2f]");
+  QVERIFY(label->updateResultLabel(1));
+  QCOMPARE(label->getTextString(), QString("[time/0] | [time+1x] | 1.00e+00 | 512 | -272.15"));
+  tree->unloadClass(item, false);
+}
+
 void Diagram::branchConnection()
 {
   QTemporaryDir directory;
@@ -149,7 +251,7 @@ void Diagram::branchConnection()
   file.write(R"(model WireBranch
     Modelica.Blocks.Sources.Constant a(k=1) annotation(Placement(transformation(origin={-70,40},extent={{-10,-10},{10,10}})));
     Modelica.Blocks.Math.Gain b(k=2) annotation(Placement(transformation(origin={60,40},extent={{-10,-10},{10,10}})));
-    Modelica.Blocks.Math.Gain c(k=3) annotation(Placement(transformation(origin={60,-30},extent={{-10,-10},{10,10}})));
+    Modelica.Blocks.Math.Gain c(k=3) annotation(Placement(transformation(origin={60,-30},extent={{-24,-17},{24,17}})));
   equation
     connect(b.u,a.y) annotation(Line(points={{48,40},{-59,40}},color={0,0,127},thickness=0.5));
   end WireBranch;)");
@@ -163,6 +265,10 @@ void Diagram::branchConnection()
   auto view = model->getDiagramGraphicsView();
   model->getDiagramViewToolButton()->setChecked(true);
   QCoreApplication::processEvents();
+  auto b = view->getElementObject("b");
+  auto c = view->getElementObject("c");
+  QVERIFY(b && c);
+  QCOMPARE(b->sceneBoundingRect().size(), c->sceneBoundingRect().size());
   auto button = view->findChild<QToolButton*>("BranchConnection");
   QVERIFY(button);
   const auto tap = view->mapFromScene(QPointF(-20, 40));
@@ -181,6 +287,7 @@ void Diagram::branchConnection()
   QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, view->mapFromScene(QPointF(48, -30)));
   QCOMPARE(view->getConnectionsList().size(), 2);
   auto branch = view->getConnectionsList().last();
+  QVERIFY(branch->flags().testFlag(QGraphicsItem::ItemIsSelectable));
   QCOMPARE(branch->getStartElementName(), QString("a.y"));
   QCOMPARE(branch->getEndElementName(), QString("c.u"));
   QCOMPARE(branch->getLineThickness(), 0.5);
@@ -189,6 +296,28 @@ void Diagram::branchConnection()
   QCOMPARE(view->getConnectionsList().size(), 1);
   model->getUndoStack()->redo();
   QCOMPARE(view->getConnectionsList().size(), 2);
+  model->getUndoStack()->undo();
+  QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, view->mapFromScene(QPointF(48, -30)));
+  QVERIFY(view->isCreatingConnection());
+  QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, tap);
+  QCOMPARE(view->getConnectionsList().size(), 2);
+  auto joined = view->getConnectionsList().last();
+  QCOMPARE(joined->getStartElementName(), QString("a.y"));
+  QCOMPARE(joined->getEndElementName(), QString("c.u"));
+  QCOMPARE(joined->getPoints().at(1), QPointF(-20, 40));
+  model->getUndoStack()->undo();
+  auto straight = view->getConnectionsList().first();
+  const QVector<QPointF> original = straight->getPoints();
+  const auto moved = view->mapFromScene(QPointF(-20, 20));
+  QTest::mousePress(view->viewport(), Qt::LeftButton, Qt::NoModifier, tap);
+  QTest::mouseMove(view->viewport(), moved);
+  QTest::mouseRelease(view->viewport(), Qt::LeftButton, Qt::NoModifier, moved);
+  QCOMPARE(straight->getPoints().size(), 4);
+  QCOMPARE(straight->getPoints().at(0), original.first());
+  QCOMPARE(straight->getPoints().at(1).y(), 20.0);
+  QCOMPARE(straight->getPoints().at(3), original.last());
+  model->getUndoStack()->undo();
+  QCOMPARE(QVector<QPointF>(straight->getPoints()), original);
   tree->unloadClass(item, false);
 }
 
@@ -198,14 +327,20 @@ void Diagram::propagateMedia()
   QFile file(directory.filePath("MediaExample.mo"));
   QVERIFY(file.open(QIODevice::WriteOnly));
   file.write(R"(model MediaExample
+    package Water = Modelica.Media.Water.StandardWater;
     Modelica.Fluid.Sources.FixedBoundary source(nPorts=1, redeclare package Medium=Modelica.Media.Water.StandardWater);
     Modelica.Fluid.Pipes.StaticPipe pipe(length=5, diameter=0.1);
     Modelica.Fluid.Sensors.Pressure sensor;
+    Modelica.Fluid.Sensors.Pressure taps[2];
+    Modelica.Fluid.Sensors.Pressure manual(redeclare package Medium=Water);
     Modelica.Fluid.Sources.FixedBoundary left(nPorts=1, redeclare package Medium=Modelica.Media.Water.StandardWater);
     Modelica.Fluid.Sources.FixedBoundary right(nPorts=1, redeclare package Medium=Modelica.Media.Air.SimpleAir);
     Modelica.Fluid.Pipes.StaticPipe conflict(length=2, diameter=0.1);
   equation
     connect(pipe.port_b,sensor.port);
+    connect(pipe.port_b,manual.port);
+    connect(pipe.port_b,taps[1].port);
+    connect(pipe.port_b,taps[2].port);
     connect(source.ports[1],pipe.port_a);
     connect(left.ports[1],conflict.port_a);
     connect(right.ports[1],conflict.port_b);
@@ -232,12 +367,26 @@ void Diagram::propagateMedia()
     }
   });
   FluidMedia::propagate(model);
-  QCOMPARE(rows, 2);
+  QCOMPARE(rows, 3);
   QCOMPARE(omc->getElementModifierValue("MediaExample", "pipe.length"), QString("5"));
   QVERIFY(omc->getElementModifierValue("MediaExample", "sensor.Medium").endsWith("StandardWater"));
+  QVERIFY(omc->getElementModifierValue("MediaExample", "taps.Medium").contains("each package"));
+  const auto tracked = FluidMedia::automaticMedia(model);
+  QVERIFY(tracked.contains("pipe.Medium="));
+  QVERIFY(tracked.contains("sensor.Medium="));
+  QVERIFY(!tracked.contains("manual.Medium="));
+  QVERIFY(!tracked.contains("source.Medium="));
   QVERIFY(omc->getElementModifierValue("MediaExample", "conflict.Medium").isEmpty());
   model->getUndoStack()->undo();
   QVERIFY(omc->getElementModifierValue("MediaExample", "sensor.Medium").isEmpty());
+  QVERIFY(FluidMedia::automaticMedia(model).isEmpty());
+  model->getUndoStack()->redo();
+  QCOMPARE(FluidMedia::automaticMedia(model), tracked);
+  QVERIFY(omc->setElementModifierValue("MediaExample", "sensor", "redeclare package Medium = Modelica.Media.Air.SimpleAir"));
+  QVERIFY(FluidMedia::synchronize(model));
+  QVERIFY(!FluidMedia::automaticMedia(model).contains("sensor.Medium="));
+  QVERIFY(omc->getElementModifierValue("MediaExample", "sensor.Medium").endsWith("SimpleAir"));
+  QVERIFY(omc->getElementModifierValue("MediaExample", "pipe.Medium").endsWith("StandardWater"));
   tree->unloadClass(item, false);
 }
 

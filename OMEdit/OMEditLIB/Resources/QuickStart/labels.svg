@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <text x="181" y="36" font-size="12" fill="#a6bfd8" text-anchor="middle" font-weight="600">TEXT SHAPE</text>
+    <rect x="18" y="50" width="330" height="51" rx="7" fill="#1c344f" stroke="#65b8ff" stroke-width="1.5"/>
+    <text x="183" y="81" font-size="16" fill="#eef5fd" text-anchor="middle" font-weight="600">Pressure = %[sensor.p/100000:.2f] bar</text>
+    <path d="M126 90h159" stroke="#65b8ff" stroke-width="2" fill="none"/>
+    <path d="M366 76h45m-6 -6l6 6 -6 6" stroke="#44d7b1" stroke-width="2" fill="none"/>
+    <text x="535" y="36" font-size="12" fill="#a6bfd8" text-anchor="middle" font-weight="600">PLAYBACK</text>
+    <rect x="429" y="50" width="210" height="51" rx="7" fill="#163a44" stroke="#44d7b1" stroke-width="1.5"/>
+    <text x="534" y="82" font-size="18" fill="#44d7b1" text-anchor="middle" font-weight="600">Pressure = 4.50 bar</text>
+    <text x="180" y="129" font-size="14" fill="#a6bfd8" text-anchor="middle">Recorded value in Pa</text>
+    <text x="534" y="129" font-size="14" fill="#a6bfd8" text-anchor="middle">Two decimal places</text>
+  </g>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 37V23h62l12 14h137v91H26Z" stroke="#65b8ff" stroke-width="1.8" fill="#1c344f"/>
+    <rect x="39" y="45" width="183" height="22" rx="4" fill="#245486" stroke="#245486" stroke-width="1.5"/>
+    <text x="54" y="61" font-size="14" fill="#eef5fd" text-anchor="start" font-weight="600">Rig.mo</text>
+    <text x="54" y="87" font-size="14" fill="#a6bfd8" text-anchor="start">Sensor.mo</text>
+    <text x="54" y="114" font-size="14" fill="#a6bfd8" text-anchor="start">Medium.mo</text>
+    <path d="M170 54l6 23 5 -7 9 10 5 -5 -10 -9 8 -4Z" stroke="#122339" stroke-width="1.8" fill="#eef5fd"/>
+    <path d="M254 73h55m-6 -6l6 6 -6 6" stroke="#a6bfd8" stroke-width="2" fill="none"/>
+    <rect x="329" y="22" width="307" height="111" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <rect x="341" y="30" width="119" height="28" rx="4" fill="#25568b" stroke="#25568b" stroke-width="1.5"/>
+    <text x="400" y="50" font-size="14" fill="#eef5fd" text-anchor="middle" font-weight="600">Rig.mo</text>
+    <path d="M342 59h117" stroke="#65b8ff" stroke-width="2.5" fill="none"/>
+    <text x="487" y="50" font-size="13" fill="#a6bfd8" text-anchor="middle">Code</text>
+    <path d="M380 98h57v-15h45" stroke="#65b8ff" stroke-width="2.4" fill="none"/>
+    <circle cx="380" cy="98" r="8" fill="#44d7b1" stroke="none" stroke-width="2"/>
+    <rect x="482" y="72" width="61" height="23" rx="4" fill="#244161" stroke="#65b8ff" stroke-width="1.5"/>
+    <path d="M543 83h48v19" stroke="#65b8ff" stroke-width="2.4" fill="none"/>
+    <circle cx="591" cy="106" r="7" fill="#1c344f" stroke="#44d7b1" stroke-width="2"/>
+  </g>
+</svg>

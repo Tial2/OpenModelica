@@ -40,7 +40,7 @@
 #include "Util/Style.h"
 
 #include <QCheckBox>
-#include <QColorDialog>
+#include "Modeling/CanvasTools.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -453,7 +453,7 @@ void BlockLookDialog::addColorButtons(QGridLayout *pLayout, int row, const QStri
   pMoreButton->setProperty("kind", "quiet");
   pMoreButton->setText(tr("Other..."));
   connect(pMoreButton, &QToolButton::clicked, this, [this, pColor]() {
-    const QColor color = QColorDialog::getColor(pColor->isValid() ? *pColor : QColor(Qt::white), this);
+    const QColor color = CanvasTools::selectColor(pColor->isValid() ? *pColor : QColor(Qt::white), this);
     if (color.isValid()) {
       *pColor = color;
       applyLook();

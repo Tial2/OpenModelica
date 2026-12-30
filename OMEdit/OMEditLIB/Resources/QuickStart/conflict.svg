@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M330 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <text x="71" y="46" font-size="15" fill="#65b8ff" text-anchor="middle" font-weight="600">Water</text>
+    <text x="71" y="101" font-size="15" fill="#44d7b1" text-anchor="middle" font-weight="600">Air</text>
+    <path d="M109 40h58v55h-58M167 68h114" stroke="#ff768d" stroke-width="3" fill="none"/>
+    <circle cx="167" cy="68" r="6" fill="#ff768d" stroke="#122339" stroke-width="2"/>
+    <circle cx="265" cy="68" r="15" fill="#122339" stroke="#ff768d" stroke-width="2"/>
+    <text x="265" y="74" font-size="19" fill="#ff768d" text-anchor="middle" font-weight="600">!</text>
+    <text x="161" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Conflict at a junction</text>
+    <rect x="437" y="19" width="114" height="89" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <path d="M367 43h245" stroke="#65b8ff" stroke-width="3" fill="none"/>
+    <path d="M367 83h245" stroke="#44d7b1" stroke-width="3" fill="none"/>
+    <circle cx="367" cy="43" r="5" fill="#65b8ff" stroke="none" stroke-width="2"/>
+    <circle cx="612" cy="43" r="5" fill="#65b8ff" stroke="none" stroke-width="2"/>
+    <circle cx="367" cy="83" r="5" fill="#44d7b1" stroke="none" stroke-width="2"/>
+    <circle cx="612" cy="83" r="5" fill="#44d7b1" stroke="none" stroke-width="2"/>
+    <text x="495" y="37" font-size="13" fill="#65b8ff" text-anchor="middle" font-weight="600">Medium A</text>
+    <text x="495" y="77" font-size="13" fill="#44d7b1" text-anchor="middle" font-weight="600">Medium B</text>
+    <text x="495" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Two separate package paths</text>
+  </g>
+</svg>

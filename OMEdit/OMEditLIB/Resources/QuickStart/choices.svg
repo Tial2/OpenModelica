@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <text x="110" y="31" font-size="16" fill="#65b8ff" text-anchor="middle" font-weight="600">BoundaryMedia</text>
+    <path d="M220 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <text x="330" y="31" font-size="16" fill="#44d7b1" text-anchor="middle" font-weight="600">AutoMedia</text>
+    <path d="M440 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <text x="550" y="31" font-size="16" fill="#ffb15e" text-anchor="middle" font-weight="600">SharedMedium</text>
+    <rect x="27" y="54" width="166" height="43" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="110" y="81" font-size="15" fill="#65b8ff" text-anchor="middle" font-weight="600">Medium = Water</text>
+    <text x="110" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Use a fixed package</text>
+    <circle cx="267" cy="77" r="16" fill="#1c344f" stroke="#44d7b1" stroke-width="2"/>
+    <text x="267" y="82" font-size="15" fill="#44d7b1" text-anchor="middle" font-weight="600">A</text>
+    <path d="M289 77h26m-6 -6l6 6 -6 6" stroke="#44d7b1" stroke-width="2" fill="none"/>
+    <rect x="320" y="56" width="71" height="42" rx="7" fill="#1c344f" stroke="#44d7b1" stroke-width="1.5"/>
+    <text x="355" y="82" font-size="15" fill="#44d7b1" text-anchor="middle" font-weight="600">A</text>
+    <text x="330" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Follow a connection</text>
+    <path d="M479 52v50h145" stroke="#a6bfd8" stroke-width="1.5" fill="none"/>
+    <path d="M479 58h44l29 39h69" stroke="#ffb15e" stroke-width="3" fill="none"/>
+    <path d="M479 97h44l29 -39h69" stroke="#65b8ff" stroke-width="3" fill="none"/>
+    <text x="550" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Vary mass fractions</text>
+  </g>
+</svg>

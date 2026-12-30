@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M227 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <path d="M443 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <rect x="22" y="25" width="181" height="31" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <circle cx="40" cy="39" r="7" fill="none" stroke="#65b8ff" stroke-width="2"/>
+    <path d="M45 44l6 6" stroke="#65b8ff" stroke-width="2" fill="none"/>
+    <text x="65" y="46" font-size="14" fill="#eef5fd" text-anchor="start">Gain</text>
+    <rect x="22" y="62" width="181" height="37" rx="7" fill="#255082" stroke="#255082" stroke-width="1.5"/>
+    <path d="M39 69v23l23 -11Z" stroke="#65b8ff" stroke-width="2" fill="none"/>
+    <text x="72" y="86" font-size="15" fill="#eef5fd" text-anchor="start" font-weight="600">Gain</text>
+    <path d="M150 80l6 23 5 -7 9 10 5 -5 -10 -9 8 -4Z" stroke="#122339" stroke-width="1.8" fill="#eef5fd"/>
+    <text x="112" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Double-click to insert</text>
+    <rect x="257" y="25" width="53" height="33" rx="7" fill="#1c344f" stroke="#65b8ff" stroke-width="1.5"/>
+    <rect x="357" y="25" width="53" height="33" rx="7" fill="#1c344f" stroke="#65b8ff" stroke-width="1.5"/>
+    <path d="M310 42h47" stroke="#65b8ff" stroke-width="2.4" fill="none"/>
+    <path d="M393 44l6 23 5 -7 9 10 5 -5 -10 -9 8 -4Z" stroke="#122339" stroke-width="1.8" fill="#eef5fd"/>
+    <rect x="273" y="74" width="46" height="30" rx="5" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="296" y="94" font-size="14" fill="#eef5fd" text-anchor="middle" font-weight="600">Ctrl</text>
+    <text x="337" y="94" font-size="15" fill="#eef5fd" text-anchor="middle">+</text>
+    <text x="375" y="94" font-size="15" fill="#eef5fd" text-anchor="middle" font-weight="600">click</text>
+    <text x="334" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Select several</text>
+    <path d="M554 19v45m-7 -38l7 -7 7 7m-14 31l7 7 7 -7M528 42h52m-7 -7l7 7 -7 7m-38 -14l-7 7 7 7" stroke="#44d7b1" stroke-width="2.4" fill="none"/>
+    <rect x="489" y="74" width="60" height="30" rx="5" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="519" y="94" font-size="14" fill="#eef5fd" text-anchor="middle" font-weight="600">Shift</text>
+    <text x="565" y="94" font-size="15" fill="#eef5fd" text-anchor="middle">+</text>
+    <text x="603" y="94" font-size="15" fill="#eef5fd" text-anchor="middle" font-weight="600">drag</text>
+    <text x="555" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Pan the canvas</text>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+// Run from the directory containing the default NM1_rig3_res.mat.
+result := "NM1_rig3_res.mat";
+if not regularFileExists(result) then
+  print("Missing NM1_rig3_res.mat\n");
+  exit(1);
+end if;
+t := 0.0002;
+p0 := val(combustionChamber.p,0,result);
+inlet := val(combustionChamber.mdot_in,t,result);
+before := val(combustionChamber.mdot_burn,t,result);
+waiting := val(combustionChamber.m_pending,t,result);
+after := val(combustionChamber.mdot_burn,0.0006,result);
+up := val(combustionChamber.p,0.0006,result);
+p := val(combustionChamber.p,0.3,result);
+V := val(combustionChamber.V,0,result);
+m := val(combustionChamber.m_gas,0.3,result);
+R := val(combustionChamber.R,0.3,result);
+T := val(combustionChamber.Tc,0.3,result);
+delta := val(combustionChamber.mdot_in,0.3,result) - val(combustionChamber.mdot_out,0.3,result);
+getErrorString();
+if not (inlet > 0 and abs(before) < 1e-8 and abs(waiting-t*inlet) < 1e-8 and abs(after-inlet) < 1e-4 and up > p0) then
+  print("Failed delay or liquid inventory check\n");
+  exit(1);
+end if;
+if not (m > 0 and abs(p*V - m*R*T) < 1e-5 and abs(p - 3.79545e6) < 1000 and abs(delta) < 1e-5) then
+  print("Failed gas law or steady flow check\n");
+  exit(1);
+end if;
+print("NM1_rig3 startup and steady flow checks passed.\n");

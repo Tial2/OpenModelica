@@ -47,7 +47,7 @@
 #include "Util/ResourceCache.h"
 
 #include <QHeaderView>
-#include <QColorDialog>
+#include "Modeling/CanvasTools.h"
 #include <QMessageBox>
 
 ShapePropertiesDialog::ShapePropertiesDialog(ShapeAnnotation *pShapeAnnotation, QWidget *pParent)
@@ -199,10 +199,13 @@ ShapePropertiesDialog::ShapePropertiesDialog(ShapeAnnotation *pShapeAnnotation, 
   mpAngleGroupBox->setLayout(pAngleGridLayout);
   // Text Group Box
   mpTextGroupBox = new QGroupBox(tr("Text"));
-  mpTextTextBox = new QPlainTextEdit(StringHandler::unparse(QString("\"%1\"").arg(mpShapeAnnotation->getTextString())));
+  mpTextTextBox = new QPlainTextEdit(StringHandler::unparse(QString("\"%1\"").arg(mpTextAnnotation ? mpTextAnnotation->textTemplate() : QString())));
   // set the Text Group Box layout
-  QHBoxLayout *pTextGroupBoxLayout = new QHBoxLayout;
+  QVBoxLayout *pTextGroupBoxLayout = new QVBoxLayout;
   pTextGroupBoxLayout->addWidget(mpTextTextBox);
+  auto hint = new QLabel(TextAnnotation::labelHelp());
+  hint->setWordWrap(true);
+  pTextGroupBoxLayout->addWidget(hint);
   mpTextGroupBox->setLayout(pTextGroupBoxLayout);
   // Font Style Group Box
   mpFontAndTextStyleGroupBox = new QGroupBox(tr("Font && Text Style"));
@@ -607,7 +610,7 @@ void ShapePropertiesDialog::setFillPickColorButtonIcon()
 
 void ShapePropertiesDialog::textPickColor()
 {
-  QColor color = QColorDialog::getColor(getLineColor());
+  QColor color = CanvasTools::selectColor(getLineColor(), this);
   // if user press ESC
   if (!color.isValid()) {
     return;
@@ -618,7 +621,7 @@ void ShapePropertiesDialog::textPickColor()
 
 void ShapePropertiesDialog::linePickColor()
 {
-  QColor color = QColorDialog::getColor(getLineColor());
+  QColor color = CanvasTools::selectColor(getLineColor(), this);
   // if user press ESC
   if (!color.isValid()) {
     return;
@@ -629,7 +632,7 @@ void ShapePropertiesDialog::linePickColor()
 
 void ShapePropertiesDialog::fillPickColor()
 {
-  QColor color = QColorDialog::getColor(getFillColor());
+  QColor color = CanvasTools::selectColor(getFillColor(), this);
   // if user press ESC
   if (!color.isValid()) {
     return;

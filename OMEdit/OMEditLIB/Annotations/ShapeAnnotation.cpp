@@ -498,6 +498,11 @@ bool ShapeAnnotation::isReplacedByStyle() const
 QColor ShapeAnnotation::paintedLineColor() const
 {
   const QColor color = mLineColor;
+  const auto *line = dynamic_cast<const LineAnnotation*>(this);
+  if (line && line->isConnection()) {
+    const QColor fluid = line->property("fluidLineColor").value<QColor>();
+    if (fluid.isValid()) return fluid;
+  }
   GraphicsView *pGraphicsView = getContainingGraphicsView();
   const BlockStyle *pBlockStyle = BlockStyle::instance();
   const bool isText = dynamic_cast<const TextAnnotation*>(this);
@@ -511,7 +516,6 @@ QColor ShapeAnnotation::paintedLineColor() const
   if (!pBlockStyle->isStyled(pGraphicsView)) {
     return color;
   }
-  const auto *line = dynamic_cast<const LineAnnotation*>(this);
   if (line && line->isConnection()) {
     if (color != Qt::black && color != LineAnnotation::findLineColorForConnection(line->getStartElement())) {
       return color;
@@ -1220,6 +1224,7 @@ void ShapeAnnotation::updateDynamicSelect(double time)
     updated |= mClosure.update(time, pGraphicsView->getModelWidget()->getModelInstance());
     bool textStringUpdated = mTextString.update(time, pGraphicsView->getModelWidget()->getModelInstance());
     updated |= textStringUpdated;
+    if (auto text = dynamic_cast<TextAnnotation*>(this)) updated |= text->updateResultLabel(time);
     if (textStringUpdated) {
       // Update the text string in the TextAnnotation. See issue #11621 case 3.
       TextAnnotation *pTextAnnotation = dynamic_cast<TextAnnotation*>(this);

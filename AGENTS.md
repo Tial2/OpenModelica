@@ -1,5 +1,9 @@
 # Instructions for coding agents
 
+For OMEdit work, follow [OMEdit/AGENTS.md](OMEdit/AGENTS.md), including the
+requirement to document new user-facing workflows with a quick-start example
+in the editor's Help menu.
+
 This file is for AI coding agents (and the humans steering them) working on
 OpenModelica. Read [CONTRIBUTING.md](CONTRIBUTING.md) as well; everything in it
 applies to agent-written changes too. When this file and a more specific README

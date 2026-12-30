@@ -191,6 +191,11 @@ private:
   QPointer<Element> mpHoveredElement;
   QPointer<LineAnnotation> mpHoveredConnection;
   QPointer<LineAnnotation> mpLastClickedConnection;
+  QPointer<LineAnnotation> mpDraggedWire;
+  QVector<QPointF> mOriginalRoute;
+  int mDraggedSegment = -1;
+  bool joinConnectionAt(const QPoint &position);
+  void moveWireSegment(const QPoint &position);
   QPointF mConnectionClickPosition;
   QSet<QString> mBranchOccupiedConnectors;
   // scene rectangles of the connectors that can end the connection being created

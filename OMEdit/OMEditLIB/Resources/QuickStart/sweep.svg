@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="18" y="15" width="270" height="124" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <text x="36" y="40" font-size="14" fill="#a6bfd8" text-anchor="start">Parameter</text>
+    <text x="264" y="40" font-size="15" fill="#65b8ff" text-anchor="end" font-weight="600">gain</text>
+    <text x="36" y="69" font-size="14" fill="#a6bfd8" text-anchor="start">From</text>
+    <text x="144" y="69" font-size="14" fill="#a6bfd8" text-anchor="start">To</text>
+    <text x="264" y="69" font-size="14" fill="#a6bfd8" text-anchor="end">Runs</text>
+    <text x="36" y="91" font-size="16" fill="#eef5fd" text-anchor="start" font-weight="600">2</text>
+    <text x="144" y="91" font-size="16" fill="#eef5fd" text-anchor="start" font-weight="600">4</text>
+    <text x="264" y="91" font-size="16" fill="#eef5fd" text-anchor="end" font-weight="600">5</text>
+    <path d="M35 102H270" stroke="#385472" stroke-width="1" fill="none"/>
+    <text x="36" y="124" font-size="14" fill="#a6bfd8" text-anchor="start">Final value of</text>
+    <text x="264" y="124" font-size="16" fill="#44d7b1" text-anchor="end" font-weight="600">y</text>
+    <path d="M305 75h34m-6 -6l6 6 -6 6" stroke="#44d7b1" stroke-width="2" fill="none"/>
+    <path d="M391 18V116H635" stroke="#a6bfd8" stroke-width="1.8" fill="none"/>
+    <path d="M391 36H631M391 68H631M391 100H631" stroke="#385472" stroke-width="1" fill="none"/>
+    <text x="375" y="41" font-size="13" fill="#a6bfd8" text-anchor="middle">4</text>
+    <text x="375" y="105" font-size="13" fill="#a6bfd8" text-anchor="middle">2</text>
+    <text x="416" y="139" font-size="13" fill="#a6bfd8" text-anchor="middle">2</text>
+    <text x="617" y="139" font-size="13" fill="#a6bfd8" text-anchor="middle">4</text>
+    <text x="514" y="139" font-size="14" fill="#65b8ff" text-anchor="middle" font-weight="600">gain</text>
+    <text x="408" y="23" font-size="15" fill="#44d7b1" text-anchor="middle" font-weight="600">y</text>
+    <path d="M416 100L616 36" stroke="#44d7b1" stroke-width="2.4" fill="none"/>
+    <circle cx="416" cy="100" r="5" fill="#44d7b1" stroke="#122339" stroke-width="2"/>
+    <circle cx="466" cy="84" r="5" fill="#44d7b1" stroke="#122339" stroke-width="2"/>
+    <circle cx="516" cy="68" r="5" fill="#44d7b1" stroke="#122339" stroke-width="2"/>
+    <circle cx="566" cy="52" r="5" fill="#44d7b1" stroke="#122339" stroke-width="2"/>
+    <circle cx="616" cy="36" r="5" fill="#44d7b1" stroke="#122339" stroke-width="2"/>
+  </g>
+</svg>

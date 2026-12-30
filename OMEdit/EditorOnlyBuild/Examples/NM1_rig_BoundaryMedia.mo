@@ -1,10 +1,12 @@
 model NM1_rig_BoundaryMedia
   model OxidizerBoundary
     extends Modelica.Fluid.Sources.FixedBoundary(redeclare final package Medium = N2O);
+    annotation(__OpenModelica_FluidPorts="ports=Medium.OxidizerBoundary.Medium");
   end OxidizerBoundary;
 
   model FuelBoundary
     extends Modelica.Fluid.Sources.FixedBoundary(redeclare final package Medium = NM_50_METHANOL_50);
+    annotation(__OpenModelica_FluidPorts="ports=Medium.FuelBoundary.Medium");
   end FuelBoundary;
 
   inner Modelica.Fluid.System system(energyDynamics = Modelica.Fluid.Types.Dynamics.SteadyStateInitial, massDynamics = Modelica.Fluid.Types.Dynamics.SteadyStateInitial, momentumDynamics = Modelica.Fluid.Types.Dynamics.SteadyStateInitial)  annotation(

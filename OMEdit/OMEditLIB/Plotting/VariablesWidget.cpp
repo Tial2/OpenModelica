@@ -2129,6 +2129,16 @@ void VariablesWidget::writeOverrideFile(VariablesTreeItem *pVariablesTreeItem, S
   pSimulationOptions->setAdditionalSimulationFlags(additionalSimulationFlags.join(" "));
 }
 
+static VariablesTreeItem *diagramResult(VariablesTreeModel *model, const QString &className)
+{
+  if (auto result = model->findVariablesTreeItemFromClassNameTopLevel(className)) return result;
+  // File > Open Result File supplies no simulation metadata.
+  auto active = model->getActiveVariablesTreeItem();
+  if (active && active->getSimulationOptions().getClassName().isEmpty()
+      && QFileInfo(active->getFileName()).completeBaseName() == className + "_res") return active;
+  return nullptr;
+}
+
 /*!
  * \brief VariablesWidget::initializeVisualization
  * Initializes the TimeManager for visualization.
@@ -2143,7 +2153,7 @@ void VariablesWidget::initializeVisualization()
   // if we came in due to diagram window then find the VariablesTreeItem
   if (isDiagramWindow) {
     const QString className = pPlotWindowContainer->getDiagramWindow()->getModelWidget()->getLibraryTreeItem()->getNameStructure();
-    pVariablesTreeItem = mpVariablesTreeModel->findVariablesTreeItemFromClassNameTopLevel(className);
+    pVariablesTreeItem = diagramResult(mpVariablesTreeModel, className);
   } else {
     pVariablesTreeItem = mpVariablesTreeModel->getActiveVariablesTreeItem();
   }
@@ -2935,7 +2945,7 @@ void VariablesWidget::updateVisualization()
         pPlotWindowContainer->getDiagramWindow()->getModelWidget() &&
         pPlotWindowContainer->getDiagramWindow()->getModelWidget()->getLibraryTreeItem()) {
       const QString className = pPlotWindowContainer->getDiagramWindow()->getModelWidget()->getLibraryTreeItem()->getNameStructure();
-      VariablesTreeItem *pVariablesTreeItem = mpVariablesTreeModel->findVariablesTreeItemFromClassNameTopLevel(className);
+      VariablesTreeItem *pVariablesTreeItem = diagramResult(mpVariablesTreeModel, className);
       if (pVariablesTreeItem) {
         QString fileName = QString("%1/%2").arg(pVariablesTreeItem->getFilePath(), pVariablesTreeItem->getFileName());
         if (mOpenedResultFileName == fileName) {

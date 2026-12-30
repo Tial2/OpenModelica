@@ -78,14 +78,18 @@ public:
   void updateShape(ShapeAnnotation *pShapeAnnotation) override;
   ModelInstance::Extend *getExtend() const override;
   void setText(ModelInstance::Text *pText) {mpText = pText;}
+  const QString &textTemplate() const {return mOriginalTextString;}
+  static QString labelHelp();
 private:
   Element *mpElement;
   ModelInstance::Text *mpText;
 
+  double labelParameter(const QString &name) const;
   void initUpdateTextString();
   void updateTextStringHelper(QRegularExpression regExp);
 public slots:
   void updateTextString(const QString &textString = QString());
+  bool updateResultLabel(double time);
 };
 
 #endif // TEXTANNOTATION_H

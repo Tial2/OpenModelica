@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="15" y="22" width="246" height="43" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <rect x="15" y="85" width="246" height="43" rx="7" fill="#1c344f" stroke="#385472" stroke-width="1.5"/>
+    <circle cx="36" cy="43" r="6" fill="#b487eb" stroke="none" stroke-width="2"/>
+    <circle cx="36" cy="106" r="6" fill="#65b8ff" stroke="none" stroke-width="2"/>
+    <text x="53" y="49" font-size="15" fill="#eef5fd" text-anchor="start" font-weight="600">NitrousOxide</text>
+    <text x="53" y="112" font-size="15" fill="#eef5fd" text-anchor="start" font-weight="600">FuelBlend</text>
+    <text x="224" y="49" font-size="15" fill="#c69df4" text-anchor="middle" font-weight="600">{1, 0}</text>
+    <text x="224" y="112" font-size="15" fill="#65b8ff" text-anchor="middle" font-weight="600">{0, 1}</text>
+    <path d="M287 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <text x="475" y="23" font-size="14" fill="#a6bfd8" text-anchor="middle">Static pipe</text>
+    <path d="M316 46h317" stroke="#65b8ff" stroke-width="3" fill="none"/>
+    <rect x="385" y="35" width="181" height="22" rx="4" fill="#245486" stroke="#65b8ff" stroke-width="1.5"/>
+    <path d="M316 103h317" stroke="#44d7b1" stroke-width="3" fill="none"/>
+    <rect x="385" y="88" width="181" height="30" rx="4" fill="#1c534d" stroke="#44d7b1" stroke-width="1.5"/>
+    <path d="M445 89v28M505 89v28" stroke="#44d7b1" stroke-width="2" fill="none"/>
+    <text x="415" y="108" font-size="13" fill="#eef5fd" text-anchor="middle" font-weight="600">1</text>
+    <text x="475" y="108" font-size="13" fill="#eef5fd" text-anchor="middle" font-weight="600">2</text>
+    <text x="535" y="108" font-size="13" fill="#eef5fd" text-anchor="middle" font-weight="600">3</text>
+    <text x="475" y="140" font-size="14" fill="#a6bfd8" text-anchor="middle">Stored pipe with three volumes</text>
+  </g>
+</svg>

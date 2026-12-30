@@ -57,6 +57,7 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       Modeling/Commands.cpp
                       Modeling/ModelWidgetContainer.cpp
                       Modeling/WelcomePageWidget.cpp
+                      Modeling/QuickStart.cpp
                       Util/CommandPalette.cpp
                       Element/PropertyInspector.cpp
                       Modeling/ModelicaClassDialog.cpp
@@ -226,6 +227,7 @@ set(OMEDITLIB_HEADERS LSP/LSPClient.h
                       Modeling/Commands.h
                       Modeling/ModelWidgetContainer.h
                       Modeling/WelcomePageWidget.h
+                      Modeling/QuickStart.h
                       Util/CommandPalette.h
                       Element/PropertyInspector.h
                       Modeling/ModelicaClassDialog.h

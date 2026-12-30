@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="154" viewBox="0 0 660 154">
+  <rect width="660" height="154" rx="12" fill="#122339"/>
+  <g font-family="Segoe UI, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M348 16v122" stroke="#385472" stroke-width="1" fill="none"/>
+    <circle cx="64" cy="64" r="33" fill="#193959" stroke="#65b8ff" stroke-width="2"/>
+    <ellipse cx="176" cy="64" rx="55" ry="31" stroke="#44d7b1" stroke-width="2.5" fill="#163a44"/>
+    <path d="M260 86A34 34 0 1 1 317 80" stroke="#ffb15e" stroke-width="3" fill="none"/>
+    <circle cx="260" cy="86" r="3" fill="#ffb15e" stroke="none" stroke-width="2"/>
+    <circle cx="317" cy="80" r="3" fill="#ffb15e" stroke="none" stroke-width="2"/>
+    <text x="64" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Circle</text>
+    <text x="176" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Ellipse</text>
+    <text x="289" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Arc</text>
+    <path d="M377 61H473M423 24V102" stroke="#65b8ff" stroke-width="3" fill="none"/>
+    <path d="M377 61h46" stroke="#ff768d" stroke-width="4" fill="none"/>
+    <path d="M389 63l6 23 5 -7 9 10 5 -5 -10 -9 8 -4Z" stroke="#122339" stroke-width="1.8" fill="#eef5fd"/>
+    <path d="M485 61h34m-6 -6l6 6 -6 6" stroke="#a6bfd8" stroke-width="2" fill="none"/>
+    <path d="M583 24V102M583 61H635" stroke="#44d7b1" stroke-width="3" fill="none"/>
+    <text x="426" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">Click this end</text>
+    <text x="585" y="134" font-size="14" fill="#a6bfd8" text-anchor="middle" font-weight="600">After Trim</text>
+  </g>
+</svg>

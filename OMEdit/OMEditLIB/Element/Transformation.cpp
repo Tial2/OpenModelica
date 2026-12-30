@@ -428,6 +428,11 @@ QTransform Transformation::getTransformationMatrixDiagram() const
     sy = 1;
   }
 
+  if (mpComponent && mpComponent->isRoot() && mpComponent->getModelComponent()
+      && !mpComponent->isConnector() && mpComponent->getGraphicsView()->isDiagramView()) {
+    const qreal scale = mpComponent->getCoordinateSystem().getInitialScale();
+    if (scale > 0) sx = sy = scale;
+  }
   // get the horizontal flip
   if (extent2Diagram.x() < extent1Diagram.x()) {
     sx = -sx;

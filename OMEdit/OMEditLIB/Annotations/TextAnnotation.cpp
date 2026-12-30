@@ -37,9 +37,13 @@
  * @author Adeel Asghar <adeel.asghar@liu.se>
  */
 
+#include <cmath>
+#include <functional>
 #include <iostream>
+#include <limits>
 #include "TextAnnotation.h"
 #include "Modeling/Commands.h"
+#include "Plotting/VariablesWidget.h"
 #include "Options/OptionsDialog.h"
 #include "Util/BlockStyle.h"
 #include "OMPlot.h"
@@ -651,7 +655,7 @@ QJsonObject TextAnnotation::getShapeAnnotationJSON()
 {
   QJsonObject jsonObject;
   jsonObject.insert("extent", mExtent.serialize());
-  jsonObject.insert("textString", mTextString.serialize());
+  jsonObject.insert("textString", mOriginalTextString.serialize());
   jsonObject.insert("fontSize", mFontSize.serialize());
   jsonObject.insert("textColor", mLineColor.serialize());
   jsonObject.insert("fontName", mFontName.serialize());
@@ -671,6 +675,152 @@ void TextAnnotation::updateShape(ShapeAnnotation *pShapeAnnotation)
 ModelInstance::Extend *TextAnnotation::getExtend() const
 {
   return mpText->getParentExtend();
+}
+
+namespace {
+using LabelLookup = std::function<double(const QString &)>;
+constexpr double missingValue = std::numeric_limits<double>::quiet_NaN();
+
+class LabelExpression
+{
+public:
+  LabelExpression(const QString &text, const LabelLookup &lookup) : mText(text), mLookup(lookup) {}
+
+  double evaluate()
+  {
+    const double value = expression(0, 0);
+    return mPos == mText.size() ? value : missingValue;
+  }
+
+private:
+  const QString &mText;
+  const LabelLookup &mLookup;
+  int mPos = 0;
+
+  QChar peek()
+  {
+    while (mPos < mText.size() && mText.at(mPos).isSpace()) ++mPos;
+    return mPos < mText.size() ? mText.at(mPos) : QChar();
+  }
+
+  double expression(int minPriority, int depth)
+  {
+    if (depth > 32) return missingValue;
+    const auto first = peek();
+    double value;
+    if (first == '(') {
+      ++mPos;
+      value = expression(0, depth + 1);
+      if (peek() != ')') return missingValue;
+      ++mPos;
+    } else if (first == '+' || first == '-') {
+      ++mPos;
+      value = expression(3, depth + 1);
+      if (first == '-') value = -value;
+    } else {
+      static const QRegularExpression operand(
+        R"(\G(?:(\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*(?:\[\d+(?:,\d+)*\])?(?:\.[A-Za-z_]\w*(?:\[\d+(?:,\d+)*\])?)*))");
+      const auto match = operand.match(mText, mPos);
+      if (!match.hasMatch()) return missingValue;
+      mPos = match.capturedEnd();
+      if (match.capturedStart(1) >= 0) {
+        bool ok;
+        value = match.captured().toDouble(&ok);
+        if (!ok) return missingValue;
+      } else {
+        value = mLookup(match.captured());
+      }
+    }
+
+    while (std::isfinite(value)) {
+      const auto op = peek();
+      const int priority = (op == '+' || op == '-') ? 1 : (op == '*' || op == '/') ? 2 : op == '^' ? 3 : -1;
+      if (priority < minPriority) return value;
+      ++mPos;
+      const double rhs = expression(op == '^' ? priority : priority + 1, depth + 1);
+      if (!std::isfinite(rhs)) return missingValue;
+      if (op == '+') value += rhs;
+      else if (op == '-') value -= rhs;
+      else if (op == '*') value *= rhs;
+      else if (op == '/') {
+        if (rhs == 0) return missingValue;
+        value /= rhs;
+      } else value = std::pow(value, rhs);
+    }
+    return missingValue;
+  }
+};
+
+QString renderLabels(const QString &pattern, bool playback, const LabelLookup &lookup)
+{
+  // Match escaped percents first. Ordinary parameter macros keep the standard unit and enumeration handling.
+  static const QRegularExpression results(R"(%%|%\[((?:[^\[\]\r\n]|\[\d+(?:,\d+)*\])+)\](:\.\d{1,2}[fFeEgG])?)");
+  static const QRegularExpression parameters(R"(%%|%\{([^{}\r\n]+)\}(:\.\d{1,2}[fFeEgG])?|%([A-Za-z_]\w*(?:\.\w+)*:\.\d{1,2}[fFeEgG]))");
+  static const QRegularExpression format(R"(:\.(\d{1,2})([fFeEgG])$)");
+  static const QRegularExpression plainParameter(R"(^\w+(?:\.\w+)*$)");
+  auto matches = (playback ? results : parameters).globalMatch(pattern);
+  QString label;
+  int offset = 0;
+  while (matches.hasNext()) {
+    const auto match = matches.next();
+    if (match.captured() == "%%") continue;
+    QString input = match.captured(1) + match.captured(2);
+    if (input.isEmpty()) input = match.captured(3);
+    if (!playback && plainParameter.match(input).hasMatch()) continue;
+
+    const auto spec = format.match(input);
+    const int precision = spec.hasMatch() ? spec.captured(1).toInt() : 6;
+    const char style = spec.hasMatch() ? spec.captured(2).at(0).toLatin1() : 'g';
+    if (spec.hasMatch()) input.truncate(spec.capturedStart());
+    const double value = LabelExpression(input, lookup).evaluate();
+    label += pattern.mid(offset, match.capturedStart() - offset);
+    if (std::isfinite(value) && precision <= 16) {
+      label += QString::number(value, style, precision);
+    } else {
+      label += QStringLiteral("[%1]").arg(input);
+    }
+    offset = match.capturedEnd();
+  }
+  return offset ? label + pattern.mid(offset) : pattern;
+}
+}
+
+QString TextAnnotation::labelHelp()
+{
+  return tr("Parameters  %gain, %gain:.2f, %{length*1000:.1f} mm\n"
+            "Playback  %[p], %[p/100000:.2f] bar, %[time:.1f] s\n"
+            "Use +, -, *, /, ^ and parentheses. Formats and calculations use raw values.");
+}
+
+double TextAnnotation::labelParameter(const QString &name) const
+{
+  auto root = mpElement ? mpElement->getRootParentElement() : nullptr;
+  auto widget = mpGraphicsView ? mpGraphicsView->getModelWidget() : nullptr;
+  auto model = root ? root->getModel() : widget ? widget->getModelInstance() : nullptr;
+  if (!model) return missingValue;
+  const auto parameter = root ? root->getParameterDisplayString(name) : widget->getParameterDisplayString(name);
+  bool ok;
+  const double value = parameter.first.toDouble(&ok);
+  if (ok) return value;
+  const auto evaluated = model->getVariableValueOrBinding(name, true);
+  return evaluated && evaluated->isNumber() ? evaluated->realValue() : missingValue;
+}
+
+bool TextAnnotation::updateResultLabel(double time)
+{
+  if (mOriginalTextString.isDynamicSelectExpression() || !mOriginalTextString.contains("%[")) return false;
+  QString prefix;
+  for (auto element = mpElement; element; element = element->getParentElement()) {
+    if (!element->isExtend()) prefix.prepend(element->getName() + ".");
+  }
+  auto variables = MainWindow::instance()->getVariablesWidget();
+  const auto label = renderLabels(mOriginalTextString, true, [&](const QString &name) {
+    if (name == "time") return time;
+    const auto value = variables->readVariableValue(prefix + name, time, false);
+    return value.second ? value.first : labelParameter(name);
+  });
+  updateTextString(label);
+  return true;
 }
 
 void TextAnnotation::initUpdateTextString()
@@ -806,6 +956,11 @@ void TextAnnotation::updateTextString(const QString &textString)
       return;
     }
 
+    if (mTextString.contains("%{") || mTextString.contains(":.")) {
+      mTextString = renderLabels(mTextString, false, [this](const QString &name) { return labelParameter(name); });
+    }
+    static const QRegularExpression resultToken(R"((?<!%)%(?=\[))");
+    mTextString.replace(resultToken, "%%");
     // %name is only for text annotations inside the element.
     if (mpElement) {
       if (mTextString.toLower().contains("%name")) {
