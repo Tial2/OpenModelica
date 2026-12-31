@@ -353,6 +353,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>KiCad schematic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blueprint</source>
         <translation type="unfinished"></translation>
     </message>
@@ -374,6 +378,10 @@
     </message>
     <message>
         <source>Every block on its own rounded card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Green wires, red symbols and teal labels on warm paper</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1418,6 +1426,73 @@ La copia locale e il suo stato di sincronizzazione vengono rimossi. Nel cloud no
     </message>
 </context>
 <context>
+    <name>DiagramPlayback</name>
+    <message>
+        <source>N/A</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flow arrows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show recorded flow direction. Faster arrows mean greater mass flow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add probe…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin a result, or right-click a component or wire to narrow the list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear probes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove probe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add measurement probe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recorded variables</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search variables</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Variable</source>
+        <translation type="unfinished">Variabile</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin probe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No recorded numeric values found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing the first 200. Refine your search.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag a probe to move it. Right-click it to remove it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>DirectoryOrFileSelector</name>
     <message>
         <source>List</source>
@@ -1830,6 +1905,10 @@ Selezionare i modelli per cui scartare i flag di traduzione locali e applicare i
     <message>
         <source>Opening %1 %2 parameters window</source>
         <translation>Apertura della finestra dei parametri di %1 %2</translation>
+    </message>
+    <message>
+        <source>OK applies the active tab and closes this window.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Opening %1 %2 attributes window</source>
@@ -4478,6 +4557,46 @@ You can choose between waiting longer or abort debugging.</source>
         <translation>Vista verticale</translation>
     </message>
     <message>
+        <source>Canvas keybindings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotate clockwise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotate counterclockwise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open class</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shift + left drag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alt + left drag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space + left drag only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Multi-select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl + left click</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 Change it in &lt;b&gt;%2-&gt;General-&gt;Working Directory&lt;/b&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4722,6 +4841,26 @@ You can choose between waiting longer or abort debugging.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Click a straight segment between scalar connectors, away from bends and ends.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a single wire away from crossings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a straight segment between scalar connectors.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This would duplicate a connection or join incompatible ports.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a free, compatible scalar connector or press Esc to cancel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Error in class annotation %1</source>
         <translation>Errore nell&apos;annotazione della classe %1</translation>
     </message>
@@ -4805,6 +4944,53 @@ Controllare i messaggi di errore nella finestra Messaggi ed eventualmente annull
     <message>
         <source>Remove uses annotation</source>
         <translation>Rimuovi l&apos;annotazione uses</translation>
+    </message>
+</context>
+<context>
+    <name>Guide</name>
+    <message>
+        <source>OMEdit Quick Start and New Features</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Topics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 to search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Try it&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copia</translation>
+    </message>
+    <message>
+        <source>Copy the example text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matching topics. Try “wire”, “pressure” or “sweep”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save example…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;In this build&lt;/b&gt; &amp;nbsp;</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -6109,12 +6295,44 @@ Controllare i messaggi di errore nella finestra Messaggi ed eventualmente annull
         <translation>Livello di supporto in OpenModelica</translation>
     </message>
     <message>
+        <source>Search libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Libraries</source>
+        <translation type="unfinished">Librerie</translation>
+    </message>
+    <message>
         <source>Exact Match (Install only the specified version of dependencies)</source>
         <translation>Corrispondenza esatta (installa solo la versione specificata delle dipendenze)</translation>
     </message>
     <message>
         <source>&lt;b&gt;Installing library. Please wait.&lt;/b&gt;</source>
         <translation>&lt;b&gt;Installazione della libreria in corso. Attendere.&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading library index…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the library index. Select Refresh index to try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No libraries match your search and support filters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No available versions. Refresh the index or change support filters.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The library &lt;b&gt;%1&lt;/b&gt; is not installed. See message browser for any possible messages.</source>
@@ -6667,6 +6885,18 @@ Usare Scarica... per ottenerne uno, oppure impostare Eseguibile del server su un
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Class already loaded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot open %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The class %1 is already loaded from %2. Save your changes and unload the existing class in Libraries before opening a different copy.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Unable to load %1. See messages above for more details.</source>
         <translation>Impossibile caricare %1. Vedere i messaggi sopra per maggiori dettagli.</translation>
     </message>
@@ -7165,6 +7395,22 @@ Usare Scarica... per ottenerne uno, oppure impostare Eseguibile del server su un
     <message>
         <source>Properties</source>
         <translation type="unfinished">Proprietà</translation>
+    </message>
+    <message>
+        <source>Checked 1 class.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checked %1 classes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> All checks passed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> %1 failed.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Translating model %1 as FMU</source>
@@ -7731,11 +7977,19 @@ Usare Scarica... per ottenerne uno, oppure impostare Eseguibile del server su un
         <translation type="unfinished">Debug</translation>
     </message>
     <message>
-        <source>Navigation</source>
+        <source>Propagate Fluid Media…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Model Switcher Toolbar</source>
+        <source>Quick Start and New Features…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Explore this editor&apos;s shortcuts, illustrated workflows and examples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Navigation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7761,6 +8015,38 @@ Usare Scarica... per ottenerne uno, oppure impostare Eseguibile del server su un
     <message>
         <source>Search commands and blocks</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fluid Circuits and Colors…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check fluid circuits and choose connection colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare runs…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save named results, compare parameters and overlay signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arc (edit angles in Properties)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trim a drawn line at the nearest crossing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click to open message browser.</source>
+        <translation type="unfinished">Fare clic per aprire la finestra Messaggi.</translation>
     </message>
     <message>
         <source>Open a Modelica class first; it is the active class that gets saved.</source>
@@ -7828,13 +8114,6 @@ Continuare?</numerusform>
     <message>
         <source>Saves the current plot as a figure in the model annotation</source>
         <translation>Salva il grafico corrente come figura nell&apos;annotazione del modello</translation>
-    </message>
-</context>
-<context>
-    <name>MessageTab</name>
-    <message>
-        <source>Click to open message browser.</source>
-        <translation>Fare clic per aprire la finestra Messaggi.</translation>
     </message>
 </context>
 <context>
@@ -7933,8 +8212,8 @@ Continuare?</numerusform>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation type="unfinished">Testo</translation>
+        <source>Code</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Documentation</source>
@@ -8764,6 +9043,14 @@ Impostare l&apos;eseguibile Python in cui è installato omuq in Strumenti &gt; O
         <translation>OMSimulator/SSP</translation>
     </message>
     <message>
+        <source>Canvas keybindings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a distinct single shortcut for each canvas action.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reset to default</source>
         <translation>Ripristina predefiniti</translation>
     </message>
@@ -8817,6 +9104,181 @@ Impostare l&apos;eseguibile Python in cui è installato omuq in Strumenti &gt; O
     <message>
         <source>inherited: (%1)</source>
         <translation>ereditato: (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>ParameterSweepDialog</name>
+    <message>
+        <source>Parameter sweep</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation</source>
+        <translation type="unfinished">Simulazione</translation>
+    </message>
+    <message>
+        <source>Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation type="unfinished">Da</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation type="unfinished">A</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Output</translation>
+    </message>
+    <message>
+        <source>Final value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time average</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integral</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overshoot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settling time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metric</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calculate the selected metric on the saved result without running a simulation.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run sweep</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a recorded output from the list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load a result to preview a metric, or simulate a model locally to run a sweep.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This result has no recorded numeric outputs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview uses the saved result. To run a sweep, simulate this model locally with a native target.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This result needs an editable Real parameter and a recorded Real variable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter values in the indicated units. The plot shows one metric value per run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value at the end of the run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smallest recorded value, including event samples.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Largest recorded value, including event samples.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trapezoidal integral divided by the recorded duration.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Area under the output over time, using trapezoids between samples.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Peak beyond the final value in the direction of change, as a percentage of the total change. Requires different initial and final values.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Elapsed time until all remaining samples stay within 2% of the initial-to-final change around the final value.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> The unit is %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot calculate %1 for %2. Check the recorded samples and the metric definition.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The result is no longer available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The simulation is no longer available. Simulate the model again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter two different finite numbers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No local simulation executable. Simulate this model again with a native target.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run %1 of %2 · %3 = %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The simulation timed out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2 vs %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not complete the sweep.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -8874,6 +9336,14 @@ Impostare l&apos;eseguibile Python in cui è installato omuq in Strumenti &gt; O
     </message>
     <message>
         <source>Run a model, then tick its variables to plot them here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter sweep</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter sweep…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9292,6 +9762,246 @@ To: %2</source>
         <source>Simulating…</source>
         <translation>Simulazione in corso…</translation>
     </message>
+    <message>
+        <source>Select color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hex</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More colors…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit graphics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a straight drawing line. Connections are protected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No crossing with another drawn line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Branch from here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation type="unfinished">Colore</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Percorso</translation>
+    </message>
+    <message>
+        <source>Straight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bezier</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">Carattere</translation>
+    </message>
+    <message>
+        <source>Auto size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsupported fluid connection between %1 and %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fluid circuits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save medium assignments. The assignments were rolled back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot resolve the package of %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Incomplete fluid path between %1 and %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsupported assignment or connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Conflicting fluids</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No source. Set a medium on one component.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 expects %2, received %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Propagate Fluid Media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All recognized circuits already have their media assigned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No supported fluid connections were found. Connect Modelica.Fluid ports with replaceable medium packages.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill missing media and update automatic assignments in %1. Explicit assignments will stay unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Component</source>
+        <translation type="unfinished">Componente</translation>
+    </message>
+    <message>
+        <source>Package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unresolved fluid connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The medium cannot be checked for this connection. Keep it unresolved?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check fluid connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep unresolved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a Modelica diagram first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fluid Circuits and Colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color connections by fluid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatically propagate media when editing connections and parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit / component</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Assignment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Variable mixture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Conflict</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a color for %1 in all diagrams</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unassigned</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automatico</translation>
+    </message>
+    <message>
+        <source>Explicit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check to follow the circuit. Uncheck to keep this assignment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check an assignment to follow the circuit. A circuit needs at least one fixed or explicit medium. Red indicates a conflict. Variable mixtures keep their original wire colors.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply and highlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No supported fluid connections in this diagram.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save example model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Modelica models (*.mo)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Quick3DViewerWidget</name>
@@ -9339,11 +10049,7 @@ To: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Recent</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Blocks you add appear here</source>
+        <source>Libraries · Double-click a component to insert it</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -9406,6 +10112,157 @@ To: %2</source>
     <message>
         <source>Warning</source>
         <translation>Avvertimento</translation>
+    </message>
+</context>
+<context>
+    <name>RunComparisonDialog</name>
+    <message>
+        <source>Unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save run as…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save a named copy before running the model again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A · Reference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>B · Comparison</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search signals and parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recorded unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show differences only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation type="unfinished">Parametri</translation>
+    </message>
+    <message>
+        <source>Overlay signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a result file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save run as</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result files (*%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This file already exists. Choose a new name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result files (*.mat *.csv *.plt *.arrow);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlay signals (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose two different files. Save a named copy of run A before you simulate again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signals (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters (%1 changed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matches. Clear the search to see other entries.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check signals to overlay. A is solid and B is dashed. Each recorded unit gets its own plot.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No shared numeric signals with matching units.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These files contain no recorded parameter information.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlighted values differ from A. Missing means the parameter was not recorded in that run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All recorded parameters match.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a valid time unit in Results.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The result has no recorded time samples.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot overlay %1. Check that both runs contain numeric samples.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comparison </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comparison (%1) </source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -10384,6 +11241,15 @@ Può causare un elevato overhead, ma nessun valore viene perso.</translation>
     <message>
         <source>Alias</source>
         <translation>Alias</translation>
+    </message>
+</context>
+<context>
+    <name>TextAnnotation</name>
+    <message>
+        <source>Parameters  %gain, %gain:.2f, %{length*1000:.1f} mm
+Playback  %[p], %[p/100000:.2f] bar, %[time:.1f] s
+Use +, -, *, /, ^ and parentheses. Formats and calculations use raw values.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
