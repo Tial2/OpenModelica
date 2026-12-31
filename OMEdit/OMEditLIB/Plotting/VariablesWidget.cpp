@@ -2892,6 +2892,7 @@ void VariablesWidget::selectInteractivePlotWindow(VariablesTreeItem *pVariablesT
 void VariablesWidget::closeResultFile()
 {
   mResultFile.close();
+  ++mPlaybackRevision;
   mOpenedResultFileName = "";
   mWarnedProtectedVariables.clear();
 }

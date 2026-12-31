@@ -127,6 +127,7 @@ QString searchText(const QJsonObject &page)
 
 class Guide : public QDialog
 {
+  Q_OBJECT
 public:
   explicit Guide(QWidget *parent) : QDialog(parent)
   {
@@ -327,3 +328,5 @@ void QuickStart::open(QWidget *parent)
   guide->raise();
   guide->activateWindow();
 }
+
+#include "QuickStart.moc"

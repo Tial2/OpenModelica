@@ -110,17 +110,11 @@ bool fluidConnector(ModelInstance::Model *type)
   return false;
 }
 
-bool fluidLine(LineAnnotation *line)
-{
-  auto start = line->getStartElement();
-  return start && (standardPort(start->getClassName()) || fluidConnector(start->getModel()));
-}
-
 bool hasFluid(ModelWidget *model)
 {
   if (!model || !model->getDiagramGraphicsView() || !model->getLibraryTreeItem()->isModelica()) return false;
   for (auto line : model->getDiagramGraphicsView()->getConnectionsList()) {
-    if (fluidLine(line)) return true;
+    if (FluidMedia::isFluidLine(line)) return true;
   }
   return false;
 }
@@ -199,7 +193,7 @@ public:
     }
     if (extra) connectPorts(extra->getStartElementName(), extra->getEndElementName());
     for (auto line : model->getDiagramGraphicsView()->getConnectionsList()) {
-      if (fluidLine(line) && !known.contains(line->getStartElementName()) && !known.contains(line->getEndElementName())) {
+      if (FluidMedia::isFluidLine(line) && !known.contains(line->getStartElementName()) && !known.contains(line->getEndElementName())) {
         warnings.append(QObject::tr("Unsupported fluid connection between %1 and %2.")
                         .arg(line->getStartElementName(), line->getEndElementName()));
       }
@@ -485,6 +479,12 @@ private:
 
 } // namespace
 
+bool FluidMedia::isFluidLine(LineAnnotation *line)
+{
+  auto start = line->getStartElement();
+  return start && (standardPort(start->getClassName()) || fluidConnector(start->getModel()));
+}
+
 bool FluidMedia::canEdit(ModelWidget *model)
 {
   if (!model || model->isElementMode()) return false;
@@ -570,7 +570,7 @@ void FluidMedia::refresh(ModelWidget *model)
 
 bool FluidMedia::allowConnection(ModelWidget *model, LineAnnotation *line)
 {
-  if (!fluidLine(line)) return true;
+  if (!isFluidLine(line)) return true;
   const FluidGraph graph(model, line);
   const int index = graph.circuitOf.value(line->getStartElementName(), -1);
   if (index < 0) {

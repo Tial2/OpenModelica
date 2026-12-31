@@ -124,8 +124,10 @@ set(OMEDITLIB_SOURCES LSP/LSPClient.cpp
                       FMI/ImportFMUModelDescriptionDialog.cpp
                       FMI/FMUExportOutputWidget.cpp
                       Plotting/ParameterSweep.cpp
+                      Plotting/RunComparison.cpp
                       Plotting/VariablesWidget.cpp
                       Plotting/DiagramWindow.cpp
+                      Plotting/DiagramPlayback.cpp
                       Options/NotificationsDialog.cpp
                       Annotations/ShapePropertiesDialog.cpp
                       TransformationalDebugger/OMDumpXML.cpp
@@ -296,7 +298,10 @@ set(OMEDITLIB_HEADERS LSP/LSPClient.h
                       FMI/ImportFMUModelDescriptionDialog.h
                       FMI/FMUExportOutputWidget.h
                       Plotting/VariablesWidget.h
+                      Plotting/SweepMetric.h
+                      Plotting/RunComparison.h
                       Plotting/DiagramWindow.h
+                      Plotting/DiagramPlayback.h
                       Options/NotificationsDialog.h
                       Annotations/ShapePropertiesDialog.h
                       TransformationalDebugger/OMDumpXML.cpp

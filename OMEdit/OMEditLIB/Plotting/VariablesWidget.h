@@ -290,6 +290,8 @@ public:
   void updatePlotWindows();
   void updateBrowserTime(double time);
   QPair<double, bool> readVariableValue(QString variable, double time, bool reportError = true);
+  const ResultFileReader &playbackResult() const {return mResultFile;}
+  quint64 playbackRevision() const {return mPlaybackRevision;}
   void warnProtectedVariableNotFound(const QString &modelName, const QString &variable);
   void closeResultFile();
 private:
@@ -314,6 +316,7 @@ private:
   QVector<PlotParametricCurve> mPlotParametricCurves;
   QMdiSubWindow *mpLastActiveSubWindow;
   omc::ResultFile mResultFile;
+  quint64 mPlaybackRevision = 0;
   QString mOpenedResultFileName;
   QHash<QString, QSet<QString>> mWarnedProtectedVariables;
   void selectInteractivePlotWindow(VariablesTreeItem *pVariablesTreeItem);

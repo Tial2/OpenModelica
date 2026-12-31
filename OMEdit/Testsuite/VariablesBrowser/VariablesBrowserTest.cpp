@@ -38,6 +38,8 @@
 #include "MainWindow.h"
 #include "OMC/OMCProxy.h"
 #include "Plotting/VariablesWidget.h"
+#include "Plotting/RunComparison.h"
+#include "Plotting/SweepMetric.h"
 #include "OMPlot.h"
 #include "PlotWindow.h"
 #include "PlotCurve.h"
@@ -47,9 +49,34 @@
 #include "Options/OptionsDialog.h"
 
 #include <QScopeGuard>
+#include <QComboBox>
+#include <QTimer>
+#include <QTreeWidget>
 #include <QtMath>
 
 OMEDITTEST_MAIN(VariablesBrowserTest)
+
+void VariablesBrowserTest::sweepMetrics()
+{
+  using namespace SweepMetric;
+  const double time[] = {2, 3, 3, 5, 6};
+  const double up[] = {0, 4, 12, 10, 10};
+  const double down[] = {10, 6, -2, 0, 0};
+  QCOMPARE(evaluate(Final, time, up, 5).value(), 10.);
+  QCOMPARE(evaluate(Minimum, time, down, 5).value(), -2.);
+  QCOMPARE(evaluate(Maximum, time, up, 5).value(), 12.);
+  QCOMPARE(evaluate(Average, time, up, 5).value(), 8.5);
+  QCOMPARE(evaluate(Integral, time, up, 5).value(), 34.);
+  QCOMPARE(evaluate(Overshoot, time, up, 5).value(), 20.);
+  QCOMPARE(evaluate(Overshoot, time, down, 5).value(), 20.);
+  QCOMPARE(evaluate(Settling, time, up, 5).value(), 3.);
+  const double flat[] = {2, 2};
+  QCOMPARE(evaluate(Settling, time, flat, 2).value(), 0.);
+  QVERIFY(!evaluate(Overshoot, time, flat, 2));
+  QVERIFY(!evaluate(Average, flat, up, 2));
+  QVERIFY(!evaluate(Integral, down, up, 2));
+  QVERIFY(!evaluate(Maximum, time, up, 0));
+}
 
 void VariablesBrowserTest::arrayVariables()
 {
@@ -243,6 +270,7 @@ void VariablesBrowserTest::overrideFile()
   pOMCProxy->sendCommand("simulate(OverrideFileTest, stopTime=1)");
   const QString simulationResult = pOMCProxy->getResult();
   QVERIFY2(QFile::exists(workingDirectory.filePath("OverrideFileTest_res.mat")), qPrintable(simulationResult + pOMCProxy->getErrorString()));
+  QVERIFY(QFile::copy(workingDirectory.filePath("OverrideFileTest_res.mat"), workingDirectory.filePath("Baseline.mat")));
   QFile initFile(workingDirectory.filePath("OverrideFileTest_init.bin"));
   QVERIFY(initFile.open(QIODevice::ReadOnly));
   const QByteArray initBin = initFile.readAll();
@@ -289,6 +317,32 @@ void VariablesBrowserTest::overrideFile()
     QVERIFY(pVariablesTreeItem);
     QCOMPARE(pVariablesTreeItem->data(1, Qt::DisplayRole).toString(), value.at(1));
   }
+
+  const auto names = pOMCProxy->readSimulationResultVars(workingDirectory.filePath("Baseline.mat"));
+  pVariablesWidget->insertVariablesItemsToTree("Baseline.mat", workingDirectory.path(), names, SimulationOptions());
+  RunComparisonDialog comparison(MainWindow::instance());
+  auto reference = comparison.findChild<QComboBox*>("ReferenceRun");
+  auto candidate = comparison.findChild<QComboBox*>("ComparisonRun");
+  QVERIFY(reference && candidate);
+  QTimer::singleShot(0, &comparison, [&]() {
+    reference->setCurrentText("Baseline.mat");
+    candidate->setCurrentText("OverrideFileTest_res.mat");
+    comparison.reject();
+  });
+  comparison.compareRuns();
+  auto parameters = comparison.findChild<QTreeWidget*>("RunParameters");
+  auto outputs = comparison.findChild<QTreeWidget*>("RunSignals");
+  QVERIFY(parameters && outputs);
+  const auto changed = parameters->findItems("p", Qt::MatchExactly);
+  const auto unchanged = parameters->findItems("q", Qt::MatchExactly);
+  QCOMPARE(changed.size(), 1);
+  QCOMPARE(unchanged.size(), 1);
+  QCOMPARE(changed.first()->text(1).toDouble(), 1.);
+  QCOMPARE(changed.first()->text(2).toDouble(), 3.);
+  QVERIFY(changed.first()->data(0, Qt::UserRole).toBool());
+  QVERIFY(!unchanged.first()->data(0, Qt::UserRole).toBool());
+  QCOMPARE(outputs->findItems("x", Qt::MatchExactly).size(), 1);
+  QVERIFY(outputs->findItems("p", Qt::MatchExactly).isEmpty());
 }
 
 void VariablesBrowserTest::reSimulate_data()

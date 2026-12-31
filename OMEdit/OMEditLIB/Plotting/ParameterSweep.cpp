@@ -36,12 +36,14 @@
 #include "VariablesWidget.h"
 
 #if QT_CONFIG(process)
+#include "SweepMetric.h"
 #include "Options/OptionsDialog.h"
 #include "OMPlot.h"
 #include "PlotCurve.h"
 #include "Util/StringHandler.h"
 
 #include <QComboBox>
+#include <QCompleter>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
@@ -65,14 +67,19 @@ namespace {
 
 class ParameterSweepDialog : public QDialog
 {
+  Q_OBJECT
 public:
   ParameterSweepDialog(VariablesWidget *pVariables, PlotWindow *pPlotWindow)
     : QDialog(pPlotWindow), mpVariables(pVariables), mpPlotWindow(pPlotWindow)
   {
     setWindowTitle(tr("Parameter sweep"));
-    setMinimumWidth(420);
+    setMinimumWidth(470);
     auto layout = new QFormLayout(this);
     layout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    for (auto list : {&mModel, &mParameter, &mOutput}) {
+      list->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+      list->setMinimumContentsLength(26);
+    }
     layout->addRow(tr("Simulation"), &mModel);
     layout->addRow(tr("Parameter"), &mParameter);
     layout->addRow(tr("From"), &mStart);
@@ -80,7 +87,30 @@ public:
     mCount.setRange(2, 1000);
     mCount.setValue(5);
     layout->addRow(tr("Runs"), &mCount);
-    layout->addRow(tr("Final value of"), &mOutput);
+    mOutput.setEditable(true);
+    mOutput.setInsertPolicy(QComboBox::NoInsert);
+    mOutput.lineEdit()->setClearButtonEnabled(true);
+    mOutput.lineEdit()->setPlaceholderText(tr("Search outputs"));
+    mOutput.completer()->setCompletionMode(QCompleter::PopupCompletion);
+    mOutput.completer()->setFilterMode(Qt::MatchContains);
+    mOutput.completer()->setCaseSensitivity(Qt::CaseInsensitive);
+    layout->addRow(tr("Output"), &mOutput);
+    mMetric.addItem(tr("Final value"), SweepMetric::Final);
+    mMetric.addItem(tr("Minimum"), SweepMetric::Minimum);
+    mMetric.addItem(tr("Maximum"), SweepMetric::Maximum);
+    mMetric.addItem(tr("Time average"), SweepMetric::Average);
+    mMetric.addItem(tr("Integral"), SweepMetric::Integral);
+    mMetric.addItem(tr("Overshoot"), SweepMetric::Overshoot);
+    mMetric.addItem(tr("Settling time"), SweepMetric::Settling);
+    layout->addRow(tr("Metric"), &mMetric);
+    mDefinition.setWordWrap(true);
+    mDefinition.setTextFormat(Qt::PlainText);
+    layout->addRow(&mDefinition);
+    mpPreview = new QPushButton(tr("Preview result"));
+    mpPreview->setToolTip(tr("Calculate the selected metric on the saved result without running a simulation."));
+    mPreview.setTextFormat(Qt::PlainText);
+    mPreview.setWordWrap(true);
+    layout->addRow(mpPreview, &mPreview);
     mStatus.setWordWrap(true);
     mStatus.setTextFormat(Qt::PlainText);
     mStatus.setMinimumHeight(2 * mStatus.fontMetrics().lineSpacing());
@@ -94,6 +124,10 @@ public:
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(&mModel, &QComboBox::currentTextChanged, this, &ParameterSweepDialog::populate);
     connect(&mParameter, &QComboBox::currentTextChanged, this, &ParameterSweepDialog::setRange);
+    connect(&mOutput, &QComboBox::currentTextChanged, this, &ParameterSweepDialog::describeMetric);
+    connect(&mOutput, &QComboBox::currentIndexChanged, this, &ParameterSweepDialog::describeMetric);
+    connect(&mMetric, &QComboBox::currentTextChanged, this, &ParameterSweepDialog::describeMetric);
+    connect(mpPreview, &QPushButton::clicked, this, &ParameterSweepDialog::preview);
 
     mProcess.setProcessChannelMode(QProcess::MergedChannels);
     connect(&mProcess, &QProcess::readyRead, this, [this]() { mLog = (mLog + mProcess.readAll()).right(2000); });
@@ -143,7 +177,7 @@ private:
     QSet<QString> existing;
     for (int i = 0; i < mModel.count(); ++i) existing.insert(mModel.itemText(i));
     for (auto item : model->getRootVariablesTreeItem()->mChildren) {
-      if (canSweep(item->getSimulationOptions()) && !existing.contains(item->getFileName())) {
+      if (!item->getSimulationOptions().isInteractiveSimulation() && !existing.contains(item->getFileName())) {
         mModel.addItem(item->getFileName());
         if (selectActive && item == model->getActiveVariablesTreeItem()) mModel.setCurrentIndex(mModel.count() - 1);
       }
@@ -151,25 +185,59 @@ private:
     if (selectActive) populate();
   }
 
+  void addOutput(const QString &name, const QString &unit)
+  {
+    mOutput.addItem(unit.isEmpty() ? name : QString("%1 (%2)").arg(name, unit), name);
+    mOutput.setItemData(mOutput.count() - 1, unit, Qt::UserRole + 1);
+  }
+
+  bool selectOutput()
+  {
+    const auto text = mOutput.currentText().trimmed();
+    int index = mOutput.findText(text);
+    if (index < 0) index = mOutput.findData(text);
+    if (index < 0) {
+      mPreview.setText(tr("Choose a recorded output from the list."));
+      return false;
+    }
+    mOutput.setCurrentIndex(index);
+    return true;
+  }
+
   void populate()
   {
+    const QSignalBlocker blocker(mOutput);
     mParameter.clear();
     mOutput.clear();
     mStart.clear();
     mStop.clear();
     auto item = root();
-    if (item) {
+    const bool native = item && canSweep(item->getSimulationOptions());
+    QString errorMessage;
+    if (item && !native) {
+      // Imported result trees can contain untyped grouping nodes without recorded data.
+      try {
+        ResultFileReader saved(QDir(item->getFilePath()).filePath(item->getFileName()).toStdString());
+        const auto time = saved.timeName();
+        for (const auto &name : saved.variables()) {
+          if (name == time || saved.isParameter(name) || saved.type(name) == "String") continue;
+          addOutput(QString::fromStdString(name), QString::fromStdString(saved.unit(name)));
+        }
+      } catch (const std::exception &error) {
+        errorMessage = QString::fromUtf8(error.what());
+      }
+    } else if (item) {
       auto pending = item->mChildren;
       while (!pending.isEmpty()) {
         auto child = pending.takeLast();
         pending += child->mChildren;
         if (!child->isReal() || child->isMainArray()) continue;
         const QString name = child->getPlotVariable();
-        const QString label = child->getUnit().isEmpty() ? name : QString("%1 (%2)").arg(name, child->getUnit());
         if (child->isParameter() && child->isEditable()) {
+          const QString label = child->getUnit().isEmpty() ? name : QString("%1 (%2)").arg(name, child->getUnit());
           mParameter.addItem(label, name);
         } else if (!child->isParameter() && child->getExistInResultFile() && name != "time") {
-          mOutput.addItem(label, name);
+          addOutput(name, child->getUnit());
         }
       }
     }
@@ -177,13 +245,97 @@ private:
     mOutput.model()->sort(0);
     mParameter.setCurrentIndex(0);
     mOutput.setCurrentIndex(0);
-    mpRun->setEnabled(mParameter.count() && mOutput.count());
+    for (QWidget *field : QList<QWidget*>{&mParameter, &mStart, &mStop, &mCount}) field->setEnabled(native);
+    mpRun->setEnabled(native && mParameter.count() && mOutput.count());
+    mpPreview->setEnabled(mOutput.count() > 0);
+    describeMetric();
     if (!item) {
-      mStatus.setText(tr("Simulate a model locally first. Imported result files cannot be re-simulated."));
+      mStatus.setText(tr("Load a result to preview a metric, or simulate a model locally to run a sweep."));
+    } else if (!errorMessage.isEmpty()) {
+      mStatus.setText(errorMessage);
+    } else if (!mOutput.count()) {
+      mStatus.setText(tr("This result has no recorded numeric outputs."));
+    } else if (!native) {
+      mStatus.setText(tr("Preview uses the saved result. To run a sweep, simulate this model locally with a native target."));
     } else if (!mpRun->isEnabled()) {
       mStatus.setText(tr("This result needs an editable Real parameter and a recorded Real variable."));
     } else {
-      mStatus.setText(tr("Enter values in the indicated units. The plot shows the final output of each run."));
+      mStatus.setText(tr("Enter values in the indicated units. The plot shows one metric value per run."));
+    }
+  }
+
+  SweepMetric::Kind metric() const
+  {
+    return static_cast<SweepMetric::Kind>(mMetric.currentData().toInt());
+  }
+
+  QString metricUnit() const
+  {
+    const QString unit = mOutput.currentData(Qt::UserRole + 1).toString();
+    switch (metric()) {
+      case SweepMetric::Settling: return "s";
+      case SweepMetric::Overshoot: return "%";
+      case SweepMetric::Integral:
+        if (unit.isEmpty() || unit == "1") return "s";
+        if (unit.endsWith("/s") && unit.count('/') == 1) return unit.chopped(2);
+        return QString("(%1)·s").arg(unit);
+      default: return unit;
+    }
+  }
+
+  void describeMetric()
+  {
+    mPreview.clear();
+    QString text;
+    switch (metric()) {
+      case SweepMetric::Final: text = tr("Value at the end of the run."); break;
+      case SweepMetric::Minimum: text = tr("Smallest recorded value, including event samples."); break;
+      case SweepMetric::Maximum: text = tr("Largest recorded value, including event samples."); break;
+      case SweepMetric::Average: text = tr("Trapezoidal integral divided by the recorded duration."); break;
+      case SweepMetric::Integral: text = tr("Area under the output over time, using trapezoids between samples."); break;
+      case SweepMetric::Overshoot: text = tr("Peak beyond the final value in the direction of change, as a percentage of the total change. Requires different initial and final values."); break;
+      case SweepMetric::Settling: text = tr("Elapsed time until all remaining samples stay within 2% of the initial-to-final change around the final value."); break;
+    }
+    if (mOutput.currentText() == mOutput.itemText(mOutput.currentIndex()) && !metricUnit().isEmpty()) {
+      text += tr(" The unit is %1.").arg(metricUnit());
+    }
+    mDefinition.setText(text);
+  }
+
+  std::optional<double> measure(const ResultFileReader &result) const
+  {
+    const auto name = mOutput.currentData().toString().toStdString();
+    if (metric() == SweepMetric::Final) {
+      double value;
+      if (result.rows() && result.valueAt(name, result.stopTime(), value) && std::isfinite(value)) return value;
+      return std::nullopt;
+    }
+    const auto time = result.trajectory(result.timeName());
+    const auto output = result.trajectory(name);
+    if (time.second != output.second) return std::nullopt;
+    return SweepMetric::evaluate(metric(), time.first, output.first, time.second);
+  }
+
+  QString unavailable() const
+  {
+    return tr("Cannot calculate %1 for %2. Check the recorded samples and the metric definition.")
+        .arg(mMetric.currentText(), mOutput.currentText());
+  }
+
+  void preview()
+  {
+    if (!selectOutput()) return;
+    auto item = root();
+    if (!item) {
+      mPreview.setText(tr("The result is no longer available."));
+      return;
+    }
+    try {
+      const auto path = QDir(item->getFilePath()).filePath(item->getFileName());
+      const auto value = measure(ResultFileReader(path.toStdString()));
+      mPreview.setText(value ? (QString::number(*value, 'g', 8) + " " + metricUnit()).trimmed() : unavailable());
+    } catch (const std::exception &error) {
+      mPreview.setText(QString::fromUtf8(error.what()));
     }
   }
 
@@ -202,6 +354,7 @@ private:
 
   void start()
   {
+    if (!selectOutput()) return;
     auto item = root();
     if (!item || !canSweep(item->getSimulationOptions())) {
       mStatus.setText(tr("The simulation is no longer available. Simulate the model again."));
@@ -247,7 +400,9 @@ private:
            << "-overrideFile=" + mDirectory.filePath("parameters.txt");
     mPoints.clear();
     mProgress.setRange(0, mCount.value());
-    for (QWidget *field : QList<QWidget*>{&mModel, &mParameter, &mOutput, &mStart, &mStop, &mCount, mpRun}) field->setEnabled(false);
+    for (QWidget *field : QList<QWidget*>{&mModel, &mParameter, &mOutput, &mMetric, &mStart, &mStop, &mCount, mpRun, mpPreview}) {
+      field->setEnabled(false);
+    }
     runNext();
   }
 
@@ -289,13 +444,12 @@ private:
     }
     try {
       ResultFileReader result(mResult.toStdString());
-      double value;
-      if (!result.rows() || !result.valueAt(mOutput.currentData().toString().toStdString(), result.stopTime(), value)
-          || !std::isfinite(value)) {
-        fail(tr("The result has no finite final value for %1.").arg(mOutput.currentText()));
+      const auto value = measure(result);
+      if (!value) {
+        fail(unavailable());
         return;
       }
-      mPoints.append(QPointF(mValue, value));
+      mPoints.append(QPointF(mValue, *value));
     } catch (const std::exception &error) {
       fail(QString::fromUtf8(error.what()));
       return;
@@ -306,8 +460,10 @@ private:
       return;
     }
     auto plot = mpPlotWindow->getPlot();
-    const QString title = tr("%1 · %2 vs %3").arg(mModel.currentText(), mOutput.currentText(), mParameter.currentText());
-    auto curve = new PlotCurve(title, "", mParameter.currentText(), "", "", tr("Final %1").arg(mOutput.currentText()), "", "", plot);
+    QString output = tr("%1 of %2").arg(mMetric.currentText(), mOutput.currentData().toString());
+    if (!metricUnit().isEmpty()) output += QString(" (%1)").arg(metricUnit());
+    const QString title = tr("%1 · %2 vs %3").arg(mModel.currentText(), output, mParameter.currentText());
+    auto curve = new PlotCurve(title, "", mParameter.currentText(), "", "", output, "", "", plot);
     for (const QPointF &point : mPoints) {
       curve->addXAxisValue(point.x());
       curve->addYAxisValue(point.y());
@@ -335,12 +491,12 @@ private:
 
   VariablesWidget *mpVariables;
   PlotWindow *mpPlotWindow;
-  QComboBox mModel, mParameter, mOutput;
+  QComboBox mModel, mParameter, mOutput, mMetric;
   QLineEdit mStart, mStop;
   QSpinBox mCount;
-  QLabel mStatus;
+  QLabel mStatus, mDefinition, mPreview;
   QProgressBar mProgress;
-  QPushButton *mpRun;
+  QPushButton *mpRun, *mpPreview;
   QTemporaryDir mDirectory;
   QProcess mProcess;
   QTimer mTimeout;
@@ -360,4 +516,6 @@ void VariablesWidget::showParameterSweep(PlotWindow *pPlotWindow)
   ParameterSweepDialog dialog(this, pPlotWindow);
   dialog.exec();
 }
+
+#include "ParameterSweep.moc"
 #endif

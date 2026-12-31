@@ -77,6 +77,7 @@ class EllipseAnnotation;
 class TextAnnotation;
 class BitmapAnnotation;
 class NetworkAccessManager;
+class DiagramPlayback;
 
 class ModelInfo
 {
@@ -111,6 +112,7 @@ private:
   StringHandler::ViewType mViewType;
   ModelWidget *mpModelWidget;
   bool mVisualizationView;
+  QPointer<DiagramPlayback> mpPlayback;
   bool mIsCustomScale;
   bool mAddClassAnnotationNeeded;
   bool mIsCreatingConnection;
@@ -215,6 +217,7 @@ public:
   bool isDiagramView() const {return mViewType == StringHandler::Diagram;}
   ModelWidget* getModelWidget() {return mpModelWidget;}
   void setIsVisualizationView(bool visualizationView);
+  QWidget* playbackControls() const;
   bool isVisualizationView() {return mVisualizationView;}
 
   void drawCoordinateSystem(bool openingModel);

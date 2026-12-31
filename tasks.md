@@ -10,6 +10,10 @@ You can modify this file to add tasks if you think are needed or to split up big
 
 Completed tasks:
 
+* [x] **Animated fluid connections** (high priority) — Open **Results → Diagram Window**. Toggle **Flow arrows** to show the direction and relative speed of recorded mass flow. Zero, missing and ambiguous flows have no arrow.
+* [x] **Interactive measurement probes** (high priority) — Right-click a connection or component, search for a recorded value and click **Pin probe**. Drag to move it. Right-click a reading to remove it. See **Help → Quick Start and New Features → Flow and probes**.
+* [x] **Simulation comparison** (high priority) — In **Results → Compare runs**, use **Save run as…** to make a named copy before the next simulation. Open two files to inspect changed parameters and overlay selected signals. See **Help → Quick Start and New Features → Compare runs**.
+* [x] **Advanced parameter sweeps** (high priority) — Open **Results → New Parametric Plot Window → Parameter sweep**. Search **Output** and choose final value, minimum, maximum, time average, integral, overshoot or settling time. **Preview result** works on saved results. **Run sweep** needs a native local simulation. See **Help → Quick Start and New Features → Parameter sweeps**.
 * \[x] Add [CombustionChamber2](OMEdit/EditorOnlyBuild/Examples/CombustionChamber2.mo) and [NM1_rig3](OMEdit/EditorOnlyBuild/Examples/NM1_rig3.mo). Open **Help → Quick Start and New Features → Chamber startup**. The runnable files and the saved result are beside the original rig in `aaa\Nuova cartella`. Keep the original media, CEA file, lookup and sensor classes together.
 * \[x] Open **Help → Quick Start and New Features** for illustrated instructions, examples and differences from standard OMEdit. Press Ctrl+F to search. **Save example…** exports the gain, fluid circuit or crank model. Update the [guide](OMEdit/OMEditLIB/Resources/QuickStart/guide.json) for new workflows as described in [OMEdit/AGENTS.md](OMEdit/AGENTS.md).
 * \[x] Make the main workspace where the diagram and icon are drawn infinite without a demarcation
@@ -54,6 +58,31 @@ Completed tasks:
 * \[x] Investigate why OMCompiler/3rdParty and OMSimulator show local changes.
 
 Tasks to do:
+
+### Medium priority
+
+* [ ] **Synchronized plots and diagrams** — Move a time cursor on a plot to set the playback time and show the same instant in the diagram.
+* [ ] **Visual expression editor** — Search variables, choose units and formatting and preview diagram labels without typing placeholder syntax.
+* [ ] **Project parameter manager** — Edit shared parameters in one table with units, descriptions and dependencies.
+* [ ] **Automatic diagram alignment** — Add alignment guides, equal spacing, magnetic snapping and automatic wire routing.
+
+## Implementation notes and verification
+
+### Simulation comparison
+
+* **Save run as…** makes a separate result file and refuses to replace an existing file. **Open…** can reopen the named file in a later session. The parameter table uses recorded metadata and marks missing entries separately. Signal names and recorded units must match. A solid line identifies A and a dashed line identifies B. Different units get separate plots and each run keeps its own time samples.
+* In the QuickBuild editor, a named copy of the fine-step NM1 run matched its source checksum and had zero parameter differences. Comparing the copy to the zero-delay run found 171 shared signals and one change, `combustionChamber.tau` from 0.0004 s to 0 s. Overlaid chamber pressure, inlet flow and burn rate across the two runs. Selecting the same file twice disabled the overlay.
+
+### Parameter sweep metrics
+
+* **Preview result** and **Run sweep** use the same calculation. The time average and integral weight the actual time intervals. Overshoot uses the change from first to last sample and is undefined for zero change. Settling time uses a band around the last sample with a tolerance of 2% of the absolute change.
+* On `NM1_rig3_res.mat`, all seven previews of `combustionChamber.p` matched an independent reading of 6,005 samples. Final pressure was 3,795,451.6 Pa, minimum 101,325 Pa, maximum 3,874,376.3 Pa, average 3,783,806.2 Pa, integral 1,135,141.9 Pa·s, overshoot 2.13649% and settling time 0.00295 s.
+* Built only the UI via QuickBuild. Checked the saved-result preview, diagram playback and illustrated Help pages in OMEdit. Added regression cases to Diagram and VariablesBrowser. The separate test executables and a fresh multi-run simulation were not run.
+
+### Diagram playback
+
+* With the saved `NM1_rig3_res.mat`, both feed lines pointed toward the chamber and the zero-flow pressure sensor branches stayed clear. The pressure probe rose from 1.0132 bar to 38.744 bar at 0.0027 s, then read 37.955 bar at 0.3 s. The left inlet probe read 0.38935 kg/s at the pressure peak.
+* The readings use the active result. They leave the source model unchanged. A measured endpoint can supply the flow of a single wire. A port shared by several connections reports the combined flow, so arrows require an unambiguous reading at the other end.
 
 ### NM1 chamber simulation
 

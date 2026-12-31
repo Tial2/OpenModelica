@@ -59,6 +59,7 @@ DiagramWindow::DiagramWindow(QWidget *parent) : QWidget(parent)
   mpModelWidget = 0;
   mpMainLayout = new QVBoxLayout;
   mpMainLayout->setContentsMargins(0, 0, 0, 0);
+  mpMainLayout->setSpacing(0);
   setLayout(mpMainLayout);
 }
 
@@ -69,16 +70,23 @@ DiagramWindow::DiagramWindow(QWidget *parent) : QWidget(parent)
  */
 void DiagramWindow::showVisualizationDiagram(ModelWidget *pModelWidget)
 {
+  if (mpModelWidget && mpModelWidget != pModelWidget) {
+    removeVisualizationDiagram();
+  }
   if (pModelWidget && pModelWidget->getDiagramGraphicsView() && pModelWidget->getLibraryTreeItem()->isModelica()) {
     setWindowTitle(pModelWidget->getLibraryTreeItem()->getName());
     mpModelWidget = pModelWidget;
-    mpModelWidget->getDiagramGraphicsView()->setIsVisualizationView(true);
+    auto view = mpModelWidget->getDiagramGraphicsView();
+    view->setIsVisualizationView(true);
     connect(MainWindow::instance()->getVariablesWidget(), &VariablesWidget::updateDynamicSelect,
-            mpModelWidget->getDiagramGraphicsView(), &GraphicsView::updateDynamicSelect, Qt::UniqueConnection);
+            view, &GraphicsView::updateDynamicSelect, Qt::UniqueConnection);
     connect(MainWindow::instance()->getVariablesWidget(), &VariablesWidget::resetDynamicSelect,
-            mpModelWidget->getDiagramGraphicsView(), &GraphicsView::resetDynamicSelect, Qt::UniqueConnection);
-    mpModelWidget->getDiagramGraphicsView()->show();
-    mpMainLayout->addWidget(mpModelWidget->getDiagramGraphicsView());
+            view, &GraphicsView::resetDynamicSelect, Qt::UniqueConnection);
+    if (mpMainLayout->indexOf(view) < 0) {
+      mpMainLayout->addWidget(view->playbackControls());
+      mpMainLayout->addWidget(view, 1);
+    }
+    view->show();
   } else {
     removeVisualizationDiagram();
   }

@@ -163,6 +163,22 @@
     "keywords": "dynamic mixture mass fractions boundary propellant medium media automatic storage transport initial conditions flow reversal sensor"
   },
   {
+    "topic": "Flow and probes",
+    "icon": "fluidCircuits",
+    "title": "Follow flow and pin live readings",
+    "summary": "Open a model and its matching result, then choose <b>Results → Diagram Window</b>. Press Play or change <b>Time</b> to inspect a particular instant.",
+    "image": "probes.svg",
+    "alt": "Right-click a fluid connection, select orifice.port_a.m_flow and pin it. At 0.0027 s the probe reads 0.38935 kg/s.",
+    "steps": [
+      "Toggle <b>Flow arrows</b> on fluid diagrams. Arrows follow recorded <code>m_flow</code> and move faster at higher rates. Zero flow, missing data and ambiguous branches show no arrow.",
+      "Right-click a component or connection to search its readings. Choose a variable and press <b>Pin probe</b>. Use <b>Add probe…</b> to search the whole result. Pressure in Pa is shown in bar.",
+      "Drag a probe to move it. Right-click it to remove it, or use <b>Clear probes</b>. The two ends of a line can show opposite signs because positive flow enters a component."
+    ],
+    "example": "Open <b>NM1_rig3.mo</b> and load <b>NM1_rig3_res.mat</b> with <b>Ctrl+Shift+O</b>. Pin <code>combustionChamber.p</code> and set <b>Time</b> to <code>0.0027</code> s. The probe reads 38.744 bar.",
+    "difference": "Probes are temporary readings on the results diagram. They clear when you return to the model editor or switch results. The model and its equations stay unchanged.",
+    "keywords": "animated fluid flow arrows measurement probes mass flow pressure temperature pin m_flow playback sensor time"
+  },
+  {
     "topic": "Chamber startup",
     "icon": "plot-window",
     "title": "Inspect the first milliseconds of NM1",
@@ -179,21 +195,38 @@
     "keywords": "combustion chamber NM1 rig3 CEA pressure gas nozzle mass flow startup dynamic transient delay tau"
   },
   {
+    "topic": "Compare runs",
+    "icon": "plot-window",
+    "title": "Keep a baseline and compare two runs",
+    "summary": "Choose <b>Results → Compare runs</b> to compare saved results. You can also use <b>Open…</b> on either row to reopen a named file from disk.",
+    "image": "compare.svg",
+    "alt": "A is Baseline.mat with gain 2. B is Higher gain.mat with gain 4. The changed gain is highlighted. The dashed B trace has twice the slope of the solid A trace.",
+    "steps": [
+      "Select your first result in <b>A</b>. Click <b>Save run as…</b> and give the copy a new name. Close the dialog, change the model and run again.",
+      "Reopen <b>Compare runs</b>. Use the saved copy for <b>A</b> and the new result for <b>B</b>. In <b>Parameters</b>, inspect the highlighted changes or clear <b>Show differences only</b> to see every recorded parameter.",
+      "In <b>Signals</b>, search and tick one or more names. Click <b>Overlay signals</b>. A uses solid lines and B uses dashed lines. Each run keeps its own time samples."
+    ],
+    "example": "Run <b>QuickStartGain.mo</b> for 1 s with <code>gain = 2</code> and save <b>Baseline.mat</b>. Run again with <code>gain = 4</code>. Overlay <code>y</code> to see the traces end at 2 and 4.",
+    "difference": "This build compares two files without rerunning the solver. It pairs numeric signals by name and recorded unit, with one plot per unit. Results without parameter metadata can still be plotted.",
+    "model": "QuickStartGain.mo",
+    "keywords": "compare simulation comparison named results saved runs baseline reference overlay changes differences parameters signals"
+  },
+  {
     "topic": "Parameter sweeps",
     "icon": "parametric-plot-window",
-    "title": "Plot the final value from several runs",
-    "summary": "Use a sweep to see how one recorded output responds when you vary an editable Real parameter.",
+    "title": "Compare a metric across several runs",
+    "summary": "A sweep varies one editable Real parameter and plots one value per run. Choose final value, minimum, maximum, time average, integral, overshoot or settling time.",
     "image": "sweep.svg",
     "alt": "A sweep of gain from 2 to 4 in five runs plots five final y values rising from 2 to 4.",
     "steps": [
-      "Save and open <b>QuickStartGain.mo</b>. Run it locally with a native simulation target for 1 s. The sweep needs the local executable. An imported results file alone cannot run it.",
-      "In <b>Results</b>, open <b>New Parametric Plot Window</b> and click <b>Parameter sweep…</b>. Select the simulation and choose <code>gain</code> as Parameter.",
-      "Set <b>From</b> to 2, <b>To</b> to 4 and <b>Runs</b> to 5. Choose <code>y</code> under <b>Final value of</b>. Click <b>Run sweep</b>."
+      "Open a saved result or run <b>QuickStartGain.mo</b> locally for 1 s. In <b>Results → New Parametric Plot Window</b>, click <b>Parameter sweep…</b>.",
+      "Select a simulation. Type in <b>Output</b> to search, pick a variable and choose a <b>Metric</b>. Click <b>Preview result</b> to calculate it on saved data. Sweeps require a local native simulation executable.",
+      "For the gain example, set <b>Parameter</b> to <code>gain</code>, <b>From</b> to 2, <b>To</b> to 4 and <b>Runs</b> to 5. Select <code>y</code> and <b>Final value</b>. Click <b>Run sweep</b>."
     ],
-    "example": "With <code>y = gain * time</code> and a 1 s stop time, the five final values are <b>2, 2.5, 3, 3.5 and 4</b>.",
-    "difference": "An ordinary parametric plot pairs two recorded variables. This tool runs a simulation per point and keeps the sweep curve in memory. The original result file stays intact. Plot lines use smoother rendering.",
+    "example": "For <code>y = gain * time</code> over 1 s, the final values are <b>2, 2.5, 3, 3.5 and 4</b>. Choose <b>Time average</b> to get <b>1, 1.25, 1.5, 1.75 and 2</b>.",
+    "difference": "An ordinary parametric plot pairs recorded variables. This tool reruns the model per point and preserves the original result. Overshoot and settling use the last sample as the target, so allow enough time for the response to settle.",
     "model": "QuickStartGain.mo",
-    "keywords": "plot results sweep parametric run antialiasing parameter graph re-simulate"
+    "keywords": "plot results sweep parametric run parameter graph re-simulate metric average integral overshoot settling time preview"
   },
   {
     "topic": "Crank arm",

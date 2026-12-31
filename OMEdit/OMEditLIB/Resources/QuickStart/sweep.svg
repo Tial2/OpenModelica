@@ -11,8 +11,10 @@
     <text x="144" y="91" font-size="16" fill="#eef5fd" text-anchor="start" font-weight="600">4</text>
     <text x="264" y="91" font-size="16" fill="#eef5fd" text-anchor="end" font-weight="600">5</text>
     <path d="M35 102H270" stroke="#385472" stroke-width="1" fill="none"/>
-    <text x="36" y="124" font-size="14" fill="#a6bfd8" text-anchor="start">Final value of</text>
-    <text x="264" y="124" font-size="16" fill="#44d7b1" text-anchor="end" font-weight="600">y</text>
+    <text x="36" y="124" font-size="14" fill="#a6bfd8" text-anchor="start">Output</text>
+    <text x="92" y="124" font-size="16" fill="#44d7b1" text-anchor="start" font-weight="600">y</text>
+    <text x="144" y="124" font-size="14" fill="#a6bfd8" text-anchor="start">Metric</text>
+    <text x="264" y="124" font-size="14" fill="#44d7b1" text-anchor="end" font-weight="600">Final value</text>
     <path d="M305 75h34m-6 -6l6 6 -6 6" stroke="#44d7b1" stroke-width="2" fill="none"/>
     <path d="M391 18V116H635" stroke="#a6bfd8" stroke-width="1.8" fill="none"/>
     <path d="M391 36H631M391 68H631M391 100H631" stroke="#385472" stroke-width="1" fill="none"/>

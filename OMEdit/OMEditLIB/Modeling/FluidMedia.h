@@ -41,6 +41,7 @@ class ModelWidget;
 class LineAnnotation;
 
 namespace FluidMedia {
+  bool isFluidLine(LineAnnotation *line);
   bool canEdit(ModelWidget *model);
   void propagate(ModelWidget *model);
   void inspect(ModelWidget *model);

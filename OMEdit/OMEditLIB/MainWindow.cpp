@@ -39,6 +39,7 @@
 
 #include "MainWindow.h"
 #include "Plotting/PlotWindowContainer.h"
+#include "Plotting/RunComparison.h"
 #include "Modeling/ModelWidgetContainer.h"
 #include "Modeling/FluidMedia.h"
 #include "Modeling/WelcomePageWidget.h"
@@ -6305,6 +6306,17 @@ void MainWindow::createToolbars()
   mpPlotToolBar->addAction(mpNewAnimationWindowAction);
 #endif
   mpPlotToolBar->addAction(mpDiagramWindowAction);
+  auto compareRuns = mpPlotToolBar->addAction(QIcon(":/Resources/icons/plot-window.svg"), tr("Compare runs…"));
+  compareRuns->setObjectName("CompareRuns");
+  compareRuns->setStatusTip(tr("Save named results, compare parameters and overlay signals"));
+  if (auto button = qobject_cast<QToolButton*>(mpPlotToolBar->widgetForAction(compareRuns))) {
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  }
+  connect(compareRuns, &QAction::triggered, this, [this]() {
+    auto dialog = findChild<RunComparisonDialog*>();
+    if (!dialog) dialog = new RunComparisonDialog(this);
+    dialog->compareRuns();
+  });
   mpPlotToolBar->addSeparator();
   mpPlotToolBar->addAction(mpExportVariablesAction);
   mpPlotToolBar->addSeparator();

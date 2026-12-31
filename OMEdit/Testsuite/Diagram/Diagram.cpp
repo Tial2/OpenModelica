@@ -40,6 +40,8 @@
 #include "Diagram.h"
 #include "Modeling/CanvasTools.h"
 #include "Modeling/FluidMedia.h"
+#include "Plotting/DiagramPlayback.h"
+#include <limits>
 #include "OMC/OMCProxy.h"
 #include "Modeling/ModelWidgetContainer.h"
 #include "Modeling/Commands.h"
@@ -91,6 +93,21 @@ void Diagram::chuaCircuit()
   QModelIndex modelIndex = MainWindow::instance()->getLibraryWidget()->getLibraryTreeModel()->libraryTreeItemIndex(pLibraryTreeItem);
   QModelIndex proxyIndex = MainWindow::instance()->getLibraryWidget()->getLibraryTreeProxyModel()->mapFromSource(modelIndex);
   MainWindow::instance()->getLibraryWidget()->getLibraryTreeView()->libraryTreeItemDoubleClicked(proxyIndex);
+}
+
+void Diagram::flowDirection()
+{
+  const auto missing = std::numeric_limits<double>::quiet_NaN();
+  QCOMPARE(DiagramPlayback::connectionFlow(-2, 2, 1, 1), 2.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(2, -2, 1, 1), -2.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(0, 0, 1, 1), 0.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(-2, 0, 2, 1), 0.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(0, -2, 1, 2), 0.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(-2, 0.5, 2, 1), 0.5);
+  QCOMPARE(DiagramPlayback::connectionFlow(-2, 2, 2, 2), 0.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(1, 1, 1, 1), 0.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(missing, -1, 1, 1), -1.0);
+  QCOMPARE(DiagramPlayback::connectionFlow(missing, missing, 1, 1), 0.0);
 }
 
 void Diagram::quickStart()

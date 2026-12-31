@@ -59,6 +59,7 @@
 #include "Util/NavigationManager.h"
 #include "Plotting/PlotWindowContainer.h"
 #include "Plotting/VariablesWidget.h"
+#include "Plotting/DiagramPlayback.h"
 #include "Util/NetworkAccessManager.h"
 #include "QuickInsertWidget.h"
 #include "BlockStyleDialog.h"
@@ -332,6 +333,16 @@ void GraphicsView::setIsVisualizationView(bool visualizationView)
 {
   setItemsFlags(!visualizationView);
   mVisualizationView = visualizationView;
+  if (visualizationView && !mpPlayback) {
+    mpPlayback = new DiagramPlayback(this, mConnectionsList + mInheritedConnectionsList);
+  } else if (!visualizationView) {
+    delete mpPlayback.data();
+  }
+}
+
+QWidget* GraphicsView::playbackControls() const
+{
+  return mpPlayback.data();
 }
 
 /*!
@@ -5839,6 +5850,7 @@ void GraphicsView::drawForeground(QPainter *painter, const QRectF &rect)
   painter->save();
   painter->resetTransform();
   painter->setRenderHint(QPainter::Antialiasing);
+  if (mpPlayback) mpPlayback->draw(painter);
   // selected elements
   foreach (QGraphicsItem *pItem, scene()->selectedItems()) {
     if (Element *pElement = dynamic_cast<Element*>(pItem)) {
@@ -6782,10 +6794,12 @@ void GraphicsView::keyReleaseEvent(QKeyEvent *event)
  */
 void GraphicsView::contextMenuEvent(QContextMenuEvent *event)
 {
-  /* If we are creating the connection OR creating any shape OR is visualization view then don't show context menu
-   * Issue #12049. Stop context menu event when the getModelInstance API fails.
-   */
-  if (isCreatingShape() || isVisualizationView() || (mpModelWidget->getLibraryTreeItem()->isModelica() && mpModelWidget->getModelInstance()->isModelJsonEmpty())) {
+  if (mpPlayback) {
+    event->accept();
+    mpPlayback->chooseProbe(event->pos(), elementAtPosition(event->pos()));
+    return;
+  }
+  if (isCreatingShape() || (mpModelWidget->getLibraryTreeItem()->isModelica() && mpModelWidget->getModelInstance()->isModelJsonEmpty())) {
     return;
   }
 

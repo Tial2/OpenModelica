@@ -79,6 +79,7 @@ private slots:
    */
   void reSimulate_data();
   void reSimulate();
+  void sweepMetrics();
   void cleanupTestCase();
 private:
   bool waitForSimulation(const QString &className);

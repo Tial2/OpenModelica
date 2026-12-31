@@ -58,6 +58,7 @@ private slots:
    */
   void chuaCircuit();
   void quickStart();
+  void flowDirection();
   void openStandaloneFile();
   void numericLabels();
   void branchConnection();
